@@ -62,6 +62,9 @@ class FinancialAidService
       throw new RuntimeException("Student already has an active award from '{$program->name}'.");
     }
 
+    // Who the program is for, and one live award per student.
+    app(AidEligibilityService::class)->assertCanAward($program, $student);
+
     return StudentFinancialAid::createFromProgram($program, $student, $creator, $options);
   }
 
@@ -80,6 +83,8 @@ class FinancialAidService
         throw new RuntimeException("Field '{$field}' is required for custom awards.");
       }
     }
+
+    app(AidEligibilityService::class)->assertNotStacked($student);
 
     return StudentFinancialAid::create([
       'school_id' => $student->school_id,
@@ -367,6 +372,14 @@ class FinancialAidService
     bool                $activateImmediately = false
   ): StudentFinancialAid
   {
+    // The student or the program may have changed since the award was made.
+    $eligibility = app(AidEligibilityService::class);
+    if ($aid->student) {
+      $aid->program
+        ? $eligibility->assertCanAward($aid->program, $aid->student, $aid->id)
+        : $eligibility->assertNotStacked($aid->student, $aid->id);
+    }
+
     if (!$aid->approve($approver, $notes)) {
       throw new RuntimeException("Failed to approve financial aid. Current status: {$aid->status}");
     }
@@ -488,8 +501,12 @@ class FinancialAidService
     foreach ($dueForRenewal as $aid) {
       try {
         $meetscrtieria = $this->checkRenewalCriteria($aid);
+        // A student who no longer fits the program's rules is not renewed.
+        $reasons = ($aid->program && $aid->student)
+          ? app(AidEligibilityService::class)->reasons($aid->program, $aid->student)
+          : [];
 
-        if ($meetscrtieria) {
+        if ($meetscrtieria && !$reasons) {
           $this->renewAward($aid);
           $results['renewed']++;
           $results['details'][] = [
@@ -499,15 +516,21 @@ class FinancialAidService
           ];
         } else {
           // Mark for manual review
-          $aid->update([
+          $update = [
             'conditions_met' => false,
             'next_review_date' => now()->toDateString(),
-          ]);
+          ];
+          if ($reasons) {
+            $line = now()->toDateString() . ': not renewed, ' . implode('; ', $reasons) . '.';
+            $update['notes'] = trim(($aid->notes ? $aid->notes . "\n" : '') . $line);
+          }
+          $aid->update($update);
           $results['skipped']++;
           $results['details'][] = [
             'aid_id' => $aid->id,
             'student_id' => $aid->student_id,
             'status' => 'criteria_not_met',
+            'reasons' => $reasons,
           ];
         }
       } catch (Exception $e) {

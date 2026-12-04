@@ -11,7 +11,11 @@ use App\Models\FinancialAidSponsor;
 use App\Models\Student;
 use App\Models\StudentFinancialAid;
 use App\Models\Term;
+use App\Models\Classes;
+use App\Services\Financial\AidEligibilityService;
 use App\Services\Financial\FinancialAidService;
+use App\Services\promotions\PromotionService;
+use RuntimeException;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +64,8 @@ class FinancialAidController extends Controller
       ->orderByDesc('id')
       ->get(['id', 'type', 'academic_year']);
 
+    $eligibility = app(AidEligibilityService::class);
+
     // JSON for the edit modal: no extra request needed to fill the form.
     $programsEdit = $programs->mapWithKeys(fn (FinancialAidProgram $p) => [$p->id => [
       'id' => $p->id,
@@ -82,6 +88,7 @@ class FinancialAidController extends Controller
       'renewable' => (bool) $p->renewable,
       'auto_renew' => (bool) $p->auto_renew,
       'renewal_criteria' => $p->renewal_criteria ?? [],
+      'eligibility_criteria' => $eligibility->criteria($p),
       'is_active' => (bool) $p->is_active,
       'awards_count' => $p->awards_count,
       'locked' => $p->hasDisbursements(),
@@ -102,7 +109,120 @@ class FinancialAidController extends Controller
       'academicYears' => $terms->pluck('academic_year')->filter()->unique()->values(),
       'termLabels' => $terms->mapWithKeys(fn ($t) => [$t->id => $this->financialAidService->termLabel($t)]),
       'feeEstimateBase' => $this->averageTermFee($schoolId),
+      'levelOptions' => $this->levelOptions($schoolId),
+      'eligibilitySummaries' => $programs->mapWithKeys(fn ($p) => [$p->id => $eligibility->summary($p)]),
+      'sectionOptions' => AidEligibilityService::SECTIONS,
+      'genderOptions' => AidEligibilityService::GENDERS,
     ]);
+  }
+
+  /** Class levels this school runs, as level => name. */
+  private function levelOptions(int $schoolId): array
+  {
+    $names = app(PromotionService::class)->levelNames();
+
+    return Classes::withoutGlobalScopes()
+      ->where('school_id', $schoolId)
+      ->whereNull('deleted_at')
+      ->where('active', true)
+      ->whereNotNull('level')
+      ->distinct()
+      ->orderBy('level')
+      ->pluck('level')
+      ->mapWithKeys(fn ($l) => [(int) $l => $names[(int) $l] ?? ('Level ' . $l)])
+      ->all();
+  }
+
+  /** Current students who meet a programme's rules and hold no award yet. */
+  public function programsQualifying(int $id): JsonResponse
+  {
+    $program = FinancialAidProgram::where('school_id', auth()->user()->school_id)->findOrFail($id);
+    $eligibility = app(AidEligibilityService::class);
+
+    $students = $eligibility->qualifyingQuery($program)
+      ->with('class')
+      ->orderBy('classes.level')
+      ->orderBy('students.surname')
+      ->orderBy('students.first_name')
+      ->limit(1000)
+      ->get();
+
+    $committed = $program->committedRecipientsCount();
+    $remainingBudget = $program->remaining_budget;
+
+    return response()->json([
+      'program' => $program->name,
+      'active' => (bool) $program->is_active,
+      'rules' => $eligibility->summary($program),
+      'slots' => $program->max_recipients ? max(0, $program->max_recipients - $committed) : null,
+      'budget_left' => $remainingBudget !== null ? (float) $remainingBudget : null,
+      'truncated' => $students->count() >= 1000,
+      'students' => $students->map(fn (Student $s) => [
+        'id' => $s->id,
+        'name' => trim("{$s->surname} {$s->first_name}"),
+        'code' => $s->student_code,
+        'class' => $s->class?->display_name ?? $s->class?->name ?? '',
+        'balance' => (float) ($s->fees_balance ?? 0),
+      ])->values(),
+    ]);
+  }
+
+  /** Award a programme to many ticked students; each is checked on its own. */
+  public function programsBulkAward(Request $request, int $id): RedirectResponse
+  {
+    $program = FinancialAidProgram::where('school_id', auth()->user()->school_id)->findOrFail($id);
+
+    $data = $request->validate([
+      'student_ids' => ['required', 'array', 'min:1', 'max:1000'],
+      'student_ids.*' => ['integer'],
+    ], [
+      'student_ids.required' => 'Tick at least one student.',
+    ]);
+
+    $students = Student::where('school_id', $program->school_id)
+      ->whereIn('id', array_unique($data['student_ids']))
+      ->with('class')
+      ->get();
+
+    $awarded = 0;
+    $skipped = [];
+    $stopped = null;
+
+    foreach ($students as $student) {
+      try {
+        $this->financialAidService->awardFromProgram($program->fresh(), $student, auth()->user());
+        $awarded++;
+      } catch (RuntimeException $e) {
+        $msg = $e->getMessage();
+        // Cap, budget or programme state: nobody after this one can get it either.
+        // (those messages are about the programme and start "Program '").
+        if (str_starts_with($msg, "Program '")) {
+          $stopped = $msg;
+          break;
+        }
+        $skipped[] = $msg;
+      } catch (Throwable $e) {
+        Log::error('Bulk aid award failed for a student', ['program' => $program->id, 'student' => $student->id, 'error' => $e->getMessage()]);
+        $skipped[] = trim((string) $student->full_name) . ' could not be awarded because of an error.';
+      }
+    }
+
+    $notReached = $stopped ? $students->count() - $awarded - count($skipped) : 0;
+    $verb = $program->requires_approval ? 'awarded (waiting for approval)' : 'awarded';
+    $msg = $awarded === 1 ? "1 student {$verb}." : "{$awarded} students {$verb}.";
+
+    $warn = [];
+    if ($stopped) {
+      $warn[] = 'Stopped early: ' . $stopped . ' ' . $notReached . ' ticked ' . ($notReached === 1 ? 'student was' : 'students were') . ' not awarded.';
+    }
+    if ($skipped) {
+      $warn[] = count($skipped) . ' skipped: ' . implode(' ', array_slice($skipped, 0, 5))
+        . (count($skipped) > 5 ? ' And ' . (count($skipped) - 5) . ' more.' : '');
+    }
+
+    return redirect()->route('financial-aid.programs.index')
+      ->with($awarded ? 'success' : 'error', $awarded ? $msg : 'Nobody was awarded.')
+      ->with('warning', $warn ? implode(' ', $warn) : null);
   }
 
   /**
@@ -244,6 +364,13 @@ class FinancialAidController extends Controller
       'applicable_terms.*' => ['integer', Rule::exists('terms', 'id')->where('school_id', $schoolId)],
       'renewal_criteria.min_average' => 'nullable|numeric|min:0|max:100',
       'renewal_criteria.min_attendance' => 'nullable|numeric|min:0|max:100',
+      'eligibility_criteria' => 'nullable|array',
+      'eligibility_criteria.levels' => 'nullable|array',
+      'eligibility_criteria.levels.*' => 'integer|min:1|max:20',
+      'eligibility_criteria.gender' => 'nullable|in:M,F',
+      'eligibility_criteria.sections' => 'nullable|array',
+      'eligibility_criteria.sections.*' => ['string', Rule::in(array_keys(AidEligibilityService::SECTIONS))],
+      'eligibility_criteria.min_balance' => 'nullable|numeric|min:0|max:9999999999',
       'auto_apply' => 'boolean',
       'requires_approval' => 'boolean',
       'renewable' => 'boolean',
@@ -263,6 +390,11 @@ class FinancialAidController extends Controller
       'sponsor_id.exists' => 'Choose a sponsor from this school\'s list.',
       'budget_amount.gt' => 'Budget must be more than 0, or leave it empty for no limit.',
       'applicable_terms.*.exists' => 'One of the chosen terms is not recognised.',
+      'eligibility_criteria.levels.*' => 'One of the chosen classes is not recognised.',
+      'eligibility_criteria.gender.in' => 'Choose boys, girls or anyone.',
+      'eligibility_criteria.sections.*.in' => 'Choose day, boarding or both.',
+      'eligibility_criteria.min_balance.numeric' => 'Enter the minimum balance as a number, or leave it empty.',
+      'eligibility_criteria.min_balance.min' => 'The minimum balance can\'t be negative.',
     ];
 
     $validator = Validator::make($request->all(), $rules, $messages);
@@ -333,6 +465,17 @@ class FinancialAidController extends Controller
       $data['auto_renew'] = false;
     }
     unset($data['renewal_criteria.min_average'], $data['renewal_criteria.min_attendance']);
+
+    // Who can get it: store only the rules that narrow the field, or null for "anyone".
+    $rules = app(AidEligibilityService::class)->criteria(new FinancialAidProgram([
+      'eligibility_criteria' => (array) $request->input('eligibility_criteria', []),
+    ]));
+    foreach (array_keys($data) as $k) {
+      if (str_starts_with($k, 'eligibility_criteria.')) {
+        unset($data[$k]);
+      }
+    }
+    $data['eligibility_criteria'] = $rules ?: null;
 
     // A picked sponsor wins; keep its name as a fallback label.
     if (!empty($data['sponsor_id'])) {
@@ -690,6 +833,10 @@ class FinancialAidController extends Controller
     $award = StudentFinancialAid::findOrFail($id);
 
     try {
+      // Re-activating a suspended award must not give the student a second live award.
+      if ($award->status === 'suspended' && $award->student) {
+        app(AidEligibilityService::class)->assertNotStacked($award->student, $award->id);
+      }
       $award->activate();
 
       $message = 'Financial aid award activated.';

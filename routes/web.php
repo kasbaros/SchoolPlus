@@ -869,6 +869,8 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       Route::put('/{id}', [FinancialAidController::class, 'programsUpdate'])->name('update');
       Route::delete('/{id}', [FinancialAidController::class, 'programsDestroy'])->name('destroy');
       Route::get('/{id}/details', [FinancialAidController::class, 'getProgramDetails'])->name('details');
+      Route::get('/{id}/qualifying', [FinancialAidController::class, 'programsQualifying'])->name('qualifying');
+      Route::post('/{id}/bulk-award', [FinancialAidController::class, 'programsBulkAward'])->name('bulk-award');
     });
 
     // Student Awards Management

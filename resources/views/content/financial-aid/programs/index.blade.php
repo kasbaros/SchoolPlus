@@ -660,6 +660,30 @@
     .fa-modal .modal-footer .fa-pm-delete { margin-right: auto; color: var(--fa-danger); }
     .fa-modal .modal-footer .fa-pm-delete[hidden] { display: none; }
     .fa-program-action.js-delete-program { color: var(--fa-danger); flex: 0 0 auto; }
+    .fa-pm-intro { margin: -4px 0 14px; font-size: .8125rem; color: var(--fa-text-secondary); line-height: 1.5; }
+    .fa-program-rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; align-items: center; }
+    .fa-program-rules-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--fa-text-muted); margin-right: 2px; }
+    .fa-program-rule { display: inline-block; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--fa-border); background: var(--fa-surface); font-size: .75rem; color: var(--fa-text-secondary); font-variant-numeric: tabular-nums; }
+    /* Who-qualifies modal */
+    .fa-q-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .8125rem; color: var(--fa-text-secondary); margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+    .fa-q-facts strong { color: var(--fa-text-primary); }
+    .fa-q-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--fa-border); border-radius: 10px 10px 0 0; background: var(--fa-surface-secondary); font-size: .8125rem; }
+    .fa-q-bar label { display: flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; font-weight: 500; color: var(--fa-text-primary); }
+    .fa-q-bar input[type=search] { margin-left: auto; max-width: 220px; padding: 5px 10px; font-size: .8125rem; }
+    .fa-q-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--fa-border); border-top: 0; border-radius: 0 0 10px 10px; max-height: 46vh; overflow-y: auto; }
+    .fa-q-list li + li { border-top: 1px solid var(--fa-border); }
+    .fa-q-list label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 9px 12px; margin: 0; cursor: pointer; }
+    .fa-q-list label:hover { background: var(--fa-surface-secondary); }
+    .fa-q-list input, .fa-q-bar input[type=checkbox] { accent-color: var(--fa-primary); width: 16px; height: 16px; }
+    .fa-q-name { font-size: .875rem; color: var(--fa-text-primary); font-weight: 500; overflow-wrap: anywhere; }
+    .fa-q-meta { display: block; font-size: .75rem; color: var(--fa-text-muted); font-weight: 400; }
+    .fa-q-bal { font-size: .8125rem; color: var(--fa-text-secondary); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .fa-q-state { padding: 32px 16px; text-align: center; color: var(--fa-text-secondary); font-size: .875rem; }
+    .fa-q-state i { display: block; font-size: 1.75rem; color: var(--fa-text-muted); margin-bottom: 8px; }
+    .fa-q-note { font-size: .8125rem; color: var(--fa-text-secondary); margin: 10px 0 0; }
+    .fa-q-note.is-warn { color: var(--fa-warning); }
+    .fa-program-actions { flex-wrap: wrap; }
+    .fa-program-action.js-qualify-program { flex-basis: 100%; }
     .fa-guide-close { background: none; border: none; color: var(--fa-text-muted); cursor: pointer; padding: 4px; }
   </style>
 @endsection
@@ -820,6 +844,16 @@
               </div>
             @endif
 
+            @php $rules = $eligibilitySummaries[$program->id] ?? []; @endphp
+            <div class="fa-program-rules">
+              <span class="fa-program-rules-label">For</span>
+              @forelse($rules as $rule)
+                <span class="fa-program-rule">{{ $rule }}</span>
+              @empty
+                <span class="fa-program-rule">Any student</span>
+              @endforelse
+            </div>
+
             <div class="fa-program-stats">
               <div class="fa-program-stat">
                 <div class="fa-program-stat-value">{{ $program->awards_count ?? 0 }}</div>
@@ -836,6 +870,11 @@
                  class="fa-program-action">
                 <i class="bx bx-plus"></i> Award
               </a>
+              <button type="button" class="fa-program-action js-qualify-program" data-id="{{ $program->id }}"
+                      data-url="{{ route('financial-aid.programs.qualifying', $program->id) }}"
+                      data-award-url="{{ route('financial-aid.programs.bulk-award', $program->id) }}">
+                <i class="bx bx-group"></i> Who qualifies
+              </button>
               <button type="button" class="fa-program-action js-edit-program" data-id="{{ $program->id }}">
                 <i class="bx bx-edit"></i> Edit
               </button>
@@ -1037,7 +1076,59 @@
             </fieldset>
 
             <fieldset class="fa-pm-section">
-              <legend>5. How it behaves</legend>
+              <legend>5. Who can get it</legend>
+              <p class="fa-pm-intro">Leave a rule empty to allow everyone. Students who don't meet every rule can't be given this award, and are checked again before each renewal.</p>
+              <div class="fa-form-group">
+                <span class="fa-form-label" id="pmLevelsLabel">Classes</span>
+                @if(count($levelOptions))
+                  <div class="fa-pm-chips" role="group" aria-labelledby="pmLevelsLabel">
+                    @foreach($levelOptions as $lvl => $lvlName)
+                      <label class="fa-pm-chip">
+                        <input type="checkbox" name="eligibility_criteria[levels][]" value="{{ $lvl }}">
+                        <span>{{ $lvlName }}</span>
+                      </label>
+                    @endforeach
+                  </div>
+                  <div class="fa-form-help">None ticked means every class.</div>
+                @else
+                  <div class="fa-form-help">No active classes yet, so every class qualifies.</div>
+                @endif
+              </div>
+              <div class="fa-form-row">
+                <div class="fa-form-group">
+                  <span class="fa-form-label" id="pmGenderLabel">Gender</span>
+                  <div class="fa-pm-segment" role="radiogroup" aria-labelledby="pmGenderLabel">
+                    <label><input type="radio" name="eligibility_criteria[gender]" value="" checked> <span>Anyone</span></label>
+                    @foreach($genderOptions as $gv => $gl)
+                      <label><input type="radio" name="eligibility_criteria[gender]" value="{{ $gv }}"> <span>{{ $gl }}</span></label>
+                    @endforeach
+                  </div>
+                </div>
+                <div class="fa-form-group">
+                  <span class="fa-form-label" id="pmSectionLabel">Section</span>
+                  <div class="fa-pm-chips" role="group" aria-labelledby="pmSectionLabel">
+                    @foreach($sectionOptions as $sv => $sl)
+                      <label class="fa-pm-chip">
+                        <input type="checkbox" name="eligibility_criteria[sections][]" value="{{ $sv }}">
+                        <span>{{ $sl }}</span>
+                      </label>
+                    @endforeach
+                  </div>
+                  <div class="fa-form-help">None ticked means day and boarding.</div>
+                </div>
+              </div>
+              <div class="fa-form-group">
+                <label class="fa-form-label" for="pmMinBalance">Owes at least</label>
+                <div class="fa-pm-affix">
+                  <span class="fa-pm-prefix">UGX</span>
+                  <input type="number" name="eligibility_criteria[min_balance]" id="pmMinBalance" class="fa-form-input" min="0" step="1" placeholder="Any balance">
+                </div>
+                <div class="fa-form-help">Uses the student's current fees balance. Once aid starts, the balance falls, so a student can fail this rule at renewal because the aid worked.</div>
+              </div>
+            </fieldset>
+
+            <fieldset class="fa-pm-section">
+              <legend>6. How it behaves</legend>
               <div class="fa-pm-toggles">
                 <label class="fa-pm-toggle">
                   <input type="hidden" name="auto_apply" value="0">
@@ -1091,6 +1182,36 @@
             <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="sp-button sp-go">
               <i class="bx bx-check"></i> <span data-pm-submit>Create Program</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Who qualifies -->
+  <div class="modal fade sp-dialog fa-modal" id="qualifyModal" tabindex="-1" aria-labelledby="qualifyModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form method="POST" id="qualifyForm" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden">
+          @csrf
+          <div class="modal-header">
+            <h5 class="modal-title" id="qualifyModalTitle">
+              <i class="bx bx-group"></i> <span data-q-title>Who qualifies</span>
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="fa-q-facts" data-q-facts></div>
+            <div data-q-body>
+              <div class="fa-q-state"><i class="bx bx-loader-alt bx-spin"></i> Finding students…</div>
+            </div>
+            <p class="fa-q-note" data-q-note hidden></p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="sp-button sp-go" data-q-submit disabled>
+              <i class="bx bx-medal"></i> <span data-q-submit-text>Award ticked students</span>
             </button>
           </div>
         </form>
@@ -1193,6 +1314,12 @@
       const rc = d.renewal_criteria || {};
       field('renewal_criteria[min_average]').value = rc.min_average ?? '';
       field('renewal_criteria[min_attendance]').value = rc.min_attendance ?? '';
+      const ec = d.eligibility_criteria || {};
+      setMulti('eligibility_criteria[levels]', ec.levels);
+      setMulti('eligibility_criteria[sections]', ec.sections);
+      const g = ec.gender || '';
+      form.querySelectorAll('input[name="eligibility_criteria[gender]"]').forEach(r => { r.checked = r.value === g; });
+      field('eligibility_criteria[min_balance]').value = ec.min_balance ?? '';
 
       // Mode
       const prog = editing ? PROGRAMS[d.id] : null;
@@ -1356,6 +1483,151 @@
       const p = PROGRAMS[btn.dataset.id];
       if (p) confirmDelete(p.delete_url, p.name);
     }));
+
+    // Who qualifies
+    const qModalEl = document.getElementById('qualifyModal');
+    const qForm = document.getElementById('qualifyForm');
+    if (qModalEl && qForm) {
+      const qModal = () => bootstrap.Modal.getOrCreateInstance(qModalEl);
+      const qBody = qModalEl.querySelector('[data-q-body]');
+      const qFacts = qModalEl.querySelector('[data-q-facts]');
+      const qNote = qModalEl.querySelector('[data-q-note]');
+      const qSubmit = qModalEl.querySelector('[data-q-submit]');
+      const qSubmitText = qModalEl.querySelector('[data-q-submit-text]');
+      let qData = null, qLoad = 0;
+
+      const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+      };
+      const state = (icon, text) => {
+        const d = el('div', 'fa-q-state');
+        d.append(el('i', 'bx ' + icon), document.createTextNode(text));
+        qBody.replaceChildren(d);
+      };
+      const boxes = () => Array.from(qBody.querySelectorAll('input[name="student_ids[]"]'));
+      const ticked = () => boxes().filter(b => b.checked);
+
+      function updateCount() {
+        const n = ticked().length;
+        const all = qBody.querySelector('[data-q-all]');
+        const visible = boxes().filter(b => !b.closest('li').hidden);
+        if (all) {
+          const on = visible.filter(b => b.checked).length;
+          all.checked = visible.length > 0 && on === visible.length;
+          all.indeterminate = on > 0 && on < visible.length;
+        }
+        const count = qBody.querySelector('[data-q-count]');
+        if (count) count.textContent = n + ' ticked';
+        qSubmit.disabled = n === 0 || !qData || !qData.active;
+        qSubmitText.textContent = n ? 'Award ' + n + ' student' + (n === 1 ? '' : 's') : 'Award ticked students';
+        const warn = qData && qData.slots !== null && n > qData.slots;
+        qNote.hidden = !warn && !(qData && !qData.active);
+        qNote.classList.toggle('is-warn', true);
+        if (qData && !qData.active) {
+          qNote.textContent = 'This program is inactive. Turn it back on to give new awards.';
+        } else if (warn) {
+          qNote.textContent = 'Only ' + qData.slots + ' place' + (qData.slots === 1 ? '' : 's') + ' left. Awards stop once the program is full.';
+        }
+      }
+
+      function render(d) {
+        qData = d;
+        qFacts.replaceChildren();
+        const fact = (label, value) => {
+          const s = el('span');
+          s.append(document.createTextNode(label + ' '), el('strong', '', value));
+          qFacts.append(s);
+        };
+        fact('For', d.rules.length ? d.rules.join(' · ') : 'any student');
+        fact('Places left', d.slots === null ? 'no limit' : String(d.slots));
+        fact('Budget left', d.budget_left === null ? 'no limit' : fmt(d.budget_left));
+
+        if (!d.students.length) {
+          state('bx-user-x', 'Nobody qualifies right now. Students who already hold an award are left out, since a student can hold only one at a time.');
+          updateCount();
+          return;
+        }
+
+        const bar = el('div', 'fa-q-bar');
+        const allLbl = el('label');
+        const all = el('input'); all.type = 'checkbox'; all.dataset.qAll = '';
+        allLbl.append(all, document.createTextNode(' Select all'));
+        const count = el('span', '', '0 ticked'); count.dataset.qCount = '';
+        const find = el('input', 'fa-form-input'); find.type = 'search'; find.placeholder = 'Find a student'; find.setAttribute('aria-label', 'Find a student');
+        bar.append(allLbl, count, find);
+
+        const list = el('ul', 'fa-q-list');
+        d.students.forEach(st => {
+          const li = el('li');
+          li.dataset.search = (st.name + ' ' + (st.code || '') + ' ' + (st.class || '')).toLowerCase();
+          const lbl = el('label');
+          const box = el('input'); box.type = 'checkbox'; box.name = 'student_ids[]'; box.value = st.id;
+          const name = el('span', 'fa-q-name', st.name || 'Unnamed student');
+          name.append(el('span', 'fa-q-meta', [st.class, st.code].filter(Boolean).join(' · ')));
+          lbl.append(box, name, el('span', 'fa-q-bal', 'Owes ' + fmt(Math.max(st.balance, 0))));
+          li.append(lbl);
+          list.append(li);
+        });
+
+        all.addEventListener('change', () => {
+          boxes().forEach(b => { if (!b.closest('li').hidden) b.checked = all.checked; });
+          updateCount();
+        });
+        find.addEventListener('input', () => {
+          const q = find.value.trim().toLowerCase();
+          list.querySelectorAll('li').forEach(li => { li.hidden = !!q && !li.dataset.search.includes(q); });
+          updateCount();
+        });
+        list.addEventListener('change', updateCount);
+
+        const parts = [bar, list];
+        if (d.truncated) parts.push(el('p', 'fa-q-note', 'Showing the first 1,000 students. Narrow the rules to see the rest.'));
+        qBody.replaceChildren(...parts);
+        updateCount();
+      }
+
+      document.querySelectorAll('.js-qualify-program').forEach(btn => btn.addEventListener('click', () => {
+        const p = PROGRAMS[btn.dataset.id];
+        qModalEl.querySelector('[data-q-title]').textContent = 'Who qualifies for ' + (p ? p.name : 'this program');
+        qForm.action = btn.dataset.awardUrl;
+        qData = null; qFacts.replaceChildren(); qNote.hidden = true;
+        state('bx-loader-alt bx-spin', 'Finding students…');
+        updateCount();
+        qModal().show();
+        const load = ++qLoad;
+        fetch(btn.dataset.url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+          .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(d => { if (load === qLoad) render(d); })
+          .catch(() => { if (load === qLoad) state('bx-error-circle', 'The list could not be loaded. Close this and try again.'); });
+      }));
+
+      let qConfirmed = false;
+      qForm.addEventListener('submit', e => {
+        if (qConfirmed) return;
+        e.preventDefault();
+        const n = ticked().length;
+        if (!n || !qData) return;
+        const name = qData.program;
+        // The modal traps focus, so close it before asking.
+        qModalEl.addEventListener('hidden.bs.modal', () => {
+          window.spConfirm({
+            level: 'warning',
+            title: 'Award ' + name + ' to ' + n + ' student' + (n === 1 ? '' : 's') + '?',
+            message: 'Each student is checked again before the award is made. Anyone who no longer qualifies is skipped and listed afterwards.',
+            confirmText: 'Award ' + n,
+          }).then(ok => {
+            if (!ok) { qModal().show(); return; }
+            qConfirmed = true;
+            qSubmit.disabled = true;
+            qForm.submit();
+          });
+        }, { once: true });
+        qModal().hide();
+      });
+    }
   })();
 
   // Flash messages (a saved program over budget gets its own titled warning)
