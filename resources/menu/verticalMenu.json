@@ -16,9 +16,9 @@
     {
       "name": "Classes",
       "icon": "menu-icon tf-icons bx bxs-school",
-      "slug": "classes",
+      "slug": ["classes", "streams."],
       "submenu": [
-        { "url": "/classes", "name": "Classes", "slug": "classes.index" }
+        { "url": "/classes", "name": "Classes", "slug": ["classes.index", "streams."] }
       ]
     },
     {
@@ -62,10 +62,9 @@
     {
       "name": "Promotions",
       "icon": "menu-icon tf-icons bx bx-transfer",
-      "slug": ["promotions", "streams.index"],
+      "slug": "promotions",
       "submenu": [
-        { "url": "/promotions", "name": "Promotions", "slug": "promotions.index" },
-        { "url": "/streams", "name": "Stream moves", "slug": "streams.index" }
+        { "url": "/promotions", "name": "Promotions", "slug": "promotions.index" }
       ]
     },
     {

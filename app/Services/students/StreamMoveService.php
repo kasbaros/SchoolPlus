@@ -248,6 +248,37 @@ class StreamMoveService
     return $student && (int) $student->class_id === (int) $last->to_class_id ? $last : null;
   }
 
+  /**
+   * Which of these moves can still be undone: each student's latest move,
+   * while they are still in the stream it put them in. Two queries in total.
+   *
+   * @return array<int, true> move id => true
+   */
+  public function undoableIds(int $schoolId, Collection $moves): array
+  {
+    $live = $moves->whereNull('undone_at');
+    if ($live->isEmpty()) {
+      return [];
+    }
+    $studentIds = $live->pluck('student_id')->unique()->all();
+
+    $latest = StreamMove::withoutGlobalScopes()
+      ->where('school_id', $schoolId)->whereIn('student_id', $studentIds)->whereNull('undone_at')
+      ->selectRaw('student_id, MAX(id) as id')->groupBy('student_id')
+      ->pluck('id', 'student_id');
+    $classOf = Student::withoutGlobalScopes()
+      ->where('school_id', $schoolId)->whereIn('id', $studentIds)
+      ->pluck('class_id', 'id');
+
+    $ids = [];
+    foreach ($live as $m) {
+      if ((int) ($latest[$m->student_id] ?? 0) === (int) $m->id && (int) ($classOf[$m->student_id] ?? 0) === (int) $m->to_class_id) {
+        $ids[(int) $m->id] = true;
+      }
+    }
+    return $ids;
+  }
+
   /** Recent moves across the school, newest first. */
   public function recent(int $schoolId, ?int $level = null, int $limit = 15): Collection
   {

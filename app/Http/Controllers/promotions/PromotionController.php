@@ -149,6 +149,10 @@ class PromotionController extends Controller
       'rows' => $rows,
       'classes' => $this->service->classes($schoolId)->keyBy('id'),
       'undoable' => $this->service->undoable($schoolId),
+      // Levels students moved into that have 2+ streams, so they can be rebalanced
+      'rebalance' => $run->undone_at ? collect() : app(\App\Services\students\StreamMoveService::class)->levels($schoolId)
+        ->filter(fn ($streams) => $streams->pluck('id')->intersect($rows->where('status', 'promoted')->pluck('to_class_id'))->isNotEmpty())
+        ->keys(),
     ]);
   }
 

@@ -33,6 +33,20 @@
     </div>
   @endif
 
+  @if ($rebalance->isNotEmpty())
+    @php $lvName = fn ($lv) => optional($classes->firstWhere('level', $lv))->level_name ?? $lv; @endphp
+    <div class="sp-note" role="note"><i class="bx bx-transfer-alt" aria-hidden="true"></i>
+      <div>
+        <strong>Streams uneven after this run?</strong>
+        <p>Move students between streams of the same level. Fees stay as they are.
+          @foreach ($rebalance as $lv)
+            <a href="{{ route('streams.index', ['level' => $lv]) }}">Rebalance {{ $lvName($lv) }}</a>@if (!$loop->last) · @endif
+          @endforeach
+        </p>
+      </div>
+    </div>
+  @endif
+
   <section class="sp-stats" aria-label="Summary">
     <x-sp.stat :value="number_format($run->promoted_count)" label="Moved up" />
     <x-sp.stat :value="number_format($run->retained_count)" label="Repeating" />

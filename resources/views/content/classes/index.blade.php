@@ -51,6 +51,13 @@
   .cls-stream.is-off .cls-count .n { color: var(--tk-ink-2); }
   .cls-off-tag { align-self: flex-start; font-size: .6875rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; background: var(--tk-surface); color: var(--tk-ink-3); border: 1px solid var(--tk-border); }
 
+  /* Rebalance streams link, levels with 2+ streams */
+  .cls-rebalance { align-self: flex-start; display: inline-flex; align-items: center; gap: .35rem; margin: -.15rem 0 .25rem; padding: .35rem .6rem; border-radius: 9px; font-size: .8125rem; font-weight: 600; color: var(--hue-ink); text-decoration: none; transition: background-color 160ms ease, transform 160ms ease; }
+  .cls-rebalance i { font-size: 1.05rem; }
+  .cls-rebalance:hover { background: color-mix(in srgb, var(--hue) 10%, var(--tk-surface)); color: var(--hue-ink); }
+  .cls-rebalance:active { transform: scale(.97); }
+  .cls-rebalance:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+
   /* Add-stream tile */
   .cls-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; width: 100%; height: 100%; min-height: 110px; padding: .75rem; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--hue) 40%, var(--tk-border)); background: transparent; color: var(--hue-ink); font-size: .8125rem; font-weight: 600; transition: background-color 160ms ease, transform 160ms ease; }
   .cls-add i { font-size: 1.35rem; }
@@ -361,6 +368,13 @@
               </div>
             @endif
           </div>
+
+          @if (!$showDeactivated && in_array((string) $levelKey, $streamLevels ?? [], true))
+            <a class="cls-rebalance" href="{{ route('streams.index', ['level' => $levelKey]) }}">
+              <i class="bx bx-transfer-alt" aria-hidden="true"></i>
+              Rebalance streams
+            </a>
+          @endif
         </article>
       @endforeach
     </div>

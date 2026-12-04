@@ -465,6 +465,7 @@ use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\Term;
 use App\Services\dashboard\StudentMetricsService;
+use App\Services\students\StreamMoveService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Foundation\Application;
@@ -553,7 +554,13 @@ class ClassController extends Controller
       ->orderBy('first_name')
       ->get();
 
+    // Levels with two or more active streams can be rebalanced on the streams page
+    $streamLevels = Auth::user()->can('promote students')
+      ? app(StreamMoveService::class)->levels($school->id)->keys()->map(fn ($l) => (string) $l)->all()
+      : [];
+
     return view('content.classes.index', compact(
+      'streamLevels',
       'classes',
       'filteredLevels',
       'hasDeactivatedClasses',

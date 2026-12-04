@@ -40,6 +40,8 @@ class StreamMoveController extends Controller
     $streams = $levels->get($level, collect())->values();
     $students = $streams->isEmpty() ? collect() : $this->service->students($schoolId, $streams->pluck('id')->all())->groupBy('class_id');
 
+    $recent = $this->service->recent($schoolId, $level ?: null, 10);
+
     return view('content.streams.index', [
       'levels' => $levels,
       'names' => $names,
@@ -47,7 +49,8 @@ class StreamMoveController extends Controller
       'streams' => $streams,
       'students' => $students,
       'reasons' => StreamMove::REASONS,
-      'recent' => $this->service->recent($schoolId, $level ?: null, 10),
+      'recent' => $recent,
+      'undoable' => $this->service->undoableIds($schoolId, $recent),
     ]);
   }
 

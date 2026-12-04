@@ -1,6 +1,6 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Stream moves')
+@section('title', 'Rebalance streams')
 
 @section('content')
 @include('content.streams._style')
@@ -12,10 +12,10 @@
 
 <div class="sp-page">
 
-  <x-sp.page-header eyebrow="Students" title="Stream moves"
-    lede="Move students between streams of the same class. Fees stay the same, past results keep their old stream, and this year's subjects go with the student.">
+  <x-sp.page-header eyebrow="Classes" title="Rebalance streams"
+    lede="Tick students, then pick the stream they go to. Fees stay the same, past results keep their old stream, and this year's subjects go with the student.">
     <x-slot:actions>
-      <a href="{{ route('promotions.index') }}" class="sp-button sp-quiet"><i class="bx bx-transfer"></i> Promotions</a>
+      <a href="{{ route('classes.index') }}" class="sp-button sp-quiet"><i class="bx bx-arrow-back" aria-hidden="true"></i> Classes</a>
     </x-slot:actions>
   </x-sp.page-header>
 
@@ -44,6 +44,14 @@
         </div>
       </div>
 
+      <div class="st-tabs" role="tablist" aria-label="Streams in {{ $lname($level) }}">
+        @foreach ($streams as $c)
+          <button type="button" role="tab" id="stTab{{ $c->id }}" data-tab="{{ $c->id }}" aria-controls="stCol{{ $c->id }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" @unless ($loop->first) tabindex="-1" @endunless>
+            {{ $c->display_name }} <span data-tabn="{{ $c->id }}">{{ $students->get($c->id, collect())->count() }}</span>
+          </button>
+        @endforeach
+      </div>
+
       <div class="st-board">
         @foreach ($streams as $c)
           @php
@@ -51,7 +59,7 @@
             $boys = $list->filter(fn($s) => in_array(strtolower((string) $s->gender), ['m', 'male']))->count();
             $girls = $list->filter(fn($s) => in_array(strtolower((string) $s->gender), ['f', 'female']))->count();
           @endphp
-          <section class="st-col" data-col="{{ $c->id }}" aria-labelledby="stH{{ $c->id }}">
+          <section class="st-col {{ $loop->first ? 'is-shown' : '' }}" id="stCol{{ $c->id }}" data-col="{{ $c->id }}" aria-labelledby="stH{{ $c->id }}">
             <header>
               <div>
                 <h2 id="stH{{ $c->id }}">{{ $c->display_name }}</h2>
@@ -87,17 +95,22 @@
         @endforeach
       </div>
 
-      <div class="st-bar">
-        <p class="picked m-0" aria-live="polite"><b id="stPicked">0</b> selected</p>
-        <div class="go">
-          <label class="visually-hidden" for="stTo">Move to</label>
-          <select name="to" id="stTo" class="sp-ctl">
-            <option value="">Move to…</option>
-            @foreach ($streams as $c)
-              <option value="{{ $c->id }}" @selected((string) old('to') === (string) $c->id)>{{ $c->display_name }}</option>
-            @endforeach
-          </select>
-          <button type="button" class="sp-button sp-go" id="stOpen" disabled>Move…</button>
+      <input type="hidden" name="to" id="stTo" value="">
+
+      <div class="st-bar" role="region" aria-label="Move ticked students">
+        <p class="picked m-0" aria-live="polite">
+          <span id="stPickedText">Tick students to move them</span>
+          <button type="button" class="st-clear" id="stClear" hidden>Clear</button>
+        </p>
+        <div class="go" role="group" aria-labelledby="stGoL">
+          <span class="lbl" id="stGoL">Move to</span>
+          @foreach ($streams as $c)
+            @php $n = $students->get($c->id, collect())->count(); @endphp
+            <button type="button" class="st-target" data-to="{{ $c->id }}" disabled>
+              <span class="nm">{{ $c->display_name }}</span>
+              <span class="nums" data-nums>{{ $n }}</span>
+            </button>
+          @endforeach
         </div>
       </div>
 
@@ -124,7 +137,7 @@
                 <label for="stNote">Note <span class="sp-hint">(optional)</span></label>
                 <textarea name="note" id="stNote" class="sp-ctl" rows="2" maxlength="500" placeholder="Anything the next person should know">{{ old('note') }}</textarea>
               </div>
-              <p class="sp-hint m-0">Fees don't change. This year's subjects move with each student, and any compulsory subject of the new stream they lack is added. You can undo a student's latest move from their profile.</p>
+              <p class="sp-hint m-0">Fees don't change. This year's subjects move with each student, and any compulsory subject of the new stream they lack is added. You can undo a student's latest move under Recent moves or on their profile.</p>
             </div>
             <div class="modal-footer">
               <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
@@ -154,7 +167,16 @@
                 <td>{{ $m->fromClass->display_name ?? '—' }} → <strong>{{ $m->toClass->display_name ?? '—' }}</strong></td>
                 <td class="hide-sm">{{ $m->reason_label }}@if ($m->note)<small>{{ \Illuminate\Support\Str::limit($m->note, 60) }}</small>@endif</td>
                 <td class="hide-sm">{{ $m->mover->name ?? '—' }}</td>
-                <td>@if ($m->undone_at)<span class="sp-pill off">Undone</span>@endif</td>
+                <td class="act">
+                  @if ($m->undone_at)
+                    <span class="sp-pill off">Undone</span>
+                  @elseif (isset($undoable[$m->id]))
+                    <form method="POST" action="{{ route('streams.undo', $m->id) }}" data-confirm="Put {{ $sn }} back in {{ $m->fromClass->display_name ?? 'their old stream' }}?">
+                      @csrf
+                      <button type="submit" class="st-undo"><i class="bx bx-undo" aria-hidden="true"></i> Undo</button>
+                    </form>
+                  @endif
+                </td>
               </tr>
             @endforeach
           </tbody>
@@ -166,42 +188,64 @@
 
 <script>
 (function () {
+  document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (!window.confirm(f.dataset.confirm)) { e.preventDefault(); return; }
+      var b = f.querySelector('button'); b.disabled = true; b.textContent = 'Undoing…';
+    });
+  });
+
   var form = document.getElementById('stForm');
   if (!form) return;
   var to = document.getElementById('stTo');
-  var open = document.getElementById('stOpen');
+  var targets = Array.prototype.slice.call(form.querySelectorAll('.st-target'));
+  var cols = Array.prototype.slice.call(form.querySelectorAll('.st-col'));
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="students[]"]'));
   var names = {};
-  form.querySelectorAll('.st-col').forEach(function (col) { names[col.dataset.col] = col.querySelector('h2').textContent; });
+  cols.forEach(function (col) { names[col.dataset.col] = col.querySelector('h2').textContent; });
+  var base = {};
+  cols.forEach(function (col) { base[col.dataset.col] = boxes.filter(function (b) { return b.dataset.from === col.dataset.col; }).length; });
+  var preview = '';
 
   function picked() { return boxes.filter(function (b) { return b.checked; }); }
+  function movingTo(id) { return picked().filter(function (b) { return b.dataset.from !== id; }); }
+  function signed(d) { return d > 0 ? '+' + d : '−' + (-d); }
 
   function update() {
-    var p = picked(), target = to.value;
-    document.getElementById('stPicked').textContent = p.length;
-    var moving = p.filter(function (b) { return b.dataset.from !== target; });
-    open.disabled = !target || moving.length === 0;
-    open.textContent = moving.length ? 'Move ' + moving.length + '…' : 'Move…';
+    var p = picked(), shown = preview || to.value;
+    var moving = shown ? movingTo(shown) : [];
 
-    form.querySelectorAll('.st-col').forEach(function (col) {
+    document.getElementById('stPickedText').innerHTML = p.length
+      ? '<b>' + p.length + '</b> ticked'
+      : 'Tick students to move them';
+    document.getElementById('stClear').hidden = p.length === 0;
+
+    targets.forEach(function (t) {
+      var id = t.dataset.to, n = movingTo(id).length;
+      t.disabled = n === 0;
+      t.querySelector('[data-nums]').textContent = n ? base[id] + ' → ' + (base[id] + n) : base[id];
+      t.setAttribute('aria-label', n ? 'Move ' + n + ' to ' + names[id] + ', making ' + (base[id] + n) : names[id] + ', ' + base[id] + ' students');
+    });
+
+    cols.forEach(function (col) {
       var id = col.dataset.col;
-      var base = boxes.filter(function (b) { return b.dataset.from === id; }).length;
-      var out = target ? moving.filter(function (b) { return b.dataset.from === id; }).length : 0;
-      var inn = target === id ? moving.length : 0;
-      var d = inn - out;
-      col.classList.toggle('is-target', target === id);
-      col.querySelector('[data-n]').textContent = base + d;
+      var out = moving.filter(function (b) { return b.dataset.from === id; }).length;
+      var d = (shown === id ? moving.length : 0) - out;
+      col.classList.toggle('is-target', !!shown && shown === id);
+      col.querySelector('[data-n]').textContent = base[id] + d;
       var del = col.querySelector('[data-d]');
-      del.textContent = d ? (d > 0 ? '+' + d : '−' + (-d)) + ' from ' + base : '';
+      del.textContent = d ? signed(d) + ' from ' + base[id] : '';
       del.className = 'delta' + (d > 0 ? ' up' : d < 0 ? ' down' : '');
+      var tabn = form.querySelector('[data-tabn="' + id + '"]');
+      if (tabn) tabn.textContent = base[id] + d;
+
       var mine = p.filter(function (b) { return b.dataset.from === id; }).length;
       var lab = form.querySelector('[data-picked="' + id + '"]');
       if (lab) lab.textContent = mine ? mine + ' ticked' : '';
       var all = form.querySelector('[data-all="' + id + '"]');
       if (all) {
-        var colBoxes = boxes.filter(function (b) { return b.dataset.from === id; });
-        all.checked = mine > 0 && mine === colBoxes.length;
-        all.indeterminate = mine > 0 && mine < colBoxes.length;
+        all.checked = mine > 0 && mine === base[id];
+        all.indeterminate = mine > 0 && mine < base[id];
       }
     });
     boxes.forEach(function (b) { b.closest('li').classList.toggle('is-on', b.checked); });
@@ -216,25 +260,62 @@
     update();
   });
 
+  document.getElementById('stClear').addEventListener('click', function () {
+    boxes.forEach(function (b) { b.checked = false; });
+    update();
+  });
+
   var find = document.getElementById('stFind');
   find.addEventListener('input', function () {
     var q = find.value.trim().toLowerCase();
     form.querySelectorAll('.st-list li').forEach(function (li) { li.hidden = q !== '' && li.dataset.find.indexOf(q) === -1; });
   });
 
+  // Phone tabs: one stream at a time.
+  var tabs = Array.prototype.slice.call(form.querySelectorAll('[data-tab]'));
+  function showTab(id, focus) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.tab === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    cols.forEach(function (c) { c.classList.toggle('is-shown', c.dataset.col === id); });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { showTab(t.dataset.tab); });
+    t.addEventListener('keydown', function (e) {
+      var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null;
+      if (j === null) return;
+      e.preventDefault();
+      showTab(tabs[(j + tabs.length) % tabs.length].dataset.tab, true);
+    });
+  });
+
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
-  open.addEventListener('click', function () {
-    var target = to.value;
-    var moving = picked().filter(function (b) { return b.dataset.from !== target; });
+  targets.forEach(function (t) {
+    t.addEventListener('mouseenter', function () { if (!t.disabled) { preview = t.dataset.to; update(); } });
+    t.addEventListener('focus', function () { if (!t.disabled) { preview = t.dataset.to; update(); } });
+    t.addEventListener('mouseleave', function () { preview = ''; update(); });
+    t.addEventListener('blur', function () { preview = ''; update(); });
+    t.addEventListener('click', function () { openConfirm(t.dataset.to); });
+  });
+
+  function openConfirm(target) {
+    var moving = movingTo(target);
+    if (!moving.length) return;
     // Students already in the target stream are skipped by the server; untick them so the summary is honest.
     picked().forEach(function (b) { if (b.dataset.from === target) b.checked = false; });
+    to.value = target;
+    preview = '';
     update();
 
     document.getElementById('stConfirmT').textContent = 'Move ' + moving.length + (moving.length === 1 ? ' student' : ' students') + ' to ' + names[target] + '?';
     document.getElementById('stWho').innerHTML = moving.map(function (b) {
       return '<li>' + esc(b.dataset.name) + '<span>from ' + esc(names[b.dataset.from]) + '</span></li>';
     }).join('');
+    document.getElementById('stGo').textContent = 'Move to ' + names[target];
 
     var warn = document.getElementById('stWarn');
     warn.hidden = true;
@@ -245,6 +326,7 @@
     fetch(@json(route('streams.check')), { method: 'POST', body: body, headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : { warnings: {} }; })
       .then(function (res) {
+        if (to.value !== target) return;
         var items = [];
         moving.forEach(function (b) {
           (res.warnings[b.value] || []).forEach(function (w) { items.push('<li><b>' + esc(b.dataset.name) + ':</b> ' + esc(w) + '</li>'); });
@@ -256,10 +338,16 @@
       .catch(function () {});
 
     bootstrap.Modal.getOrCreateInstance(document.getElementById('stConfirm')).show();
+  }
+
+  document.getElementById('stConfirm').addEventListener('hidden.bs.modal', function () {
+    if (document.getElementById('stGo').disabled) return;
+    to.value = '';
+    update();
   });
 
-  to.addEventListener('change', update);
-  form.addEventListener('submit', function () {
+  form.addEventListener('submit', function (e) {
+    if (!to.value) { e.preventDefault(); return; }
     var go = document.getElementById('stGo');
     go.disabled = true; go.textContent = 'Moving…';
   });
