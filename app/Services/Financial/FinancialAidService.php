@@ -721,7 +721,8 @@ class FinancialAidService
       'active_sponsors' => $sponsors->where('is_active', true)->count(),
       'total_committed' => $sponsors->sum('total_committed'),
       'total_received' => $sponsors->sum('total_received'),
-      'total_allocated' => $sponsors->sum('total_allocated'),
+      // Live from awards; percentage awards have no fixed amount (see live_allocated).
+      'total_allocated' => $sponsors->sum(fn($s) => $s->live_allocated),
       // Live from disbursements on sponsored programs; the stored sponsor totals lag.
       'total_disbursed' => (float)FinancialAidDisbursement::where('is_reversed', false)
         ->whereHas('studentAid.program', fn($q) => $q->whereIn('sponsor_id', $sponsors->pluck('id')))

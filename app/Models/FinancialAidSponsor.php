@@ -6,6 +6,7 @@ use App\Models\Scopes\SchoolScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class FinancialAidSponsor extends Model
 {
@@ -148,7 +149,27 @@ class FinancialAidSponsor extends Model
 
   public function getFormattedAllocatedAttribute(): string
   {
-    return 'UGX ' . number_format($this->total_allocated);
+    return 'UGX ' . number_format($this->live_allocated);
+  }
+
+  /** Memo for live_allocated. */
+  protected ?float $liveAllocatedCache = null;
+
+  /**
+   * Amount promised to students through this sponsor's programs.
+   * A fixed award counts at its awarded amount. A percentage award has no
+   * fixed amount, so it counts at what has been applied to fees so far.
+   */
+  public function getLiveAllocatedAttribute(): float
+  {
+    if ($this->liveAllocatedCache === null) {
+      $programIds = $this->programs()->pluck('id');
+      $this->liveAllocatedCache = $programIds->isEmpty() ? 0.0 : (float)StudentFinancialAid::whereIn('financial_aid_program_id', $programIds)
+        ->whereIn('status', ['approved', 'active', 'completed'])
+        ->sum(DB::raw('COALESCE(awarded_amount, applied_amount)'));
+    }
+
+    return $this->liveAllocatedCache;
   }
 
   public function getFormattedDisbursedAttribute(): string
@@ -181,7 +202,7 @@ class FinancialAidSponsor extends Model
    */
   public function getAvailableBalanceAttribute(): float
   {
-    return max(0, $this->total_received - $this->total_allocated);
+    return max(0, $this->total_received - $this->live_allocated);
   }
 
   public function getFormattedAvailableBalanceAttribute(): string
@@ -194,7 +215,7 @@ class FinancialAidSponsor extends Model
    */
   public function getUnDisbursedAmountAttribute(): float
   {
-    return max(0, $this->total_allocated - $this->total_disbursed);
+    return max(0, $this->live_allocated - $this->live_disbursed);
   }
 
   /**
@@ -267,9 +288,8 @@ class FinancialAidSponsor extends Model
 
     // Calculate allocated from student awards linked to this sponsor's programs
     $programIds = $this->programs()->pluck('id');
-    $this->total_allocated = StudentFinancialAid::whereIn('financial_aid_program_id', $programIds)
-      ->whereIn('status', ['approved', 'active', 'completed'])
-      ->sum('awarded_amount');
+    $this->liveAllocatedCache = null;
+    $this->total_allocated = $this->live_allocated;
 
     // Calculate disbursed
     $this->total_disbursed = FinancialAidDisbursement::whereHas('studentAid', function ($q) use ($programIds) {
@@ -368,7 +388,7 @@ class FinancialAidSponsor extends Model
         'collection_rate' => $this->collection_rate,
       ],
       'allocated' => [
-        'amount' => (float)$this->total_allocated,
+        'amount' => $this->live_allocated,
         'formatted' => $this->formatted_allocated,
       ],
       'disbursed' => [
