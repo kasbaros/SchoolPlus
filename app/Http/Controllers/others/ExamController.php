@@ -1,0 +1,710 @@
+<?php
+
+namespace App\Http\Controllers\others;
+
+use App\Http\Controllers\Controller;
+use App\Models\Classes;
+use App\Models\Exam;
+use App\Models\GradingScale;
+use App\Models\School;
+use App\Models\Subject;
+use App\Models\Term;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+
+class ExamController extends Controller
+{
+  /**
+   * Display exams index page
+   */
+  public function index(Request $request)
+  {
+    $schoolId = Auth::user()->school_id;
+    $school = School::find($schoolId);
+
+    // Get school's applicable education levels
+    $schoolType = $school->type ?? '';
+    $schoolEducationLevels = Subject::getEducationLevelsForSchoolType($schoolType);
+
+    if (empty($schoolEducationLevels)) {
+      $schoolEducationLevels = ['nursery', 'primary', 'o_level', 'a_level'];
+    }
+
+    // Get filter parameters
+    $academicYear = $request->get('academic_year');
+    $termId = $request->get('term_id');
+    $type = $request->get('type');
+    $status = $request->get('status');
+    $educationLevel = $request->get('education_level');
+
+    // Build query
+    $query = Exam::with(['term', 'classes', 'subjects', 'gradingScale'])
+      ->where('school_id', $schoolId);
+
+    if ($academicYear) {
+      $query->forAcademicYear($academicYear);
+    }
+
+    if ($termId) {
+      $query->forTerm($termId);
+    }
+
+    if ($type) {
+      $query->ofType($type);
+    }
+
+    if ($status) {
+      $query->withStatus($status);
+    }
+
+    if ($educationLevel) {
+      $query->forEducationLevel($educationLevel);
+    }
+
+    $exams = $query->ordered()->get();
+
+    // Auto-update exam statuses based on current dates
+    foreach ($exams as $exam) {
+      $exam->updateStatusFromDates();
+    }
+
+    // Get statistics
+    $stats = [
+      'total' => Exam::where('school_id', $schoolId)->count(),
+      'upcoming' => Exam::where('school_id', $schoolId)->upcoming()->count(),
+      'ongoing' => Exam::where('school_id', $schoolId)->ongoing()->count(),
+      'completed' => Exam::where('school_id', $schoolId)->whereIn('status', ['completed', 'results_released'])->count(),
+    ];
+
+    // Get all terms for filter dropdown
+    $terms = Term::where('school_id', $schoolId)
+      ->orderBy('academic_year', 'desc')
+      ->orderBy('id', 'desc')
+      ->get();
+
+    // Get ONLY current term for the create/edit modal
+    $currentTerm = Term::where('school_id', $schoolId)
+      ->where('is_current', true)
+      ->first();
+
+    $academicYears = Term::where('school_id', $schoolId)
+      ->select('academic_year')
+      ->distinct()
+      ->orderBy('academic_year', 'desc')
+      ->pluck('academic_year');
+
+    // Get classes with education level mapping
+    // Get classes with education level computed
+    $classes = Classes::where('school_id', $schoolId)
+      ->orderBy('level')
+      ->orderBy('name')
+      ->get();
+
+    // Get subjects (already have education_level column)
+    $subjects = Subject::where('school_id', $schoolId)
+      ->where('is_active', true)
+      ->ordered()
+      ->get();
+
+    // Get grading scales (already have education_level column)
+    $gradingScales = GradingScale::where('school_id', $schoolId)
+      ->where('is_active', true)
+      ->orderBy('education_level')
+      ->orderBy('is_default', 'desc')
+      ->get();
+
+    // Filter education levels for this school
+    $educationLevelLabels = [];
+    foreach ($schoolEducationLevels as $level) {
+      $educationLevelLabels[$level] = Subject::EDUCATION_LEVELS[$level] ?? $level;
+    }
+
+    // Get all exam types with their applicable education levels
+    $allExamTypes = $this->getExamTypesWithLevels();
+
+    // Filter exam types for this school (for display)
+    $examTypes = $this->getExamTypesForSchool($schoolEducationLevels);
+    $examStatuses = Exam::STATUSES;
+
+    // School info for display
+    $schoolInfo = [
+      'type' => $schoolType,
+      'type_label' => ucwords(str_replace('-', ' & ', $schoolType)),
+      'levels' => $schoolEducationLevels,
+      'level_labels' => $educationLevelLabels,
+    ];
+
+    // Helper function reference for mapping
+    $getEducationLevel = fn($level) => $this->getEducationLevelForClassLevel($level);
+
+    // Prepare JSON data for JavaScript filtering
+    $filterData = [
+      'educationLevels' => $schoolEducationLevels,
+      'examTypes' => $allExamTypes,
+      'classes' => $classes->map(fn($c) => [
+        'id' => $c->id,
+        'name' => $c->name,
+        'level' => $c->level,
+        'level_name' => $c->level_name,
+        'education_level' => $getEducationLevel($c->level),
+      ]),
+      'subjects' => $subjects->map(fn($s) => [
+        'id' => $s->id,
+        'name' => $s->name,
+        'code' => $s->code,
+        'education_level' => $s->education_level,
+      ]),
+      'gradingScales' => $gradingScales->map(fn($g) => [
+        'id' => $g->id,
+        'name' => $g->name,
+        'education_level' => $g->education_level,
+        'is_default' => $g->is_default,
+      ]),
+    ];
+
+    return view('content.exams.index', compact(
+      'exams',
+      'stats',
+      'terms',
+      'currentTerm',
+      'academicYears',
+      'classes',
+      'subjects',
+      'gradingScales',
+      'educationLevelLabels',
+      'examTypes',
+      'examStatuses',
+      'schoolEducationLevels',
+      'schoolInfo',
+      'filterData',
+      'academicYear',
+      'termId',
+      'type',
+      'status',
+      'educationLevel'
+    ));
+  }
+
+  /**
+   * Get exams for a specific term (API)
+   */
+  public function forTerm(Request $request): JsonResponse
+  {
+    $termId = $request->get('term_id');
+    $schoolId = Auth::user()->school_id;
+
+    $exams = Exam::with(['classes', 'subjects'])
+      ->where('school_id', $schoolId)
+      ->where('is_active', true)
+      ->forTerm($termId)
+      ->ordered()
+      ->get();
+
+    return response()->json([
+      'success' => true,
+      'exams' => $exams
+    ]);
+  }
+
+  /**
+   * Get exam types with their applicable education levels
+   */
+  private function getExamTypesWithLevels(): array
+  {
+    return [
+      'bot' => [
+        'label' => 'Beginning of Term',
+        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
+      ],
+      'mid_term' => [
+        'label' => 'Mid-Term',
+        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
+      ],
+      'eot' => [
+        'label' => 'End of Term',
+        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
+      ],
+      'assessment' => [
+        'label' => 'Continuous Assessment',
+        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
+      ],
+      'mock' => [
+        'label' => 'Mock Exam',
+        'levels' => ['o_level', 'a_level'],
+      ],
+      'ple' => [
+        'label' => 'PLE (Primary Leaving)',
+        'levels' => ['primary'],
+      ],
+      'uce' => [
+        'label' => 'UCE (O-Level National)',
+        'levels' => ['o_level'],
+      ],
+      'uace' => [
+        'label' => 'UACE (A-Level National)',
+        'levels' => ['a_level'],
+      ],
+      'other' => [
+        'label' => 'Other',
+        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
+      ],
+    ];
+  }
+
+  /**
+   * Get exam types applicable for school's education levels
+   */
+  private function getExamTypesForSchool(array $educationLevels): array
+  {
+    $allTypes = $this->getExamTypesWithLevels();
+    $filteredTypes = [];
+
+    foreach ($allTypes as $key => $typeData) {
+      // Include type if any of its levels match the school's levels
+      if (array_intersect($typeData['levels'], $educationLevels)) {
+        $filteredTypes[$key] = $typeData['label'];
+      }
+    }
+
+    return $filteredTypes;
+  }
+
+  /**
+   * Map class level to education level
+   */
+  private function getEducationLevelForClassLevel(int $level): string
+  {
+    if ($level >= 1 && $level <= 3) {
+      return 'nursery';
+    } elseif ($level >= 4 && $level <= 10) {
+      return 'primary';
+    } elseif ($level >= 11 && $level <= 14) {
+      return 'o_level';
+    } elseif ($level >= 15 && $level <= 16) {
+      return 'a_level';
+    }
+    return 'primary'; // Default fallback
+  }
+
+  /**
+   * Get a single exam with all relations
+   */
+  public function show(Exam $exam): JsonResponse
+  {
+    $exam->load(['term', 'classes', 'subjects', 'gradingScale']);
+
+    return response()->json([
+      'success' => true,
+      'exam' => $exam,
+      'statistics' => $exam->getStatistics()
+    ]);
+  }
+
+  /**
+   * Store a new exam
+   */
+  public function store(Request $request): JsonResponse
+  {
+    $schoolId = Auth::user()->school_id;
+
+    $validated = $request->validate([
+      'name' => ['required', 'string', 'max:255'],
+      'type' => ['required', Rule::in(array_keys(Exam::TYPES))],
+      'education_level' => ['required', Rule::in(['nursery', 'primary', 'o_level', 'a_level', 'all'])],
+      'term_id' => ['nullable', 'exists:terms,id'],
+      'grading_scale_id' => ['nullable', 'exists:grading_scales,id'],
+      'academic_year' => ['required', 'string', 'max:9'],
+      'start_date' => ['required', 'date_format:Y-m-d'],
+      'end_date' => ['required', 'date_format:Y-m-d'],
+      'max_score' => ['nullable', 'numeric', 'min:1', 'max:1000'],
+      'pass_score' => ['nullable', 'numeric', 'min:0'],
+      'weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'description' => ['nullable', 'string', 'max:1000'],
+      'instructions' => ['nullable', 'string', 'max:2000'],
+      'class_ids' => ['nullable', 'array'],
+      'class_ids.*' => ['exists:classes,id'],
+      'subject_ids' => ['nullable', 'array'],
+      'subject_ids.*' => ['exists:subjects,id'],
+    ]);
+
+    // Additional date validation after both dates are confirmed valid
+    $startDate = Carbon::parse($validated['start_date']);
+    $endDate = Carbon::parse($validated['end_date']);
+
+    if ($endDate->lt($startDate)) {
+      return response()->json([
+        'success' => false,
+        'message' => 'End date must be after or equal to start date'
+      ], 422);
+    }
+
+    try {
+      DB::beginTransaction();
+
+      // Generate code
+      $code = Exam::generateCode($validated['type'], $validated['academic_year'], $schoolId);
+
+      // Determine initial status (reuse $startDate from above)
+      $status = $startDate->gt(now()) ? 'scheduled' : 'draft';
+
+      $exam = Exam::create([
+        'school_id' => $schoolId,
+        'term_id' => $validated['term_id'] ?? null,
+        'grading_scale_id' => $validated['grading_scale_id'] ?? null,
+        'name' => $validated['name'],
+        'code' => $code,
+        'type' => $validated['type'],
+        'education_level' => $validated['education_level'],
+        'academic_year' => $validated['academic_year'],
+        'start_date' => $validated['start_date'],
+        'end_date' => $validated['end_date'],
+        'status' => $status,
+        'max_score' => $validated['max_score'] ?? 100,
+        'pass_score' => $validated['pass_score'] ?? 40,
+        'weight' => $validated['weight'] ?? 100,
+        'description' => $validated['description'] ?? null,
+        'instructions' => $validated['instructions'] ?? null,
+        'is_active' => true,
+      ]);
+
+      // Attach classes
+      if (!empty($validated['class_ids'])) {
+        $exam->classes()->attach($validated['class_ids']);
+      }
+
+      // Attach subjects
+      if (!empty($validated['subject_ids'])) {
+        foreach ($validated['subject_ids'] as $index => $subjectId) {
+          $exam->subjects()->attach($subjectId, ['sort_order' => $index]);
+        }
+      }
+
+      DB::commit();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Exam created successfully',
+        'exam' => $exam->load(['term', 'classes', 'subjects'])
+      ]);
+
+    } catch (Exception $e) {
+      DB::rollBack();
+      Log::error('Exam creation failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to create exam: ' . $e->getMessage()
+      ], 500);
+    }
+  }
+
+  /**
+   * Update exam status
+   */
+  public function updateStatus(Request $request, Exam $exam): JsonResponse
+  {
+    $validated = $request->validate([
+      'status' => ['required', Rule::in(array_keys(Exam::STATUSES))],
+    ]);
+
+    $availableTransitions = $exam->getAvailableStatusTransitions();
+
+    if (!in_array($validated['status'], $availableTransitions)) {
+      return response()->json([
+        'success' => false,
+        'message' => "Cannot change status from '{$exam->status_label}' to '{$validated['status']}'"
+      ], 422);
+    }
+
+    try {
+      $exam->update(['status' => $validated['status']]);
+
+      return response()->json([
+        'success' => true,
+        'message' => "Exam status updated to {$exam->status_label}",
+        'status' => $exam->status,
+        'status_label' => $exam->status_label,
+        'status_color' => $exam->status_color
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Exam status update failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to update status'
+      ], 500);
+    }
+  }
+
+  /**
+   * Update an exam
+   */
+  public function update(Request $request, Exam $exam): JsonResponse
+  {
+    $validated = $request->validate([
+      'name' => ['required', 'string', 'max:255'],
+      'type' => ['required', Rule::in(array_keys(Exam::TYPES))],
+      'education_level' => ['required', Rule::in(['nursery', 'primary', 'o_level', 'a_level', 'all'])],
+      'term_id' => ['nullable', 'exists:terms,id'],
+      'grading_scale_id' => ['nullable', 'exists:grading_scales,id'],
+      'academic_year' => ['required', 'string', 'max:9'],
+      'start_date' => ['required', 'date_format:Y-m-d'],
+      'end_date' => ['required', 'date_format:Y-m-d'],
+      'max_score' => ['nullable', 'numeric', 'min:1', 'max:1000'],
+      'pass_score' => ['nullable', 'numeric', 'min:0'],
+      'weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'description' => ['nullable', 'string', 'max:1000'],
+      'instructions' => ['nullable', 'string', 'max:2000'],
+      'class_ids' => ['nullable', 'array'],
+      'class_ids.*' => ['exists:classes,id'],
+      'subject_ids' => ['nullable', 'array'],
+      'subject_ids.*' => ['exists:subjects,id'],
+    ]);
+
+    // Additional date validation after both dates are confirmed valid
+    $startDate = Carbon::parse($validated['start_date']);
+    $endDate = Carbon::parse($validated['end_date']);
+
+    if ($endDate->lt($startDate)) {
+      return response()->json([
+        'success' => false,
+        'message' => 'End date must be after or equal to start date'
+      ], 422);
+    }
+
+    try {
+      DB::beginTransaction();
+
+      $exam->update([
+        'term_id' => $validated['term_id'] ?? null,
+        'grading_scale_id' => $validated['grading_scale_id'] ?? null,
+        'name' => $validated['name'],
+        'type' => $validated['type'],
+        'education_level' => $validated['education_level'],
+        'academic_year' => $validated['academic_year'],
+        'start_date' => $validated['start_date'],
+        'end_date' => $validated['end_date'],
+        'max_score' => $validated['max_score'] ?? 100,
+        'pass_score' => $validated['pass_score'] ?? 40,
+        'weight' => $validated['weight'] ?? 100,
+        'description' => $validated['description'] ?? null,
+        'instructions' => $validated['instructions'] ?? null,
+      ]);
+
+      // Sync classes
+      $exam->classes()->sync($validated['class_ids'] ?? []);
+
+      // Sync subjects
+      if (!empty($validated['subject_ids'])) {
+        $subjectData = [];
+        foreach ($validated['subject_ids'] as $index => $subjectId) {
+          $subjectData[$subjectId] = ['sort_order' => $index];
+        }
+        $exam->subjects()->sync($subjectData);
+      } else {
+        $exam->subjects()->detach();
+      }
+
+      DB::commit();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Exam updated successfully',
+        'exam' => $exam->fresh()->load(['term', 'classes', 'subjects'])
+      ]);
+
+    } catch (Exception $e) {
+      DB::rollBack();
+      Log::error('Exam update failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to update exam: ' . $e->getMessage()
+      ], 500);
+    }
+  }
+
+  /**
+   * Publish exam results
+   */
+  public function publishResults(Exam $exam): JsonResponse
+  {
+    if (!in_array($exam->status, ['completed', 'results_released'])) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Exam must be completed before publishing results'
+      ], 422);
+    }
+
+    try {
+      $exam->publishResults(Auth::id());
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Results published successfully'
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Publish results failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to publish results'
+      ], 500);
+    }
+  }
+
+  /**
+   * Unpublish exam results
+   */
+  public function unpublishResults(Exam $exam): JsonResponse
+  {
+    try {
+      $exam->unpublishResults();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Results unpublished'
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Unpublish results failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to unpublish results'
+      ], 500);
+    }
+  }
+
+  /**
+   * Delete an exam
+   */
+  public function destroy(Exam $exam): JsonResponse
+  {
+    if (!$exam->canBeDeleted()) {
+      return response()->json([
+        'success' => false,
+        'message' => 'Cannot delete an exam that has started or has results'
+      ], 422);
+    }
+
+    try {
+      $exam->delete();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Exam deleted successfully'
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Exam deletion failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to delete exam'
+      ], 500);
+    }
+  }
+
+  /**
+   * Duplicate an exam
+   */
+  public function duplicate(Exam $exam): JsonResponse
+  {
+    try {
+      DB::beginTransaction();
+
+      $newExam = $exam->replicate();
+      $newExam->name = $exam->name . ' (Copy)';
+      $newExam->code = Exam::generateCode($exam->type, $exam->academic_year, $exam->school_id);
+      $newExam->status = 'draft';
+      $newExam->is_published = false;
+      $newExam->published_at = null;
+      $newExam->published_by = null;
+      $newExam->save();
+
+      // Copy class and subject assignments
+      $newExam->classes()->attach($exam->classes->pluck('id'));
+
+      foreach ($exam->subjects as $subject) {
+        $newExam->subjects()->attach($subject->id, [
+          'exam_date' => $subject->pivot->exam_date,
+          'start_time' => $subject->pivot->start_time,
+          'end_time' => $subject->pivot->end_time,
+          'duration_minutes' => $subject->pivot->duration_minutes,
+          'max_score' => $subject->pivot->max_score,
+          'venue' => $subject->pivot->venue,
+          'notes' => $subject->pivot->notes,
+          'sort_order' => $subject->pivot->sort_order,
+        ]);
+      }
+
+      DB::commit();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Exam duplicated successfully',
+        'exam' => $newExam->load(['term', 'classes', 'subjects'])
+      ]);
+
+    } catch (Exception $e) {
+      DB::rollBack();
+      Log::error('Exam duplication failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to duplicate exam'
+      ], 500);
+    }
+  }
+
+  /**
+   * Update exam timetable (subject schedules)
+   */
+  public function updateTimetable(Request $request, Exam $exam): JsonResponse
+  {
+    $validated = $request->validate([
+      'subjects' => ['required', 'array'],
+      'subjects.*.subject_id' => ['required', 'exists:subjects,id'],
+      'subjects.*.exam_date' => ['nullable', 'date'],
+      'subjects.*.start_time' => ['nullable', 'date_format:H:i'],
+      'subjects.*.end_time' => ['nullable', 'date_format:H:i'],
+      'subjects.*.duration_minutes' => ['nullable', 'integer', 'min:1'],
+      'subjects.*.venue' => ['nullable', 'string', 'max:100'],
+      'subjects.*.notes' => ['nullable', 'string', 'max:500'],
+    ]);
+
+    try {
+      DB::beginTransaction();
+
+      foreach ($validated['subjects'] as $index => $subjectData) {
+        $exam->subjects()->updateExistingPivot($subjectData['subject_id'], [
+          'exam_date' => $subjectData['exam_date'] ?? null,
+          'start_time' => $subjectData['start_time'] ?? null,
+          'end_time' => $subjectData['end_time'] ?? null,
+          'duration_minutes' => $subjectData['duration_minutes'] ?? null,
+          'venue' => $subjectData['venue'] ?? null,
+          'notes' => $subjectData['notes'] ?? null,
+          'sort_order' => $index,
+        ]);
+      }
+
+      DB::commit();
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Timetable updated successfully',
+        'exam' => $exam->fresh()->load('subjects')
+      ]);
+
+    } catch (Exception $e) {
+      DB::rollBack();
+      Log::error('Timetable update failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to update timetable'
+      ], 500);
+    }
+  }
+}

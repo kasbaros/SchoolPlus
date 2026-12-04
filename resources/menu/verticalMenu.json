@@ -1,0 +1,197 @@
+{
+  "menu": [
+    {
+      "url": "/",
+      "name": "Dashboard",
+      "icon": "menu-icon tf-icons bx bxs-dashboard",
+      "slug": "home",
+      "submenu": [
+        { "url": "/", "name": "Dashboard", "slug": "home" }
+      ]
+    },
+    {
+      "menuHeader": "Academics",
+      "icon": "bx bx-library"
+    },
+    {
+      "name": "Classes",
+      "icon": "menu-icon tf-icons bx bxs-school",
+      "slug": "classes",
+      "submenu": [
+        { "url": "/classes", "name": "Classes", "slug": "classes.index" }
+      ]
+    },
+    {
+      "name": "Subjects",
+      "icon": "menu-icon tf-icons bx bx-book-open",
+      "slug": "subjects",
+      "submenu": [
+        { "url": "/subjects", "name": "Subjects", "slug": "subjects.index" },
+        { "url": "/subjects/combinations", "name": "Combinations", "slug": "subjects.combinations.index" }
+      ]
+    },
+    {
+      "name": "Teachers",
+      "icon": "menu-icon tf-icons bx bxs-user-badge",
+      "slug": "teachers",
+      "submenu": [
+        { "url": "/teachers", "name": "Teachers", "slug": "teachers.index" }
+      ]
+    },
+    {
+      "name": "Departments",
+      "icon": "menu-icon tf-icons bx bxs-collection",
+      "slug": "departments",
+      "submenu": [
+        { "url": "/departments", "name": "Departments", "slug": "departments.index" }
+      ]
+    },
+    {
+      "menuHeader": "Students",
+      "icon": "bx bx-group"
+    },
+    {
+      "name": "Students",
+      "icon": "menu-icon tf-icons bx bx-child",
+      "slug": "students",
+      "submenu": [
+        { "url": "/students", "name": "Students Hub", "slug": "students.index" },
+        { "url": "/students/bulk-edit", "name": "Mass Edit", "slug": "students.bulk-edit" }
+      ]
+    },
+    {
+      "name": "Promotions",
+      "icon": "menu-icon tf-icons bx bx-transfer",
+      "slug": ["promotions", "streams.index"],
+      "submenu": [
+        { "url": "/promotions", "name": "Promotions", "slug": "promotions.index" },
+        { "url": "/streams", "name": "Stream moves", "slug": "streams.index" }
+      ]
+    },
+    {
+      "name": "Attendance",
+      "icon": "menu-icon tf-icons bx bx-calendar-check",
+      "slug": ["attendance.index", "attendance.mark", "attendance.daily-check-in"],
+      "submenu": [
+        { "url": "/attendance", "name": "Overview", "slug": "attendance.index", "permission": "view attendance" },
+        { "url": "/attendance/mark", "name": "Mark Attendance", "slug": "attendance.mark", "permission": "mark attendance" },
+        { "url": "/attendance/daily-check-in", "name": "Daily Check-in", "slug": "attendance.daily-check-in", "permission": "manage attendance check-ins" }
+      ]
+    },
+    {
+      "menuHeader": "Exams & Results",
+      "icon": "bx bx-award"
+    },
+    {
+      "name": "Exams",
+      "icon": "menu-icon tf-icons bx bx-notepad",
+      "slug": "exams",
+      "submenu": [
+        { "url": "/exams", "name": "Exams", "slug": "exams.index", "permission": "view assessments" }
+      ]
+    },
+    {
+      "name": "Results",
+      "icon": "menu-icon tf-icons bx bx-bar-chart-alt-2",
+      "slug": "results",
+      "submenu": [
+        { "url": "/results", "name": "Results", "slug": "results.index", "permission": "view grades" }
+      ]
+    },
+    {
+      "name": "Report Cards",
+      "icon": "menu-icon tf-icons bx bx-file",
+      "slug": "report-cards",
+      "submenu": [
+        { "url": "/report-cards", "name": "Report Cards", "slug": "report-cards.index", "permission": "view grades" }
+      ]
+    },
+    {
+      "menuHeader": "Finance",
+      "icon": "bx bx-wallet"
+    },
+    {
+      "name": "Fees Collections",
+      "icon": "menu-icon tf-icons bx bx-money-withdraw",
+      "slug": ["fees.index", "bulk-fee-adjustments", "payments.plan", "payments.plans.index"],
+      "submenu": [
+        { "url": "/fees", "name": "Allocations", "slug": "fees.index", "permission": "view reports" },
+        { "url": "/bulk-fee-adjustments", "name": "Bulk Adjustments", "slug": "bulk-fee-adjustments", "permission": "manage fee adjustments" },
+        { "url": "/payments/plans", "name": "Payment Plans", "slug": "payments.plans.index", "permission": "view payment plans" }
+      ]
+    },
+    {
+      "name": "Accounting",
+      "icon": "menu-icon tf-icons bx bx-book-bookmark",
+      "slug": ["accounting.cash-receipts", "accounting.journal", "accounting.ledger", "accounting.trial-balance"],
+      "submenu": [
+        { "url": "/accounting/cash-receipts", "name": "Cash Receipts Book", "slug": "accounting.cash-receipts", "permission": "view fees" },
+        { "url": "/accounting/journal", "name": "Journal", "slug": "accounting.journal", "permission": "view fees" },
+        { "url": "/accounting/ledger", "name": "Account Ledger", "slug": "accounting.ledger", "permission": "view fees" },
+        { "url": "/accounting/trial-balance", "name": "Trial Balance", "slug": "accounting.trial-balance", "permission": "view fees" }
+      ]
+    },
+    {
+      "name": "Financial Reports",
+      "icon": "menu-icon tf-icons bx bx-line-chart",
+      "slug": ["fee-reports", "fees.all-past-payments"],
+      "submenu": [
+        { "url": "/fee-reports/collection-summary", "name": "Collection Summary", "slug": "fee-reports.collection-summary", "permission": "view fees" },
+        { "url": "/fee-reports/aged-receivables", "name": "Aged Receivables", "slug": "fee-reports.aged-receivables", "permission": "view fees" },
+        { "url": "/fee-reports/fee-type-breakdown", "name": "Fee Type Breakdown", "slug": "fee-reports.fee-type-breakdown", "permission": "view fees" },
+        { "url": "/fees/all-past-payments", "name": "Payment History", "slug": "fees.all-past-payments", "permission": "view fees" }
+      ]
+    },
+    {
+      "name": "Financial Aid",
+      "icon": "menu-icon tf-icons bx bx-donate-heart",
+      "slug": ["financial-aid.sponsors", "financial-aid.awards", "financial-aid.reports"],
+      "submenu": [
+        { "url": "/financial-aid/sponsors", "name": "Sponsors", "slug": "financial-aid.sponsors", "permission": "view fees" },
+        { "url": "/financial-aid/awards", "name": "Awards", "slug": "financial-aid.awards", "permission": "view fees" },
+        { "url": "/financial-aid/reports/sponsor-utilization", "name": "Sponsor Reports", "slug": "financial-aid.reports", "permission": "view fees" }
+      ]
+    },
+    {
+      "menuHeader": "Settings",
+      "icon": "bx bx-cog",
+      "zone": "settings"
+    },
+    {
+      "name": "School calendar",
+      "icon": "menu-icon tf-icons bx bx-calendar",
+      "slug": ["academic-years", "terms", "grading-scales", "attendance.plans"],
+      "hint": "Years, terms, grading, attendance plans",
+      "submenu": [
+        { "url": "/academic-years", "name": "Academic Years", "slug": "academic-years" },
+        { "url": "/terms", "name": "Terms", "slug": "terms" },
+        { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grades" },
+        { "url": "/attendance/plans", "name": "Attendance Plans", "slug": "attendance.plans", "permission": "view attendance plans" }
+      ]
+    },
+    {
+      "name": "Fees setup",
+      "icon": "menu-icon tf-icons bx bxs-wallet-alt",
+      "slug": ["feesStructures", "fees.structure-sync", "accounting.chart-of-accounts", "financial-aid.programs"],
+      "hint": "Structures, sync, accounts, aid programs",
+      "submenu": [
+        { "url": "/feesStructures", "name": "Fee Structures", "slug": "feesStructures" },
+        { "url": "/fees/structure-sync", "name": "Sync Fees", "slug": "fees.structure-sync", "permission": "manage fees", "role": "admin|setup_assistant" },
+        { "url": "/accounting/chart-of-accounts", "name": "Chart of Accounts", "slug": "accounting.chart-of-accounts", "permission": "view fees" },
+        { "url": "/financial-aid/programs", "name": "Aid Programs", "slug": "financial-aid.programs", "permission": "manage fee structures" }
+      ]
+    },
+    {
+      "name": "Users & access",
+      "icon": "menu-icon tf-icons bx bx-shield-quarter",
+      "slug": ["users", "roles", "permissions", "audit-trail"],
+      "hint": "Users, roles, audit trail",
+      "submenu": [
+        { "url": "/users", "name": "Users", "slug": "users", "permission": "view users" },
+        { "url": "/roles", "name": "Roles", "slug": "roles", "permission": "manage roles" },
+        { "url": "/permissions", "name": "Permissions", "slug": "permissions", "role": "admin|super-admin" },
+        { "url": "/audit-trail", "name": "Audit trail", "slug": "audit-trail", "permission": "view activity logs" }
+      ]
+    }
+  ]
+}

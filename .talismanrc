@@ -1,0 +1,13 @@
+fileignoreconfig:
+- filename: docker/msacco-schoolfees/Dockerfile
+  checksum: e6b781482535849a4cd51e1e5a63df39297a48a2b134337bf1ff8a76b519c33e
+- filename: docker/msacco-schoolfees/systemctl.py
+  checksum: 52aee6611f74c152645dc4b9c1dc75f30fe853968a7fc2434e708f4a27f67e9d
+- filename: database/migrations/2025_11_12_120146_update_attendance_table_add_session_enum.php
+  checksum: 2f3bb52e7830024a511dab902abfb5b8a81c0f4d24e24e0a1a17cfef54a6e3fe
+- filename: config/permission.php
+  checksum: f711152ec43cb6a4e5c8b8c92000458f44cd38aef832e018812ad40a5aebcd24
+- filename: routes/web.php
+  checksum: 0bb5e3095e1f1220c9a30fe5c48b6144dff2f633e028000f603cacb198900057
+- filename: routes/web.php
+  checksum: fd0f1700527e6478ffd6fa327fde562e2978fbdc8bdbf0d42089deb6cfde5a13

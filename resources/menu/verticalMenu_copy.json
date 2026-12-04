@@ -1,0 +1,232 @@
+{
+  "menu": [
+    {
+      "url": "/",
+      "name": "Dashboards",
+      "icon": "menu-icon tf-icons bx bxs-dashboard",
+      "slug": "home",
+      "submenu": [
+        {
+          "url": "/",
+          "name": "School",
+          "slug": "home"
+        }
+      ]
+    },
+    {
+      "menuHeader": "School Management"
+    },
+    {
+      "name": "Academic Years",
+      "icon": "menu-icon tf-icons bx bx-calendar-check",
+      "slug": "academic-years",
+      "submenu": [
+        {
+          "url": "/academic-years",
+          "name": "Manage Years",
+          "icon": "menu-icon tf-icons bx bx-calendar-event",
+          "slug": "academic-years.index"
+        }
+      ]
+    },
+    {
+      "name": "Classes",
+      "icon": "menu-icon tf-icons bx bxs-school",
+      "slug": "classes",
+      "submenu": [
+        {
+          "url": "/classes",
+          "name": "All Class",
+          "icon": "menu-icon tf-icons bx bx-list-ul",
+          "slug": "classes.index"
+        }
+      ]
+    },
+    {
+      "name": "Terms",
+      "icon": "menu-icon tf-icons bx bxs-chalkboard",
+      "slug": "terms",
+      "submenu": [
+        {
+          "url": "/terms",
+          "name": "View Terms",
+          "icon": "menu-icon tf-icons bx bx-objects-horizontal-right",
+          "slug": "terms.index"
+        }
+      ]
+    },
+    {
+      "menuHeader": "Teachers Management"
+    },
+    {
+      "name": "Teachers' Options",
+      "icon": "menu-icon tf-icons bx bxs-user-badge",
+      "slug": "students",
+      "submenu": [
+        {
+          "url": "/teachers",
+          "name": "All Teachers",
+          "icon": "menu-icon tf-icons bx bxs-user-detail",
+          "slug": "teachers.index"
+        }
+      ]
+    },
+    {
+      "name": "Departments",
+      "icon": "menu-icon tf-icons bx bxs-collection",
+      "slug": "departments",
+      "submenu": [
+        {
+          "url": "/departments",
+          "name": "View departments",
+          "icon": "menu-icon tf-icons bx bx-list-ol",
+          "slug": "departments.index"
+        }
+      ]
+    },
+    {
+      "menuHeader": "Students Management"
+    },
+    {
+      "name": "Students Options",
+      "icon": "menu-icon tf-icons bx bx-child",
+      "slug": "students",
+      "submenu": [
+        {
+          "url": "/students",
+          "name": "Students Hub",
+          "icon": "menu-icon tf-icons bx bx-group",
+          "slug": "students.index"
+        },
+        {
+          "url": "/students/bulk-edit",
+          "name": "Mass Edit Students",
+          "icon": "menu-icon tf-icons bx bx-edit",
+          "slug": "students.bulk-edit"
+        }
+      ]
+    },
+    {
+      "name": "Promotions",
+      "icon": "menu-icon tf-icons bx bx-transfer",
+      "slug": "promotions",
+      "submenu": [
+        {
+          "url": "/promotions",
+          "name": "Promote",
+          "icon": "menu-icon tf-icons bx bx-move-horizontal",
+          "slug": "promotions.index"
+        }
+      ]
+    },
+    {
+      "menuHeader": "Attendance Management"
+    },
+    {
+      "name": "Attendance",
+      "icon": "menu-icon tf-icons bx bx-calendar-check",
+      "slug": "attendance",
+      "permission": "view attendance",
+      "submenu": [
+        {
+          "url": "/attendance",
+          "name": "Overview",
+          "icon": "menu-icon tf-icons bx bx-home-circle",
+          "slug": "attendance.index",
+          "permission": "view attendance"
+        },
+        {
+          "url": "/attendance/mark",
+          "name": "Mark Attendance",
+          "icon": "menu-icon tf-icons bx bx-user-check",
+          "slug": "attendance.mark",
+          "permission": "mark attendance"
+        },
+        {
+          "url": "/attendance/plans",
+          "name": "Attendance Plans",
+          "icon": "menu-icon tf-icons bx bx-file",
+          "slug": "attendance.plans.index",
+          "permission": "view attendance plans"
+        },
+        {
+          "url": "/attendance/daily-check-in",
+          "name": "Daily Check-in",
+          "icon": "menu-icon tf-icons bx bx-check-circle",
+          "slug": "attendance.daily-check-in",
+          "permission": "manage attendance check-ins"
+        }
+      ]
+    },
+    {
+      "menuHeader": "Fees Management"
+    },
+    {
+      "name": "Fees Setups",
+      "icon": "menu-icon tf-icons bx bxs-wallet-alt",
+      "slug": "fees",
+      "submenu": [
+        {
+          "url": "/feesStructures",
+          "name": "Structures",
+          "icon": "menu-icon tf-icons bx bx-detail",
+          "slug": "fees.structures.index"
+        },
+        {
+          "url": "/bulk-fee-adjustments",
+          "name": "Bulk Adjustments",
+          "icon": "menu-icon tf-icons bx bx-adjust",
+          "slug": "fees.adjustments.index",
+          "permission": "view reports"
+        }
+      ]
+    },
+    {
+      "menuHeader": "Payments & Reports"
+    },
+    {
+      "name": "Fees Collections",
+      "icon": "menu-icon tf-icons bx bx-money-withdraw",
+      "slug": "fees-collections",
+      "permission": "view reports",
+      "submenu": [
+        {
+          "url": "/fees",
+          "name": "Allocations",
+          "icon": "menu-icon tf-icons bx bx-align-justify ",
+          "slug": "fees.index",
+          "permission": "view reports"
+        }
+      ]
+    },
+    {
+      "name": "Financial Reports",
+      "icon": "menu-icon tf-icons bx bx-line-chart",
+      "slug": "fee-reports",
+      "permission": "view fees",
+      "submenu": [
+        {
+          "url": "/fee-reports/fee-type-breakdown",
+          "name": "Fee Type Breakdown",
+          "icon": "menu-icon tf-icons bx bx-category",
+          "slug": "fee-reports.fee-type-breakdown",
+          "permission": "view fees"
+        },
+        {
+          "url": "/fee-reports/aged-receivables",
+          "name": "Aged Receivables",
+          "icon": "menu-icon tf-icons bx bx-time-five",
+          "slug": "fee-reports.aged-receivables",
+          "permission": "view fees"
+        },
+        {
+          "url": "/fee-reports/collection-summary",
+          "name": "Collection Summary",
+          "icon": "menu-icon tf-icons bx bx-bar-chart-alt-2",
+          "slug": "fee-reports.collection-summary",
+          "permission": "view fees"
+        }
+      ]
+    }
+  ]
+}

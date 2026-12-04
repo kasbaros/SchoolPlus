@@ -1,0 +1,470 @@
+<?php
+
+namespace App\Http\Controllers\others;
+
+use App\Http\Controllers\Controller;
+use App\Models\Classes;
+use App\Models\Exam;
+use App\Models\GradingScale;
+use App\Models\Result;
+use App\Models\ResultSummary;
+use App\Models\Student;
+use App\Models\Subject;
+use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+
+class ResultController extends Controller
+{
+  /**
+   * Display results/results entry index page
+   */
+  public function index(Request $request)
+  {
+    $schoolId = Auth::user()->school_id;
+
+    // Get all active exams for selection (no status filter - show all)
+    $exams = Exam::where('school_id', $schoolId)
+      ->where('is_active', true)
+      ->with(['term', 'classes', 'subjects'])
+      ->orderBy('start_date', 'desc')
+      ->get();
+
+    // Auto-update exam statuses based on current dates
+    foreach ($exams as $exam) {
+      $exam->updateStatusFromDates();
+    }
+
+    // Get classes
+    $classes = Classes::where('school_id', $schoolId)
+      ->orderBy('level')
+      ->orderBy('name')
+      ->get();
+
+    // Get subjects
+    $subjects = Subject::where('school_id', $schoolId)
+      ->where('is_active', true)
+      ->orderBy('name')
+      ->get();
+
+    // If exam and class are selected, get entry status
+    $selectedExamId = $request->get('exam_id');
+    $selectedClassId = $request->get('class_id');
+
+    $entryStatus = [];
+    if ($selectedExamId && $selectedClassId) {
+      $entryStatus = $this->getEntryStatus($selectedExamId, $selectedClassId);
+    }
+
+    return view('content.results.index', compact(
+      'exams',
+      'classes',
+      'subjects',
+      'selectedExamId',
+      'selectedClassId',
+      'entryStatus'
+    ));
+  }
+
+  /**
+   * Get entry status for all subjects in a class/exam
+   */
+  public function getEntryStatus(int $examId, int $classId): array
+  {
+    $exam = Exam::with('subjects')->find($examId);
+    if (!$exam) {
+      return [];
+    }
+
+    $status = [];
+    [, $map] = Result::roster($examId, $classId);
+
+    foreach ($exam->subjects as $subject) {
+      // Progress counts only students who take the subject this year.
+      $totalStudents = Result::enrolledCount($map, $subject->id);
+      $enteredCount = Result::forExam($examId)
+        ->forClass($classId)
+        ->forSubject($subject->id)
+        ->withScores()
+        ->pluck('student_id')
+        ->filter(fn($id) => \App\Services\subjects\EnrolmentService::takes($map, (int) $id, $subject->id))
+        ->count();
+
+      $status[$subject->id] = [
+        'subject_id' => $subject->id,
+        'subject_name' => $subject->name,
+        'subject_code' => $subject->code,
+        'total_students' => $totalStudents,
+        'entered' => $enteredCount,
+        'pending' => max(0, $totalStudents - $enteredCount),
+        'percentage' => $totalStudents > 0 ? round(($enteredCount / $totalStudents) * 100) : 0,
+        'is_complete' => $enteredCount >= $totalStudents,
+      ];
+    }
+
+    return $status;
+  }
+
+  /**
+   * Get results entry page for specific exam/class/subject
+   */
+  public function marksEntry(Request $request)
+  {
+    $schoolId = Auth::user()->school_id;
+
+    $examId = $request->get('exam_id');
+    $classId = $request->get('class_id');
+    $subjectId = $request->get('subject_id');
+
+    if (!$examId || !$classId || !$subjectId) {
+      return redirect()->route('results.index')
+        ->with('error', 'Please select exam, class and subject');
+    }
+
+    $exam = Exam::with(['gradingScale', 'term'])->findOrFail($examId);
+    $class = Classes::findOrFail($classId);
+    $subject = Subject::findOrFail($subjectId);
+
+    // Get students with existing results
+    $marksData = Result::getMarksEntryData($examId, $classId, $subjectId);
+
+    // Get statistics
+    $stats = Result::getSubjectStats($examId, $classId, $subjectId);
+
+    // Get grade distribution
+    $gradeDistribution = Result::getGradeDistribution($examId, $classId, $subjectId);
+
+    // Get grading scale for reference
+    $gradingScale = $exam->gradingScale ??
+      GradingScale::getDefaultForLevel($schoolId, $exam->education_level);
+
+    // A-level subjects with two or more papers are marked per paper (UNEB rules).
+    $paperCount = Result::paperMode((int) $examId, (int) $subjectId);
+
+    return view('content.results.results-entry', compact(
+      'paperCount',
+      'exam',
+      'class',
+      'subject',
+      'marksData',
+      'stats',
+      'gradeDistribution',
+      'gradingScale'
+    ));
+  }
+
+  /**
+   * Save results (AJAX)
+   */
+  public function saveMarks(Request $request): JsonResponse
+  {
+    $schoolId = Auth::user()->school_id;
+
+    $validated = $request->validate([
+      'exam_id' => ['required', 'exists:exams,id'],
+      'class_id' => ['required', 'exists:classes,id'],
+      'subject_id' => ['required', 'exists:subjects,id'],
+      'results' => ['required', 'array'],
+      'results.*.student_id' => ['required', 'exists:students,id'],
+      'results.*.score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'results.*.papers' => ['nullable', 'array', 'max:6'],
+      'results.*.papers.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
+      'results.*.remarks' => ['nullable', 'string', 'max:500'],
+    ]);
+
+    try {
+      $result = Result::bulkSave(
+        $validated['exam_id'],
+        $validated['class_id'],
+        $validated['subject_id'],
+        $validated['results'],
+        $schoolId
+      );
+
+      if ($result['success']) {
+        // Recalculate summaries for affected students
+        foreach ($validated['results'] as $mark) {
+          ResultSummary::calculateForStudent(
+            $validated['exam_id'],
+            $mark['student_id'],
+            $schoolId
+          );
+        }
+
+        // Recalculate class rankings
+        ResultSummary::calculateClassRankings(
+          $validated['exam_id'],
+          $validated['class_id']
+        );
+
+        $skipped = $result['errors'] ?? [];
+        return response()->json([
+          'success' => true,
+          'message' => "Saved {$result['saved']} results successfully" . ($skipped ? '. ' . implode(' ', $skipped) : ''),
+          'skipped' => $skipped,
+          'stats' => Result::getSubjectStats(
+            $validated['exam_id'],
+            $validated['class_id'],
+            $validated['subject_id']
+          ),
+          'gradeDistribution' => Result::getGradeDistribution(
+            $validated['exam_id'],
+            $validated['class_id'],
+            $validated['subject_id']
+          ),
+        ]);
+      }
+
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to save results',
+        'errors' => $result['errors'],
+      ], 500);
+
+    } catch (Exception $e) {
+      Log::error('Save results failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'An error occurred: ' . $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Save single mark (for inline editing)
+   */
+  public function saveSingleMark(Request $request): JsonResponse
+  {
+    $schoolId = Auth::user()->school_id;
+
+    $validated = $request->validate([
+      'exam_id' => ['required', 'exists:exams,id'],
+      'class_id' => ['required', 'exists:classes,id'],
+      'subject_id' => ['required', 'exists:subjects,id'],
+      'student_id' => ['required', 'exists:students,id'],
+      'score' => ['nullable', 'numeric', 'min:0', 'max:100'],
+    ]);
+
+    // Subjects marked per paper are saved through the marks grid, never as one score.
+    if (Result::paperMode((int) $validated['exam_id'], (int) $validated['subject_id'])) {
+      return response()->json([
+        'success' => false,
+        'message' => 'This subject is marked per paper. Enter each paper in the marks grid.',
+      ], 422);
+    }
+
+    try {
+      if ($validated['score'] === null || $validated['score'] === '') {
+        // Delete existing result
+        Result::where('exam_id', $validated['exam_id'])
+          ->where('student_id', $validated['student_id'])
+          ->where('subject_id', $validated['subject_id'])
+          ->delete();
+
+        return response()->json([
+          'success' => true,
+          'message' => 'Mark cleared',
+          'result' => null,
+        ]);
+      }
+
+      // Update or create
+      $result = Result::updateOrCreate(
+        [
+          'exam_id' => $validated['exam_id'],
+          'student_id' => $validated['student_id'],
+          'subject_id' => $validated['subject_id'],
+        ],
+        [
+          'school_id' => $schoolId,
+          'class_id' => $validated['class_id'],
+          'score' => $validated['score'],
+          'status' => 'draft',
+        ]
+      );
+
+      // Recalculate rankings
+      Result::calculateSubjectRankings(
+        $validated['exam_id'],
+        $validated['class_id'],
+        $validated['subject_id']
+      );
+
+      // Refresh result to get updated data
+      $result->refresh();
+
+      // Update student summary
+      ResultSummary::calculateForStudent(
+        $validated['exam_id'],
+        $validated['student_id'],
+        $schoolId
+      );
+
+      return response()->json([
+        'success' => true,
+        'message' => 'Mark saved',
+        'result' => [
+          'score' => $result->score,
+          'grade' => $result->grade,
+          'grade_label' => $result->grade_label,
+          'points' => $result->points,
+          'color' => $result->color,
+          'rank' => $result->subject_rank,
+          'total_students' => $result->subject_total_students,
+        ],
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Save single mark failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Failed to save mark',
+      ], 500);
+    }
+  }
+
+  /**
+   * API: Get entry status
+   */
+  public function apiGetEntryStatus(Request $request): JsonResponse
+  {
+    $examId = $request->get('exam_id');
+    $classId = $request->get('class_id');
+
+    if (!$examId || !$classId) {
+      return response()->json(['success' => false, 'message' => 'Missing parameters'], 400);
+    }
+
+    $status = $this->getEntryStatus($examId, $classId);
+
+    return response()->json([
+      'success' => true,
+      'status' => array_values($status),
+    ]);
+  }
+
+  /**
+   * API: Get results data for a subject
+   */
+  public function apiGetMarksData(Request $request): JsonResponse
+  {
+    $examId = $request->get('exam_id');
+    $classId = $request->get('class_id');
+    $subjectId = $request->get('subject_id');
+
+    if (!$examId || !$classId || !$subjectId) {
+      return response()->json(['success' => false, 'message' => 'Missing parameters'], 400);
+    }
+
+    $marksData = Result::getMarksEntryData($examId, $classId, $subjectId);
+    $stats = Result::getSubjectStats($examId, $classId, $subjectId);
+    $gradeDistribution = Result::getGradeDistribution($examId, $classId, $subjectId);
+
+    return response()->json([
+      'success' => true,
+      'results' => $marksData,
+      'stats' => $stats,
+      'gradeDistribution' => $gradeDistribution,
+    ]);
+  }
+
+  /**
+   * View class results summary (master sheet)
+   */
+  public function classSummary(Request $request)
+  {
+    $examId = $request->get('exam_id');
+    $classId = $request->get('class_id');
+
+    if (!$examId || !$classId) {
+      return redirect()->route('results.index')
+        ->with('error', 'Please select exam and class');
+    }
+
+    $masterSheet = ResultSummary::getClassMasterSheet($examId, $classId);
+
+    return view('content.results.class-summary', [
+      'students' => $masterSheet['students'],
+      'subjects' => $masterSheet['subjects'],
+      'exam' => $masterSheet['exam'],
+      'class' => Classes::find($classId),
+    ]);
+  }
+
+  /**
+   * Recalculate all results for a class/exam
+   */
+  public function recalculate(Request $request): JsonResponse
+  {
+    $schoolId = Auth::user()->school_id;
+
+    $validated = $request->validate([
+      'exam_id' => ['required', 'exists:exams,id'],
+      'class_id' => ['required', 'exists:classes,id'],
+    ]);
+
+    try {
+      // Recalculate all subject rankings
+      Result::calculateAllSubjectRankings($validated['exam_id'], $validated['class_id']);
+
+      // Recalculate all summaries
+      $count = ResultSummary::calculateForClass(
+        $validated['exam_id'],
+        $validated['class_id'],
+        $schoolId
+      );
+
+      return response()->json([
+        'success' => true,
+        'message' => "Recalculated results for {$count} students",
+      ]);
+
+    } catch (Exception $e) {
+      Log::error('Recalculate failed: ' . $e->getMessage());
+      return response()->json([
+        'success' => false,
+        'message' => 'Recalculation failed',
+      ], 500);
+    }
+  }
+
+  /**
+   * Get subjects for an exam (API)
+   */
+  public function getExamSubjects(Request $request): JsonResponse
+  {
+    $examId = $request->get('exam_id');
+
+    if (!$examId) {
+      return response()->json(['success' => false, 'subjects' => []]);
+    }
+
+    $exam = Exam::with('subjects')->find($examId);
+
+    return response()->json([
+      'success' => true,
+      'subjects' => $exam?->subjects ?? [],
+    ]);
+  }
+
+  /**
+   * Get classes for an exam (API)
+   */
+  public function getExamClasses(Request $request): JsonResponse
+  {
+    $examId = $request->get('exam_id');
+
+    if (!$examId) {
+      return response()->json(['success' => false, 'classes' => []]);
+    }
+
+    $exam = Exam::with('classes')->find($examId);
+
+    return response()->json([
+      'success' => true,
+      'classes' => $exam?->classes ?? [],
+    ]);
+  }
+}

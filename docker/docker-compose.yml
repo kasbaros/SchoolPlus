@@ -1,0 +1,46 @@
+version: '3.1'
+
+services:
+  app:
+    build: ./msacco-schoolfees
+    container_name: schoolfees
+    restart: always
+    volumes:
+      - ${APP_DIR}/app:/app
+      - ${APP_DIR}/nginx:/etc/nginx/conf.d
+      - ${APP_DIR}/supervisor:/etc/supervisor/conf.d
+      - /etc/hosts:/etc/hosts
+    ports:
+      - "8200:80"
+    dns:
+      - "8.8.8.8"
+# Uncomment for local installation of app & db container on local environment
+
+#    networks:
+#      schoolfees-net:
+#        ipv4_address: "172.20.0.2"
+
+#  db:
+#    image: mariadb:10.6
+#    container_name: db
+#    restart: always
+#    environment:
+#      - MYSQL_ROOT_PASSWORD=
+#      - MYSQL_DATABASE=schoolfees
+#      - MYSQL_USER=schoolfees
+#      - MYSQL_PASSWORD=
+#    volumes:
+#      - /root/msacco-schoolfees/db:/var/lib/mysql:rw
+#    ports:
+#      - "3306:3306"
+#    networks:
+#      schoolfees-net:
+#        ipv4_address: "172.20.0.3"
+
+#networks:
+#  schoolfees-net:
+#    driver: bridge
+#    ipam:
+#      config:
+#        - subnet: "172.20.0.0/24"
+

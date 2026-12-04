@@ -1,0 +1,96 @@
+{
+  "name": "laravel/laravel",
+  "type": "project",
+  "description": "The skeleton application for the Laravel framework.",
+  "keywords": [
+    "laravel",
+    "framework"
+  ],
+  "license": "MIT",
+  "require": {
+    "php": "^8.3",
+    "ext-gd": "*",
+    "ext-http": "*",
+    "ext-pdo": "*",
+    "ext-redis": "*",
+    "bacon/bacon-qr-code": "^3.0",
+    "barryvdh/laravel-dompdf": "^3.0",
+    "beyondcode/laravel-websockets": "^1.14",
+    "doctrine/dbal": "^3.9",
+    "guzzlehttp/guzzle": "^7.2",
+    "laravel/framework": "^v10.48.16",
+    "laravel/horizon": "^5.25",
+    "laravel/octane": "^2.8",
+    "laravel/passport": "^12.2",
+    "laravel/sanctum": "^v3.3.3",
+    "laravel/telescope": "^5.1",
+    "laravel/tinker": "^v2.9.0",
+    "league/csv": "^9.16",
+    "livewire/livewire": "^3.6",
+    "maatwebsite/excel": "^3.1",
+    "phpoffice/phpspreadsheet": "^1.29",
+    "pragmarx/google2fa": "^v4.0.1",
+    "pragmarx/google2fa-laravel": "*",
+    "predis/predis": "^2.3",
+    "spatie/browsershot": "^4.3",
+    "spatie/laravel-activitylog": "^4.10",
+    "spatie/laravel-permission": "^6.16",
+    "spiral/roadrunner": "^2024.3",
+    "spiral/roadrunner-cli": "^2.6.0",
+    "spiral/roadrunner-http": "^3.3.0",
+    "twbs/bootstrap": "5.3.3",
+    "twilio/sdk": "^8.7"
+  },
+  "require-dev": {
+    "fakerphp/faker": "^v1.23.1",
+    "laravel/pint": "^v1.16.2",
+    "laravel/sail": "^v1.30.1",
+    "mockery/mockery": "^1.6.12",
+    "nunomaduro/collision": "^v7.10.0",
+    "phpunit/phpunit": "^10.5.26",
+    "spatie/laravel-ignition": "^2.8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/",
+      "Database\\Factories\\": "database/factories/",
+      "Database\\Seeders\\": "database/seeders/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "post-autoload-dump": [
+      "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+      "@php artisan package:discover --ansi"
+    ],
+    "post-update-cmd": [
+      "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+    ],
+    "post-root-package-install": [
+      "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+    ],
+    "post-create-project-cmd": [
+      "@php artisan key:generate --ansi"
+    ]
+  },
+  "extra": {
+    "laravel": {
+      "dont-discover": []
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "preferred-install": "dist",
+    "sort-packages": true,
+    "allow-plugins": {
+      "pestphp/pest-plugin": true,
+      "php-http/discovery": true
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}

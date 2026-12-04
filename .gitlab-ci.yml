@@ -1,0 +1,46 @@
+stages:
+  - development
+  - uat
+  - production
+
+# just for testing
+development:
+  stage: development
+  tags:
+    - schoolfees-uat
+  environment:
+    name: DEVELOPMENT
+  only:
+    - development
+  script:
+    - docker exec -i msacco-schoolfees sh /app/development/deploy.sh
+
+uat:
+  stage: uat
+  tags:
+    - schoolfees-uat
+  environment:
+    name: UAT
+  only:
+    refs:
+      - master
+      - tags
+  script:
+    - docker exec -i msacco-schoolfees sh /app/uat/deploy.sh
+
+production:
+  stage: production
+  tags:
+    - schoolfees-prod
+  environment:
+    name: PRODUCTION
+  only:
+    refs:
+      - master
+      - tags
+  script:
+    - docker exec -i msacco-schoolfees sh /app/production/deploy.sh
+  when: manual
+
+variables:
+  RETRY: "false" # Default retry option

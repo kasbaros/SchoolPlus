@@ -1,0 +1,75 @@
+# NGINX Configuration for Read-Only Mode
+# Add this to your nginx server block for the SchoolPlus application
+
+# Custom error pages
+error_page 503 /errors/503.html;
+
+location = /errors/503.html {
+    root /var/www/schoolfees/public;
+    internal;
+}
+
+# Optional: Block write operations at nginx level (belt and suspenders approach)
+# Uncomment these lines when you want nginx to also block writes:
+
+# location / {
+#     # Block POST, PUT, PATCH, DELETE at nginx level
+#     if ($request_method !~ ^(GET|HEAD|OPTIONS)$) {
+#         return 503;
+#     }
+#
+#     # Allow specific auth endpoints
+#     location ~ ^/(auth|login|logout|2fa|password|email/verification) {
+#         # Allow all methods for auth routes
+#         try_files $uri $uri/ /index.php?$query_string;
+#     }
+#
+#     try_files $uri $uri/ /index.php?$query_string;
+# }
+
+# Full example server block with read-only mode at nginx level:
+#
+# server {
+#     listen 80;
+#     server_name schoolplus.example.com;
+#     root /var/www/schoolfees/public;
+#     index index.php;
+#
+#     # Error pages
+#     error_page 503 /errors/503.html;
+#     location = /errors/503.html {
+#         root /var/www/schoolfees/public;
+#         internal;
+#     }
+#
+#     # Static files
+#     location ~* \.(jpg|jpeg|png|gif|ico|css|js|pdf|txt|woff|woff2|ttf|svg)$ {
+#         expires 30d;
+#         add_header Cache-Control "public, immutable";
+#     }
+#
+#     # Auth routes - always allow
+#     location ~ ^/(auth|login|logout|2fa|password|email/verification|livewire/message) {
+#         try_files $uri $uri/ /index.php?$query_string;
+#     }
+#
+#     # All other routes - block write operations
+#     location / {
+#         # Uncomment next 3 lines to enable nginx-level blocking
+#         # if ($request_method !~ ^(GET|HEAD|OPTIONS)$) {
+#         #     return 503;
+#         # }
+#         try_files $uri $uri/ /index.php?$query_string;
+#     }
+#
+#     # PHP processing
+#     location ~ \.php$ {
+#         fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
+#         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+#         include fastcgi_params;
+#     }
+#
+#     location ~ /\.ht {
+#         deny all;
+#     }
+# }
