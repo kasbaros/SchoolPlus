@@ -502,6 +502,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
     Route::middleware('can:edit terms')->group(function () {
       Route::put('/{term}', [TermController::class, 'update'])->name('update');
+      Route::post('/{term}/confirm', [TermController::class, 'confirm'])->name('confirm');
       Route::delete('/{term}', [TermController::class, 'destroy'])->name('destroy');
     });
 
@@ -728,6 +729,8 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::middleware('can:edit fee structures')->group(function () {
       Route::get('/{feesStructure}/edit', [FeesStructureController::class, 'edit'])->name('edit');
       Route::put('/{feesStructure}', [FeesStructureController::class, 'update'])->name('update');
+      Route::post('/mark-reviewed', [FeesStructureController::class, 'markReviewed'])->name('mark-reviewed');
+      Route::post('/{id}/reopen', [FeesStructureController::class, 'reopen'])->whereNumber('id')->name('reopen');
       Route::delete('/{feesStructure}', [FeesStructureController::class, 'destroy'])->name('destroy');
       // Component AJAX endpoints (edit)
       Route::put('/{id}/components', [FeesStructureController::class, 'updateComponents'])->name('components.update');

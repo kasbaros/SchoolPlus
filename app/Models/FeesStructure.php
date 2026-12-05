@@ -80,11 +80,20 @@ class FeesStructure extends Model
     'amount',
     'year',
     'scholar_type',
-    'scholar_segment'
+    'scholar_segment',
+    'needs_review',
+    'reviewed_at',
+    'reviewed_by',
+    'reopened_at',
+    'reopened_by',
+    'reopen_reason',
   ];
 
   protected $casts = [
     'amount' => 'decimal:2',
+    'needs_review' => 'boolean',
+    'reviewed_at' => 'datetime',
+    'reopened_at' => 'datetime',
   ];
 
   protected static function booted()
@@ -277,5 +286,87 @@ class FeesStructure extends Model
         'icon' => $c->type_icon,
       ])->toArray(),
     ];
+  }
+
+  // =========================================================================
+  // ONE-EDIT LOCK
+  // A structure gets one edit (or one "Mark reviewed") before its term is
+  // billed. After that, or once the term is billed, price changes go through
+  // fee adjustments. An admin can reopen it for one more edit before billing.
+  // =========================================================================
+
+  /** Per-request memo of term ids that already have statements. */
+  private static array $billedTermCache = [];
+
+  /** The term has been billed: it is current, over, or students were charged for it. */
+  public static function termIsBilled(?Term $term): bool
+  {
+    if (!$term) {
+      return false;
+    }
+    if ($term->is_current) {
+      return true;
+    }
+    if ($term->end_date && \Illuminate\Support\Carbon::parse($term->end_date)->lt(now()->startOfDay())) {
+      return true;
+    }
+    return self::$billedTermCache[$term->id] ??= StudentStatement::withoutGlobalScopes()
+      ->where('term_id', $term->id)
+      ->exists();
+  }
+
+  public function isBilled(): bool
+  {
+    return self::termIsBilled($this->term);
+  }
+
+  /** Edited or marked reviewed, and not reopened since. */
+  public function isReviewed(): bool
+  {
+    return $this->reviewed_at !== null;
+  }
+
+  public function isLocked(): bool
+  {
+    return $this->isBilled() || $this->isReviewed();
+  }
+
+  /** Why it can't be changed, or null when the one edit is still available. */
+  public function lockReason(): ?string
+  {
+    $term = $this->term;
+    $termName = $term ? trim($term->type . ' ' . $term->academic_year) : 'this term';
+
+    if ($this->isBilled()) {
+      return 'Students have already been billed for ' . $termName . '. Use a fee adjustment to change what they owe.';
+    }
+    if ($this->isReviewed()) {
+      $who = $this->reviewed_by ? optional(User::find($this->reviewed_by))->name : null;
+      return 'This fee was already changed or reviewed' . ($who ? ' by ' . $who : '')
+        . ' on ' . $this->reviewed_at->format('j M Y') . '. Each fee can be changed once before '
+        . $termName . ' is billed. Ask an admin to reopen it, or use a fee adjustment.';
+    }
+    return null;
+  }
+
+  /** Can be reopened by an admin: reviewed, but the term is not billed yet. */
+  public function canReopen(): bool
+  {
+    return $this->isReviewed() && !$this->isBilled();
+  }
+
+  /** Attributes that record the one edit; merge into update() calls. */
+  public static function reviewedStamp(): array
+  {
+    return [
+      'needs_review' => false,
+      'reviewed_at' => now(),
+      'reviewed_by' => auth()->id(),
+    ];
+  }
+
+  public function reviewer(): BelongsTo
+  {
+    return $this->belongsTo(User::class, 'reviewed_by');
   }
 }

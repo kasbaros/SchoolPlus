@@ -176,6 +176,7 @@
   @media (prefers-reduced-motion: reduce) {
     .trm-progress-fill { animation: none; }
   }
+  .trm-prov { background:#fdecea; color:#b42318; border:1px solid #f5c2bd; display:inline-flex; align-items:center; gap:3px; }
 </style>
 @endsection
 
@@ -288,6 +289,11 @@
                       @elseif ($st === 'past')<span class="sp-pill off">Ended</span>
                       @else<span class="sp-pill off">Not current</span>
                       @endif
+                      @if ($term->is_provisional)
+                        <span class="sp-pill trm-prov" title="These dates were copied from last year. Check them with the school calendar.">
+                          Provisional
+                        </span>
+                      @endif
                     </div>
                     <p class="trm-item-dates">
                       {{ $ts ? $ts->format('M j, Y') : '—' }}<span class="sep">→</span>{{ $te ? $te->format('M j, Y') : '—' }}
@@ -313,6 +319,15 @@
                         aria-label="Edit {{ $term->type }} {{ $term->academic_year }}">
                         <i class="bx bx-edit-alt" aria-hidden="true"></i> Edit
                       </button>
+                      @if ($term->is_provisional)
+                        <form method="POST" action="{{ route('terms.confirm', $term) }}" class="d-inline"
+                              onsubmit="return confirm('Keep {{ $ts ? $ts->format('j M Y') : '' }} to {{ $te ? $te->format('j M Y') : '' }} as the dates for {{ $term->type }} {{ $term->academic_year }}?');">
+                          @csrf
+                          <button type="submit" class="sp-button sp-go sp-sm">
+                            <i class="bx bx-check" aria-hidden="true"></i> Confirm dates
+                          </button>
+                        </form>
+                      @endif
                     </div>
                   @endcan
                   @endif
@@ -348,7 +363,7 @@
         <div class="trm-ctl-body">
           <div class="trm-ctl-row">
             <p>Last automatic update<strong>{{ $lastTermUpdateRun ?? 'Not recorded' }}</strong></p>
-            <button type="button" class="sp-button sp-plain sp-sm" id="refreshCurrentTerm" data-url="{{ route('terms.refresh-status') }}">
+            <button type="button" class="sp-button sp-btn-ghost sp-sm" id="refreshCurrentTerm" data-url="{{ route('terms.refresh-status') }}">
               <i class="bx bx-refresh" aria-hidden="true"></i> <span>Refresh status</span>
             </button>
           </div>

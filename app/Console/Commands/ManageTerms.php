@@ -11,6 +11,7 @@ use App\Notifications\SchoolTermIssueNotification;
 use App\Services\fees\FeesCacheService;
 use App\Services\fees\FeesCalculationService;
 use App\Services\fees\FeeStructureCarryForwardService;
+use App\Services\term\NextYearTermsService;
 use App\Services\term\TermManagementService;
 use Exception;
 use Illuminate\Console\Command;
@@ -296,6 +297,11 @@ class ManageTerms extends Command
       }
 
       if ($activeTerm) {
+        // Once the last term of the year is under way, make sure next year's
+        // terms exist (as provisional copies) so the year can roll over.
+        $this->ensureNextYearTerms($school, $activeTerm);
+        $this->ensureUpcomingTermFees($school, $activeTerm);
+
         $isTermEnded = now()->startOfDay()->isAfter($activeTerm->end_date->startOfDay());
         $daysSinceTermEnded = abs(now()->startOfDay()->diffInDays($activeTerm->end_date->startOfDay()));
 
@@ -345,6 +351,8 @@ class ManageTerms extends Command
       return $changesApplied;
     }, 5);
 
+    $this->remindAboutUnconfirmedYear($school);
+
     if ($processingSuccessful && $this->option('dry-run')) {
       DB::rollBack();
       $this->infoIfDetailed("[Dry Run] Changes would be applied for {$school->name} but rolled back for simulation.");
@@ -356,6 +364,121 @@ class ManageTerms extends Command
     } else if (!$processingSuccessful) {
       $this->infoIfDetailed("No changes applied for {$school->name}.");
     }
+  }
+
+  /**
+   * Copy fees into the next term of the same year one term early, flagged for
+   * review, so admins get their one edit before that term is billed.
+   */
+  private function ensureUpcomingTermFees(School $school, Term $activeTerm): void
+  {
+    $sequence = app(NextYearTermsService::class)->sequenceFor($activeTerm);
+    if (!$sequence) {
+      return;
+    }
+    $index = array_search($activeTerm->type, $sequence, true);
+    if ($index === false || !isset($sequence[$index + 1])) {
+      return; // last term of the year: ensureNextYearTerms handles next year's first term
+    }
+
+    $next = Term::withoutGlobalScopes()
+      ->where('school_id', $school->id)
+      ->where('academic_year', $activeTerm->academic_year)
+      ->where('type', $sequence[$index + 1])
+      ->first();
+    if (!$next || FeesStructure::termIsBilled($next)) {
+      return;
+    }
+
+    $dryRun = (bool) $this->option('dry-run');
+    $result = app(FeeStructureCarryForwardService::class)->ensureForTerm($school, $next, $dryRun);
+    if ($result['status'] !== FeeStructureCarryForwardService::STATUS_COPIED) {
+      return;
+    }
+
+    $termName = "{$next->type} {$next->academic_year}";
+    $verb = $dryRun ? '[Dry Run] Would copy' : 'Copied';
+    $this->infoIfDetailed("{$verb} {$result['count']} fee structures into {$termName} early, for review before it is billed.");
+    if (!$dryRun) {
+      Log::info('ManageTerms: copied fees into upcoming term for review', [
+        'school_id' => $school->id,
+        'term_id' => $next->id,
+        'count' => $result['count'],
+      ]);
+    }
+  }
+
+  /**
+   * Create next year's terms (and copy fees into its first term) when the
+   * school is in the last term of its year and that term has started.
+   */
+  private function ensureNextYearTerms(School $school, Term $activeTerm): void
+  {
+    $service = app(NextYearTermsService::class);
+    if (!$service->isLastOfYear($activeTerm) || now()->startOfDay()->lt($activeTerm->start_date->startOfDay())) {
+      return;
+    }
+
+    $result = $service->ensure($school, $activeTerm, (bool) $this->option('dry-run'));
+    if (!$result['target_year']) {
+      return;
+    }
+
+    $prefix = $this->option('dry-run') ? '[Dry Run] Would create' : 'Created';
+    foreach ($result['created'] as $term) {
+      $this->infoIfDetailed("{$prefix} provisional {$term->type} {$term->academic_year}: {$term->start_date->format('j M Y')} – {$term->end_date->format('j M Y')}.");
+    }
+    foreach ($result['skipped'] as $type => $why) {
+      $this->warn("Could not set up {$type} {$result['target_year']} for {$school->name}: {$why}.");
+    }
+    if ($result['fees']) {
+      $this->infoIfDetailed("Fees for the first term of {$result['target_year']}: {$result['fees']['status']} ({$result['fees']['count']} structures).");
+    }
+
+    if ($result['created'] && !$this->option('dry-run')) {
+      $lines = collect($result['created'])
+        ->map(fn ($t) => "- {$t->type} {$t->academic_year}: {$t->start_date->format('j M Y')} to {$t->end_date->format('j M Y')}")
+        ->implode("\n");
+      $this->notifyAdmin(
+        $school,
+        "Next year's terms were set up with copied dates",
+        "{$activeTerm->type} {$activeTerm->academic_year} is the last term of the year, so the system created next year's terms by copying last year's dates:\n\n{$lines}\n\n"
+          . "These dates are provisional. Open Terms, correct them and press Confirm dates. "
+          . ($result['fees'] && $result['fees']['status'] === 'copied'
+            ? "This year's fees were also copied into the first term of {$result['target_year']}; review and update them under Fees structures before the term starts."
+            : '')
+      );
+    }
+  }
+
+  /** A daily reminder while next year's dates or fees are still unconfirmed. */
+  private function remindAboutUnconfirmedYear(School $school): void
+  {
+    if ($this->option('dry-run')) {
+      return;
+    }
+
+    $pending = app(NextYearTermsService::class)->pending($school->id);
+    if ($pending['terms']->isEmpty() && $pending['fees']->isEmpty()) {
+      return;
+    }
+
+    $parts = [];
+    if ($pending['terms']->isNotEmpty()) {
+      $parts[] = 'Term dates still copied from last year and not confirmed:' . "\n"
+        . $pending['terms']->map(fn ($t) => "- {$t->type} {$t->academic_year}: {$t->start_date->format('j M Y')} to {$t->end_date->format('j M Y')}")->implode("\n");
+    }
+    if ($pending['fees']->isNotEmpty()) {
+      $parts[] = 'Fees copied forward and not reviewed yet:' . "\n"
+        . $pending['fees']->map(fn ($r) => "- {$r->type} {$r->academic_year}: {$r->structures} fee structures")->implode("\n");
+    }
+
+    // Today's date keeps the 7-day duplicate check from silencing the daily reminder.
+    $this->notifyAdmin(
+      $school,
+      'Reminder (' . now()->format('j M Y') . "): next year's terms and fees need checking",
+      implode("\n\n", $parts) . "\n\nStudents are billed from these fees when the new term starts. Open Terms to confirm the dates and Fees structures to review the amounts."
+    );
   }
 
   private function infoIfDetailed(string $message): void

@@ -31,13 +31,15 @@ class Term extends Model
     'end_date',
     'type',
     'academic_year',
-    'is_current'
+    'is_current',
+    'is_provisional'
   ];
 
   protected $casts = [
     'start_date' => SafeDateCast::class,
     'end_date' => SafeDateCast::class,
-    'is_current' => 'boolean'
+    'is_current' => 'boolean',
+    'is_provisional' => 'boolean'
   ];
 
   public static function currentTerm($schoolId)

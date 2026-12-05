@@ -23,6 +23,7 @@
 
       <!-- Layout page -->
       <div class="layout-page">
+        @include('components.provisional-terms-banner')
         <!-- BEGIN: Navbar-->
         @if ($isNavbar)
           @include('layouts/sections/navbar/navbar')

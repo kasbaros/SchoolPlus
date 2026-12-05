@@ -53,11 +53,11 @@ class FeesStructureController extends Controller
       ->where('is_current', 1)
       ->first();
 
-    // Get all terms from current academic year for the dropdown
+    // Terms of the current academic year and the next one, so next year's
+    // fees can be set before the year starts.
     $terms = $currentTerm
-      ? Term::where('school_id', $schoolId)
-        ->where('academic_year', $currentTerm->academic_year)
-        ->get()
+      ? Term::where('school_id', $schoolId)->orderBy('start_date')->get()
+        ->filter(fn ($t) => $this->isEditableYear($t, $currentTerm))->values()
       : Term::where('school_id', $schoolId)->get();
 
     $rawAdjustments = FeesAdjustment::where('school_id', $schoolId)
@@ -125,10 +125,20 @@ class FeesStructureController extends Controller
 
     $activeTab = $request->hasAny(['search', 'page', 'sort_field']) ? 'list' : null;
 
+    // Copied-forward structures nobody has checked yet, per term
+    $reviewCounts = FeesStructure::where('school_id', $schoolId)
+      ->where('needs_review', true)
+      ->selectRaw('term_id, COUNT(*) as n')
+      ->groupBy('term_id')
+      ->pluck('n', 'term_id');
+    $editableTermIds = $terms->pluck('id')->all();
+
 
     return view('content.feesStructures.index', [
       'feesStructures' => $feesStructures,
       'terms' => $terms,
+      'reviewCounts' => $reviewCounts,
+      'editableTermIds' => $editableTermIds,
       'distinctLevels' => $distinctLevels,
       'levelMappings' => $levelMappings,
       'termsAvailable' => !$terms->isEmpty(),
@@ -213,10 +223,10 @@ class FeesStructureController extends Controller
           ->withInput();
       }
 
-      // Allow fee structures for terms within the same academic year as the current term
-      if ($selectedTerm->academic_year !== $currentTerm->academic_year) {
+      // Allow fee structures for terms in the current academic year or the next one
+      if (!$this->isEditableYear($selectedTerm, $currentTerm)) {
         return redirect()->back()
-          ->with('error', 'Fee structures can only be created for terms within the current academic year (' . $currentTerm->academic_year . ').')
+          ->with('error', 'Fee structures can only be created for terms in the current academic year (' . $currentTerm->academic_year . ') or the next one.')
           ->withInput();
       }
 
@@ -375,6 +385,11 @@ class FeesStructureController extends Controller
         return redirect()->back()->with('error', 'Unauthorized action.');
       }
 
+      // One edit per structure before its term is billed.
+      if ($reason = $feesStructure->lockReason()) {
+        return redirect()->back()->with('error', $reason);
+      }
+
       // Validate term belongs to current academic year if changing term
       if ($feesStructure->term_id != $validated['term_id']) {
         if (!$currentTerm) {
@@ -391,9 +406,14 @@ class FeesStructureController extends Controller
             ->with('error', 'Selected term not found.');
         }
 
-        if ($selectedTerm->academic_year !== $currentTerm->academic_year) {
+        if (!$this->isEditableYear($selectedTerm, $currentTerm)) {
           return redirect()->back()
-            ->with('error', 'Fee structures can only be updated to terms within the current academic year (' . $currentTerm->academic_year . ').');
+            ->with('error', 'Fee structures can only be moved to terms in the current academic year (' . $currentTerm->academic_year . ') or the next one.');
+        }
+
+        if (FeesStructure::termIsBilled($selectedTerm)) {
+          return redirect()->back()
+            ->with('error', 'Students have already been billed for ' . $selectedTerm->type . ' ' . $selectedTerm->academic_year . ', so fees cannot be moved into it.');
         }
       }
 
@@ -443,7 +463,7 @@ class FeesStructureController extends Controller
           'scholar_type' => $validated['scholar_type'],
           'scholar_segment' => $validated['scholar_segment'] ?? 'Default',
           'year' => $derivedYear,
-        ]);
+        ] + FeesStructure::reviewedStamp()); // this save is the structure's one edit
 
         // Handle components if provided
         if ($hasComponents) {
@@ -495,9 +515,104 @@ class FeesStructureController extends Controller
     }
   }
 
+  /**
+   * Mark copied-forward fees as reviewed: one structure (id) or every
+   * structure in a term (term_id), when the amounts are right as they are.
+   */
+  public function markReviewed(Request $request): RedirectResponse
+  {
+    $schoolId = Auth::user()->school_id;
+    $validated = $request->validate([
+      'id' => 'nullable|integer',
+      'term_id' => 'required_without:id|nullable|integer',
+    ]);
+
+    $query = FeesStructure::where('school_id', $schoolId)->where('needs_review', true);
+    if (!empty($validated['id'])) {
+      $query->where('id', $validated['id']);
+    } else {
+      $query->where('term_id', $validated['term_id']);
+    }
+
+    // Marking reviewed uses up the structure's one edit (keeps an earlier stamp).
+    $count = $query->update([
+      'needs_review' => false,
+      'reviewed_at' => DB::raw('COALESCE(reviewed_at, NOW())'),
+      'reviewed_by' => DB::raw('COALESCE(reviewed_by, ' . (int) Auth::id() . ')'),
+    ]);
+
+    return redirect()->back()->with(
+      $count ? 'success' : 'info',
+      $count
+        ? $count . ' fee structure' . ($count === 1 ? '' : 's') . ' marked as reviewed.'
+        : 'Nothing left to review there.'
+    );
+  }
+
+  /** The selected term is in the current academic year or the next one. */
+  private function isEditableYear(Term $term, Term $currentTerm): bool
+  {
+    $year = fn (Term $t) => preg_match('/^\d{4}/', (string) $t->academic_year, $m) ? (int) $m[0] : null;
+    $current = $year($currentTerm);
+    $selected = $year($term);
+
+    return $current !== null && $selected !== null && ($selected === $current || $selected === $current + 1);
+  }
+
+  /**
+   * Give a reviewed structure one more edit before its term is billed.
+   * Admins only; the reason is kept on the structure and in the audit log.
+   */
+  public function reopen(Request $request, int $id): RedirectResponse
+  {
+    $user = Auth::user();
+    if (!($user->hasRole('admin') || $user->hasRole('super-admin'))) {
+      return redirect()->back()->with('error', 'Only an admin can reopen a fee for another edit.');
+    }
+
+    $validated = $request->validate([
+      'reason' => 'required|string|min:5|max:500',
+    ], [
+      'reason.required' => 'Say why this fee needs another edit.',
+      'reason.min' => 'Say a little more about why this fee needs another edit.',
+    ]);
+
+    $feesStructure = FeesStructure::where('school_id', $user->school_id)->with('term')->findOrFail($id);
+
+    if ($feesStructure->isBilled()) {
+      return redirect()->back()->with('error', $feesStructure->lockReason());
+    }
+    if (!$feesStructure->isReviewed()) {
+      return redirect()->back()->with('info', 'This fee has not been edited yet, so it is already open.');
+    }
+
+    $feesStructure->update([
+      'reviewed_at' => null,
+      'reviewed_by' => null,
+      'reopened_at' => now(),
+      'reopened_by' => $user->id,
+      'reopen_reason' => trim($validated['reason']),
+    ]);
+
+    Log::info('Fee structure reopened for one more edit', [
+      'school_id' => $user->school_id,
+      'fees_structure_id' => $feesStructure->id,
+      'term_id' => $feesStructure->term_id,
+      'by' => $user->id,
+      'reason' => $validated['reason'],
+    ]);
+
+    return redirect()->back()->with('success', 'Reopened. This fee can be changed once more before its term is billed.');
+  }
+
   public function destroy($id): RedirectResponse
   {
-    $feesStructure = FeesStructure::findOrFail($id);
+    $feesStructure = FeesStructure::where('school_id', Auth::user()->school_id)->with('term')->findOrFail($id);
+
+    if ($reason = $feesStructure->lockReason()) {
+      return redirect()->back()->with('error', $reason);
+    }
+
     $feesStructure->delete();
 
     return redirect()->route('feesStructures.index')->with('success', 'Fees structure deleted successfully.');
@@ -564,6 +679,10 @@ class FeesStructureController extends Controller
       $feesStructure = FeesStructure::where('school_id', $user->school_id)
         ->findOrFail($id);
 
+      if ($reason = $feesStructure->lockReason()) {
+        return response()->json(['success' => false, 'locked' => true, 'message' => $reason], 423);
+      }
+
       $validated = $request->validate([
         'components' => 'required|array|min:1',
         'components.*.name' => 'required|string|max:100',
@@ -593,6 +712,9 @@ class FeesStructureController extends Controller
 
         // Sync the total amount
         $feesStructure->syncAmountFromComponents();
+
+        // This save is the structure's one edit.
+        $feesStructure->forceFill(FeesStructure::reviewedStamp())->save();
       });
 
       // Reload components
@@ -639,6 +761,10 @@ class FeesStructureController extends Controller
       $user = Auth::user();
       $feesStructure = FeesStructure::where('school_id', $user->school_id)
         ->findOrFail($id);
+
+      if ($reason = $feesStructure->lockReason()) {
+        return response()->json(['success' => false, 'locked' => true, 'message' => $reason], 423);
+      }
 
       $deletedCount = $feesStructure->components()->delete();
 

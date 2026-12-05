@@ -368,9 +368,25 @@ class TermController extends Controller
       return redirect()->back()->withErrors(['error' => 'The updated term dates overlap with an existing term in the same academic year.']);
     }
 
+    // Saving the dates means someone has looked at them.
+    $validatedData['is_provisional'] = false;
     $term->update($validatedData);
 
     return redirect()->back()->with('success', 'Term updated successfully!');
+  }
+
+  /** Keep a provisional term's copied dates as they are. */
+  public function confirm(Term $term): RedirectResponse
+  {
+    abort_unless((int) $term->school_id === (int) auth()->user()->school_id, 404);
+
+    if (!$term->is_provisional) {
+      return redirect()->back()->with('info', $term->type . ' ' . $term->academic_year . ' is already confirmed.');
+    }
+
+    $term->forceFill(['is_provisional' => false])->save();
+
+    return redirect()->back()->with('success', 'Dates for ' . $term->type . ' ' . $term->academic_year . ' confirmed.');
   }
 
   /**

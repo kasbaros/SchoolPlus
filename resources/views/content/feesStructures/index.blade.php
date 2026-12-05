@@ -313,6 +313,39 @@
       box-shadow: 0 0 0 3px var(--fs-primary-soft);
     }
 
+    .fs-once-note,
+    .fs-once-confirm {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+    .fs-once-note { background: var(--fs-primary-soft); color: var(--fs-text); }
+    .fs-once-note > i { color: var(--fs-primary); font-size: 1.1rem; }
+    .fs-once-note > span { flex: 1; min-width: 0; }
+    .fs-once-confirm { background: var(--fs-danger-soft); color: var(--fs-text); }
+    .fs-once-confirm[hidden] { display: none; }
+    .fs-once-diff {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    .fs-once-diff [data-old] { text-decoration: line-through; color: var(--fs-text-muted); font-weight: 500; }
+    .fs-locked-reason { margin: 0 0 16px; line-height: 1.5; }
+    .fs-reopen-form { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--fs-border); }
+    .fs-reopen-form[hidden] { display: none; }
+    .fs-reopen-form .sp-button { justify-self: start; }
+    button.fsx-amount.is-locked { color: var(--fs-text-muted); }
+    button.fsx-amount.is-locked i { opacity: 0.7; }
+    .fsx-icon-btn.is-locked { color: var(--fs-text-muted); }
+
     .fs-form-hint {
       font-size: 13px;
       color: var(--fs-text-muted);
@@ -1695,7 +1728,11 @@
       color: var(--fs-text-primary); font-feature-settings: var(--fsx-num);
     }
     .fsx-sum-title span { color: var(--fs-text-muted); font-weight: 500; }
-    .fsx-state {
+    .fsx-review { display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#fdecea; color:#b42318; border:1px solid #f5c2bd; }
+  .fsx-review-form { display:inline; margin:0; }
+  .fsx-review-btn { border:1px solid #d0d5dd; background:#fff; color:#344054; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; cursor:pointer; }
+  .fsx-review-btn:hover { background:#f2f4f7; }
+  .fsx-state {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
       color: var(--fs-text-secondary); background: var(--fs-surface-tertiary);
@@ -1977,6 +2014,7 @@
   @php
     $canCreate = auth()->user()->can('create fee structures');
     $canEdit = auth()->user()->can('edit fee structures');
+    $isAdmin = auth()->user()->hasRole('admin') || auth()->user()->hasRole('super-admin');
 
     // Schedule grid: one column per section (and segment, for USE/UPOLET schools), one row per class
     $segmentOf = fn($s) => $s->scholar_segment ?: 'Default';
@@ -2095,7 +2133,10 @@
           @foreach($scheduleTerms as $index => $term)
             @php
               $previousTerm = $index > 0 ? $scheduleTerms[$index - 1] : null;
-              $termIsOpen = $term->is_current && $canCreate;
+              // The current term, or a later term of this or next academic year
+              $termIsOpen = $canCreate && ($term->is_current
+                || (in_array($term->id, $editableTermIds ?? [], true) && !($term->end_date && $term->end_date->isPast())));
+              $termNeedsReview = (int) ($reviewCounts[$term->id] ?? 0);
               $termCount = $scheduleCounts[$term->id] ?? 0;
 
               // Summary numbers for the strip above the grid
@@ -2137,6 +2178,19 @@
                     @if($termState === 'current')<span class="fsx-live-dot"></span>@endif
                     {{ ucfirst($termState) }}
                   </span>
+                  @if($termNeedsReview)
+                    <span class="fsx-review" title="These amounts were copied from the last term and nobody has checked them yet">
+                      <i class="bx bx-error-circle"></i> {{ $termNeedsReview }} not reviewed
+                    </span>
+                    @can('edit fee structures')
+                      <form method="POST" action="{{ route('feesStructures.mark-reviewed') }}" class="fsx-review-form"
+                            onsubmit="return confirm('Keep all {{ $termNeedsReview }} copied amounts for {{ $term->type }} {{ $term->academic_year }} as they are?');">
+                        @csrf
+                        <input type="hidden" name="term_id" value="{{ $term->id }}">
+                        <button type="submit" class="fsx-review-btn"><i class="bx bx-check"></i> Mark all reviewed</button>
+                      </form>
+                    @endcan
+                  @endif
                   @if($term->start_date && $term->end_date)
                     <span class="fsx-sum-dates">
                       <i class="bx bx-calendar"></i>
@@ -2283,9 +2337,19 @@
                                       <i class="bx bx-list-ul"></i>{{ $structure->components->count() }}
                                     </button>
                                   @endif
-                                  @if($canEdit)
+                                  @if($canEdit && ($lockMsg = $structure->lockReason()))
+                                    <button type="button" class="fsx-amount is-locked js-locked-fee"
+                                            data-id="{{ $structure->id }}"
+                                            data-lock-reason="{{ $lockMsg }}"
+                                            data-can-reopen="{{ $isAdmin && $structure->canReopen() ? 'true' : 'false' }}"
+                                            data-label="{{ $levelMappings[$level] }} {{ $column['type'] }}"
+                                            title="Locked: {{ $levelMappings[$level] }} {{ $column['type'] }} fees">
+                                      {{ number_format($structure->amount) }}<i class="bx bx-lock-alt"></i>
+                                    </button>
+                                  @elseif($canEdit)
                                     <button type="button" class="fsx-amount edit-btn"
                                             data-id="{{ $structure->id }}"
+                                            data-term-name="{{ $structure->term ? trim($structure->term->type . ' ' . $structure->term->academic_year) : '' }}"
                                             data-term="{{ $structure->term_id }}"
                                             data-class="{{ $structure->class_level }}"
                                             data-amount="{{ $structure->amount }}"
@@ -2563,10 +2627,21 @@
                                                 <i class="bx bx-list-ul"></i>{{ $feesStructure->components->count() }}
                                               </button>
                                             @endif
-                                            @if($canEdit)
+                                            @if($canEdit && ($lockMsg = $feesStructure->lockReason()))
+                                              <button type="button"
+                                                      class="fsx-icon-btn is-locked js-locked-fee"
+                                                      data-id="{{ $feesStructure->id }}"
+                                                      data-lock-reason="{{ $lockMsg }}"
+                                                      data-can-reopen="{{ $isAdmin && $feesStructure->canReopen() ? 'true' : 'false' }}"
+                                                      data-label="{{ $className }} {{ $feesStructure->scholar_type }}"
+                                                      aria-label="Locked: {{ $className }} {{ $feesStructure->scholar_type }} fees">
+                                                <i class="bx bx-lock-alt"></i>
+                                              </button>
+                                            @elseif($canEdit)
                                               <button type="button"
                                                       class="fsx-icon-btn edit-btn"
                                                       data-id="{{ $feesStructure->id }}"
+                                                      data-term-name="{{ $feesStructure->term ? trim($feesStructure->term->type . ' ' . $feesStructure->term->academic_year) : '' }}"
                                                       data-term="{{ $feesStructure->term_id }}"
                                                       data-class="{{ $feesStructure->class_level }}"
                                                       data-amount="{{ $feesStructure->amount }}"
@@ -2687,10 +2762,21 @@
                                                 <i class="bx bx-list-ul"></i>{{ $feesStructure->components->count() }}
                                               </button>
                                             @endif
-                                            @if($canEdit)
+                                            @if($canEdit && ($lockMsg = $feesStructure->lockReason()))
+                                              <button type="button"
+                                                      class="fsx-icon-btn is-locked js-locked-fee"
+                                                      data-id="{{ $feesStructure->id }}"
+                                                      data-lock-reason="{{ $lockMsg }}"
+                                                      data-can-reopen="{{ $isAdmin && $feesStructure->canReopen() ? 'true' : 'false' }}"
+                                                      data-label="{{ $className }} {{ $feesStructure->scholar_type }}"
+                                                      aria-label="Locked: {{ $className }} {{ $feesStructure->scholar_type }} fees">
+                                                <i class="bx bx-lock-alt"></i>
+                                              </button>
+                                            @elseif($canEdit)
                                               <button type="button"
                                                       class="fsx-icon-btn edit-btn"
                                                       data-id="{{ $feesStructure->id }}"
+                                                      data-term-name="{{ $feesStructure->term ? trim($feesStructure->term->type . ' ' . $feesStructure->term->academic_year) : '' }}"
                                                       data-term=""
                                                       data-class="{{ $feesStructure->class_level }}"
                                                       data-amount="{{ $feesStructure->amount }}"
@@ -2813,8 +2899,8 @@
               <div class="fs-form-group">
                 <label class="fs-form-label">Term</label>
                 <select name="term_id" class="fs-form-control" required>
-                  @foreach($terms->sortBy('type')->unique('type') as $term)
-                    <option value="{{ $term->id }}">{{ $term->type }}</option>
+                  @foreach($terms as $term)
+                    <option value="{{ $term->id }}" @selected($term->is_current)>{{ $term->type }} {{ $term->academic_year }}</option>
                   @endforeach
                 </select>
               </div>
@@ -2856,6 +2942,7 @@
                         $academicYear = (int)$academicYearParts[0];
                       @endphp
                       <option value="{{ $academicYear }}">{{ $currentAcademicYear }}</option>
+                      <option value="{{ $academicYear + 1 }}">{{ $academicYear + 1 }}</option>
                     @else
                       <option value="{{ now()->year }}">{{ now()->year }}</option>
                     @endif
@@ -2874,6 +2961,7 @@
                       $academicYear = (int)$academicYearParts[0];
                     @endphp
                     <option value="{{ $academicYear }}">{{ $currentAcademicYear }}</option>
+                    <option value="{{ $academicYear + 1 }}">{{ $academicYear + 1 }}</option>
                   @else
                     <option value="{{ now()->year }}">{{ now()->year }}</option>
                   @endif
@@ -2946,13 +3034,22 @@
           @csrf
           @method('PUT')
           <div class="modal-body">
+            <div class="fs-once-note" id="editOnceNote" role="note">
+              <i class="bx bx-info-circle" aria-hidden="true"></i>
+              <span>You can change this fee only once before <strong data-once-term>its term</strong> is billed. After that, changes go through a fee adjustment.</span>
+            </div>
+            <div class="fs-once-confirm" id="editOnceConfirm" hidden role="alert">
+              <strong>Save this one change?</strong>
+              <span class="fs-once-diff"><span data-old></span><i class="bx bx-right-arrow-alt" aria-hidden="true"></i><span data-new></span></span>
+              <span>The fee will be locked after you save.</span>
+            </div>
             <!-- Basic Info -->
             <div class="fs-form-row">
               <div class="fs-form-group">
                 <label class="fs-form-label">Term</label>
                 <select id="termInputId" name="term_id" class="fs-form-control" required>
-                  @foreach($terms->sortBy('type')->unique('type') as $term)
-                    <option value="{{ $term->id }}">{{ $term->type }}</option>
+                  @foreach($terms as $term)
+                    <option value="{{ $term->id }}" @selected($term->is_current)>{{ $term->type }} {{ $term->academic_year }}</option>
                   @endforeach
                 </select>
               </div>
@@ -2994,6 +3091,7 @@
                         $academicYear = (int)$academicYearParts[0];
                       @endphp
                       <option value="{{ $academicYear }}">{{ $currentAcademicYear }}</option>
+                      <option value="{{ $academicYear + 1 }}">{{ $academicYear + 1 }}</option>
                     @else
                       <option value="{{ now()->year }}">{{ now()->year }}</option>
                     @endif
@@ -3012,6 +3110,7 @@
                       $academicYear = (int)$academicYearParts[0];
                     @endphp
                     <option value="{{ $academicYear }}">{{ $currentAcademicYear }}</option>
+                    <option value="{{ $academicYear + 1 }}">{{ $academicYear + 1 }}</option>
                   @else
                     <option value="{{ now()->year }}">{{ now()->year }}</option>
                   @endif
@@ -3059,12 +3158,53 @@
           <div class="modal-footer">
             <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel
             </button>
-            <button type="submit" class="sp-button sp-go">
+            <button type="submit" class="sp-button sp-go" id="editSubmitBtn">
               <i class="bx bx-check"></i>
-              Save Changes
+              <span data-label>Save Changes</span>
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Locked Fee Modal -->
+  <div class="modal fade fs-modal sp-dialog" id="lockedFeeModal" tabindex="-1" aria-labelledby="lockedFeeTitle">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="lockedFeeTitle">
+            <i class="bx bx-lock-alt"></i>
+            <span data-locked-label>This fee is locked</span>
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="fs-locked-reason" data-locked-reason></p>
+          @if($isAdmin)
+            <form method="POST" id="reopenFeeForm" class="fs-reopen-form" hidden
+                  data-action="{{ route('feesStructures.reopen', ['id' => '__ID__']) }}">
+              @csrf
+              <label class="fs-form-label" for="reopenReason">Reopen for one more change (admins only)</label>
+              <textarea id="reopenReason" name="reason" class="fs-form-control" rows="2" required minlength="5" maxlength="500"
+                        placeholder="Why does this fee need another change?"></textarea>
+              <div class="fs-form-hint">The reason is saved with the fee's history.</div>
+              <button type="submit" class="sp-button sp-quiet">
+                <i class="bx bx-lock-open-alt"></i>
+                Reopen
+              </button>
+            </form>
+          @endif
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Close</button>
+          @if($canCreate)
+            <button type="button" class="sp-button sp-go" id="lockedToAdjustment">
+              <i class="bx bx-adjust"></i>
+              New adjustment
+            </button>
+          @endif
+        </div>
       </div>
     </div>
   </div>
@@ -3219,6 +3359,8 @@
       document.addEventListener('DOMContentLoaded', function() {
         initTabs();
         initEditButtons();
+        initEditOnce();
+        initLockedFees();
         initEditModal();
         restoreActiveTab();
         initTermSwitcher();
@@ -3557,6 +3699,77 @@
 
       let currentEditStructureId = null;
 
+      // One change per fee before its term is billed: warn, then confirm old -> new
+      const editOnce = { term: 'its term', oldAmount: 0, confirmed: false };
+      const fmtUGX = n => 'UGX ' + Math.round(n).toLocaleString('en-US');
+
+      function resetEditOnce() {
+        editOnce.confirmed = false;
+        const confirmBox = document.getElementById('editOnceConfirm');
+        const btn = document.getElementById('editSubmitBtn');
+        if (confirmBox) confirmBox.hidden = true;
+        if (btn) btn.querySelector('[data-label]').textContent = 'Save Changes';
+        const termEl = document.querySelector('#editOnceNote [data-once-term]');
+        if (termEl) termEl.textContent = editOnce.term;
+      }
+
+      function initEditOnce() {
+        const form = document.getElementById('editForm');
+        const modal = document.getElementById('editFeesStructureModal');
+        if (!form || !modal) return;
+
+        modal.addEventListener('show.bs.modal', resetEditOnce);
+        modal.addEventListener('hidden.bs.modal', resetEditOnce);
+        // Any change after the confirm step asks again
+        form.addEventListener('input', () => { if (editOnce.confirmed) resetEditOnce(); });
+
+        form.addEventListener('submit', function(e) {
+          if (editOnce.confirmed) return;
+          if (!form.checkValidity()) return;
+          e.preventDefault();
+
+          const breakdownOn = document.getElementById('editEnableBreakdown')?.checked;
+          const newAmount = breakdownOn
+            ? [...form.querySelectorAll('.component-amount')].reduce((t, i) => t + (Number(i.value) || 0), 0)
+            : Number(document.getElementById('amountInputId')?.value) || 0;
+
+          const confirmBox = document.getElementById('editOnceConfirm');
+          confirmBox.querySelector('[data-old]').textContent = fmtUGX(editOnce.oldAmount);
+          confirmBox.querySelector('[data-new]').textContent = fmtUGX(newAmount);
+          confirmBox.hidden = false;
+          confirmBox.scrollIntoView({ block: 'nearest' });
+          document.getElementById('editSubmitBtn').querySelector('[data-label]').textContent = 'Yes, save once';
+          editOnce.confirmed = true;
+        });
+      }
+
+      function initLockedFees() {
+        const modalEl = document.getElementById('lockedFeeModal');
+        if (!modalEl) return;
+        const modal = new bootstrap.Modal(modalEl);
+        const reopen = document.getElementById('reopenFeeForm');
+
+        document.querySelectorAll('.js-locked-fee').forEach(btn => {
+          btn.addEventListener('click', () => {
+            modalEl.querySelector('[data-locked-label]').textContent = (btn.dataset.label || 'This') + ' fee is locked';
+            modalEl.querySelector('[data-locked-reason]').textContent = btn.dataset.lockReason || '';
+            if (reopen) {
+              reopen.hidden = btn.dataset.canReopen !== 'true';
+              reopen.action = reopen.dataset.action.replace('__ID__', btn.dataset.id);
+              reopen.reset();
+            }
+            modal.show();
+          });
+        });
+
+        document.getElementById('lockedToAdjustment')?.addEventListener('click', () => {
+          modalEl.addEventListener('hidden.bs.modal', () => {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('createFeeModal')).show();
+          }, { once: true });
+          modal.hide();
+        });
+      }
+
       function initEditButtons() {
         const editButtons = document.querySelectorAll('.edit-btn');
 
@@ -3570,6 +3783,8 @@
             const scholarSegment = this.getAttribute('data-scholar-segment');
             const year = this.getAttribute('data-year');
             const hasComponents = this.getAttribute('data-has-components') === 'true';
+            editOnce.term = this.getAttribute('data-term-name') || 'its term';
+            editOnce.oldAmount = Number(amount) || 0;
 
             showEditForm(id, termId, classLevel, amount, scholarType, scholarSegment, year, hasComponents);
           });
