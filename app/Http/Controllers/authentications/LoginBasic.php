@@ -105,7 +105,7 @@ class LoginBasic extends Controller
 
     if (!$user->hasVerifiedEmail()) {
       $user->sendEmailVerificationNotification();
-      return redirect()->back()->with('unverified', 'Your email is not verified. Check your inbox for a verification link.')->withInput();
+      return redirect()->back()->with('unverified', "Your email address isn't verified yet. We've just sent you a new verification link. Open it, then sign in again.")->withInput();
     }
 
     $response = $this->handleSuccessfulLogin($request, $user);

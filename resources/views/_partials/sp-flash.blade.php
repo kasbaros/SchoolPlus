@@ -9,7 +9,7 @@
   $spFlash = [
       'success' => $spList(session('success')),
       'error'   => $spList(session('error')),
-      'warning' => $spList(session('warning')),
+      'warning' => array_merge($spList(session('warning')), $spList(session('unverified'))),
       'info'    => array_merge($spList(session('info')), $spList(session('status')), $spList(session('notification'))),
       'errors'  => isset($errors) ? $errors->all() : [],
       'bulk'    => [],
