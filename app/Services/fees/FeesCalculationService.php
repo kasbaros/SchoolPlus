@@ -1658,12 +1658,16 @@ class FeesCalculationService
     $baseTermFees = $bulkUploadStatement ? $bulkUploadStatement->amount : $termSpecificFees;
 
     // Calculate the sum of all adjustments (increments and decrements).
+    // FEES_STRUCTURE_ADJUSTMENT rows are what a structure edit after billing charged
+    // on top of the billed TERM_FEES row, so they belong with the adjustments now that
+    // the billed amount (not today's structure) is the base.
     $regularAdjustments = StudentStatement::where('student_id', $student->id)
       ->where('term_id', $term->id)
       ->where(function ($query) {
         $query->where('reference', 'like', 'FEES_ADJUSTMENT_%')
           ->orWhere('reference', 'like', 'BULK_FEES_ADJUSTMENT_%')
-          ->orWhere('reference', 'like', 'CUSTOM_ADJUSTMENT_%');
+          ->orWhere('reference', 'like', 'CUSTOM_ADJUSTMENT_%')
+          ->orWhere('reference', 'like', 'FEES_STRUCTURE_ADJUSTMENT_%');
       })
       ->get();
 
@@ -1707,6 +1711,7 @@ class FeesCalculationService
       ->where('reference', 'not like', 'BULK_FEES_ADJUSTMENT_%')
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
       ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
+      ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
       ->sum('amount');
 
     $preTermPayments = StudentStatement::where('student_id', $student->id)
@@ -1720,6 +1725,7 @@ class FeesCalculationService
       ->where('reference', 'not like', 'BULK_FEES_ADJUSTMENT_%')
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
       ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
+      ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
       ->sum('amount');
 
     $excessUsed = StudentStatement::where('student_id', $student->id)

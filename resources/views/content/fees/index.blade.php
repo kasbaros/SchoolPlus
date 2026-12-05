@@ -665,12 +665,15 @@
     .fc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .875rem; line-height: 1.4; }
     .fc-table thead th {
       position: sticky; top: 0; z-index: 1; background: var(--fc-surface-2); color: var(--fc-text-muted);
-      font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; padding: 10px 13px;
-      border-bottom: 1px solid var(--fc-border); white-space: nowrap; text-align: left;
+      font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; padding: 10px 10px;
+      border-bottom: 1px solid var(--fc-border); white-space: nowrap; text-align: left; vertical-align: bottom;
     }
     .fc-table thead th .bx { font-size: .8125rem; vertical-align: -1px; opacity: .7; }
     .fc-table th.r, .fc-table td.r { text-align: right; }
-    .fc-table tbody td { padding: 14px 13px; border-bottom: 1px solid var(--fc-row-line); vertical-align: middle; color: var(--fc-text-2); }
+    /* Amount headers may wrap so each column sizes to its numbers, not its label */
+    .fc-table thead th.r { white-space: normal; min-width: 76px; }
+    .fc-table td.fc-col-amt { white-space: nowrap; }
+    .fc-table tbody td { padding: 14px 10px; border-bottom: 1px solid var(--fc-row-line); vertical-align: middle; color: var(--fc-text-2); }
     /* Status-tinted rows: each status sets a faint wash + a slim edge bar */
     .fc-table tbody tr { --row-tint: transparent; --row-bar: transparent; background-color: var(--row-tint); transition: background-color .12s ease; }
     .fc-table tbody tr.rs-paid,
@@ -684,7 +687,7 @@
     .fc-table.only-unbilled tbody tr:not(.is-unbilled) { display: none; }
     .fc-idx { color: var(--fc-text-muted); font-size: .75rem; width: 48px; }
     .fc-code { font-family: var(--sp-font-mono, ui-monospace, monospace); font-size: .75rem; letter-spacing: .02em; padding: 3px 8px; border-radius: 6px; background: var(--fc-surface-3); color: var(--fc-text-2); white-space: nowrap; }
-    .fc-table td.fc-col-student { min-width: 200px; }
+    .fc-table td.fc-col-student { min-width: 184px; }
     .fc-student { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .fc-avatar {
       --av: var(--fc-av-1);
@@ -763,7 +766,7 @@
       .fc-table tbody td { padding: 0; border: 0; }
       .fc-table tbody td:first-child { box-shadow: none; }
       .fc-table tbody tr { box-shadow: inset 3px 0 0 var(--row-bar); }
-      .fc-table td.fc-idx, .fc-table td.fc-col-code, .fc-table td.fc-col-term { display: none; }
+      .fc-table td.fc-idx { display: none; }
       .fc-table td.fc-col-student { grid-column: 1 / 3; min-width: 0; }
       .fc-table td.fc-col-status { grid-column: 3; text-align: right; }
       .fc-table td.fc-col-class { display: none; }
@@ -936,10 +939,16 @@
       $fcTermLabel = $currentTerm ? ($currentTerm->type . ' ' . $currentTerm->academic_year) : 'this term';
       $fcRate = $totalExpectedFees > 0 ? min(100, round($totalPaidFees / $totalExpectedFees * 100, 1)) : 0;
       $fcStatus = request('status');
+      $totalBroughtForward = $totalBroughtForward ?? 0;
+      $totalAdjustments = $totalAdjustments ?? 0;
+      $totalCredit = $totalCredit ?? 0;
+      $creditCount = $creditCount ?? 0;
+      // Signed amount: credit shows as a minus, money owed as a plain number.
+      $fcSigned = fn ($v) => (round($v) < 0 ? '−' : '') . number_format(abs($v), 0);
       $fcActiveFilters = collect(request()->only(['search', 'level_name', 'name', 'status', 'start_date', 'end_date']))->filter(fn ($v) => filled($v))->count();
       $fcPageUnbilled = 0;
       foreach ($studentsData as $d) {
-        if ($d['student'] && (isset($fcReasonMap[$d['student']->id]) || ($d['total_amount_due'] <= 0 && $d['paid_amount'] <= 0))) { $fcPageUnbilled++; }
+        if ($d['student'] && (isset($fcReasonMap[$d['student']->id]) || ($d['total_amount_due'] <= 0 && $d['paid_amount'] <= 0 && $d['brought_forward'] >= 0))) { $fcPageUnbilled++; }
       }
     @endphp
 
@@ -1014,16 +1023,24 @@
       <div class="fc-metric is-owing">
         <div class="fc-eyebrow">Outstanding</div>
         <div class="fc-metric-value num">{{ number_format($totalBalance, 0) }}</div>
-        <div class="fc-metric-sub">Still to be collected</div>
+        <div class="fc-metric-sub">
+          Still to be collected
+          @if($totalCredit > 0)
+            <br><span class="num">{{ number_format($totalCredit, 0) }}</span> held as credit by {{ number_format($creditCount) }} {{ \Illuminate\Support\Str::plural('student', $creditCount) }}
+          @endif
+        </div>
       </div>
       <div class="fc-metric">
         <div class="fc-eyebrow">Billed this term</div>
-        <div class="fc-metric-value num">{{ number_format($totalTermFees, 0) }}</div>
+        <div class="fc-metric-value num">{{ number_format($totalTermFees + $totalAdjustments, 0) }}</div>
         <div class="fc-metric-sub">
-          @if(round($totalExpectedFees) != round($totalTermFees))
-            <span class="num">{{ number_format($totalExpectedFees, 0) }}</span> expected incl. carry forward
+          @if(round($totalAdjustments) != 0)
+            <span class="num">{{ number_format($totalTermFees, 0) }}</span> term fees, <span class="num">{{ $fcSigned($totalAdjustments) }}</span> adjustments<br>
           @else
-            Term fees charged
+            Term fees charged<br>
+          @endif
+          @if(round($totalBroughtForward) != 0)
+            plus <span class="num">{{ $fcSigned($totalBroughtForward) }}</span> brought forward
           @endif
         </div>
       </div>
@@ -1242,17 +1259,29 @@
           <thead>
             <tr>
               <th class="fc-idx">#</th>
-              <th>Code</th>
               <th>Student</th>
               <th>Class</th>
-              <th>Term</th>
               <th class="r">
-                <span data-bs-toggle="tooltip" title="Fees assigned to the student's class plus balance brought forward from previous term">
-                  Term fees <i class="bx bx-info-circle"></i>
+                <span data-bs-toggle="tooltip" title="Balance from the previous term. A minus is credit the student already had, used against this term.">
+                  Brought fwd&nbsp;<i class="bx bx-info-circle"></i>
+                </span>
+              </th>
+              <th class="r">
+                <span data-bs-toggle="tooltip" title="Fees charged for this term only">
+                  Term fees&nbsp;<i class="bx bx-info-circle"></i>
+                </span>
+              </th>
+              <th class="r">
+                <span data-bs-toggle="tooltip" title="Fee adjustments this term. A minus is a reduction.">
+                  Adjustments&nbsp;<i class="bx bx-info-circle"></i>
                 </span>
               </th>
               <th class="r">Paid</th>
-              <th class="r">Balance</th>
+              <th class="r">
+                <span data-bs-toggle="tooltip" title="Brought fwd + Term fees + Adjustments − Paid. A minus is credit carried into next term.">
+                  Balance&nbsp;<i class="bx bx-info-circle"></i>
+                </span>
+              </th>
               <th>Status</th>
               <th class="r"><span class="visually-hidden">Actions</span></th>
             </tr>
@@ -1263,17 +1292,17 @@
                 @php
                   $st = $data['student'];
                   $fcReason = $fcReasonMap[$st->id] ?? null;
-                  $isUnbilled = $fcReason || ($data['total_amount_due'] <= 0 && $data['paid_amount'] <= 0);
+                  $isUnbilled = $fcReason || ($data['total_amount_due'] <= 0 && $data['paid_amount'] <= 0 && $data['brought_forward'] >= 0);
+                  $bal = round($data['balance']);
                   if ($isUnbilled) { $pill = ['is-unbilled', 'Not billed']; }
-                  elseif ($data['due_amount'] < 0) { $pill = ['is-credit', 'In credit']; }
-                  elseif ($data['due_amount'] <= 0) { $pill = ['is-paid', 'Paid']; }
+                  elseif ($bal < 0) { $pill = ['is-credit', 'In credit']; }
+                  elseif ($bal == 0) { $pill = ['is-paid', 'Paid']; }
                   elseif ($data['paid_amount'] > 0) { $pill = ['is-partial', 'Partial']; }
                   else { $pill = ['is-unpaid', 'Unpaid']; }
-                  $pct = $data['total_amount_due'] > 0 ? min(100, round($data['paid_amount'] / $data['total_amount_due'] * 100)) : 0;
+                  $pct = $data['expected_amount'] > 0 ? min(100, round($data['paid_amount'] / $data['expected_amount'] * 100)) : ($data['paid_amount'] > 0 ? 100 : 0);
                 @endphp
                 <tr class="{{ $isUnbilled ? 'is-unbilled' : 'rs-'.substr($pill[0], 3) }}">
                   <td class="fc-idx num">{{ $showAll ? $loop->iteration : ($paginationInfo['firstItem'] + $loop->index) }}</td>
-                  <td class="fc-col-code"><span class="fc-code">{{ $data['display_code'] }}</span></td>
                   <td class="fc-col-student">
                     <div class="fc-student">
                       <div class="fc-avatar av-{{ ($st->id % 5) + 1 }}" aria-hidden="true">{{ substr($st->first_name, 0, 1) }}{{ substr($st->surname, 0, 1) }}</div>
@@ -1281,6 +1310,7 @@
                         <a href="{{ route('students.show', $st->id) }}" class="fc-student-name">{{ \Illuminate\Support\Str::title(mb_strtolower($st->first_name.' '.$st->surname)) }}</a>
                         <div class="fc-student-sub">
                           @if($st->other_names)<span>{{ \Illuminate\Support\Str::title(mb_strtolower($st->other_names)) }}</span>@endif
+                          <span class="fc-code d-none d-md-inline">{{ $data['display_code'] }}</span>
                           <span class="d-md-none">{{ $data['level'] }} · {{ $data['display_code'] }}</span>
                           @if($fcReason && isset($fcHealth['meta'][$fcReason]))
                             <span class="fc-tag is-{{ $fcHealth['meta'][$fcReason]['tone'] }}" title="{{ $fcHealth['meta'][$fcReason]['title'] }}">{{ $fcHealth['meta'][$fcReason]['short'] }}</span>
@@ -1292,9 +1322,16 @@
                     </div>
                   </td>
                   <td class="fc-col-class"><span class="fc-class">{{ $data['level'] }}</span></td>
-                  <td class="fc-col-term">{{ $data['term'] }}</td>
+                  <td class="r fc-col-amt" data-label="Brought fwd">
+                    @if(round($data['brought_forward']) == 0)<span class="fc-amt is-zero">—</span>
+                    @else<span class="fc-amt num {{ $data['brought_forward'] < 0 ? 'is-good' : '' }}" title="{{ $data['brought_forward'] < 0 ? 'Credit from the previous term' : 'Owed from the previous term' }}">{{ $fcSigned($data['brought_forward']) }}</span>@endif
+                  </td>
                   <td class="r fc-col-amt" data-label="Term fees">
-                    @if($isUnbilled)<span class="fc-amt is-zero">—</span>@else<span class="fc-amt num">{{ number_format($data['total_amount_due'], 0) }}</span>@endif
+                    @if(round($data['term_fees']) == 0)<span class="fc-amt is-zero">—</span>@else<span class="fc-amt num">{{ number_format($data['term_fees'], 0) }}</span>@endif
+                  </td>
+                  <td class="r fc-col-amt" data-label="Adjustments">
+                    @if(round($data['adjustments_net']) == 0)<span class="fc-amt is-zero">—</span>
+                    @else<span class="fc-amt num">{{ $fcSigned($data['adjustments_net']) }}</span>@endif
                   </td>
                   <td class="r fc-col-amt" data-label="Paid">
                     <span class="fc-amt num {{ $data['paid_amount'] > 0 ? 'is-good' : 'is-zero' }}">{{ number_format($data['paid_amount'], 0) }}</span>
@@ -1302,7 +1339,7 @@
                   </td>
                   <td class="r fc-col-amt" data-label="Balance">
                     @if($isUnbilled)<span class="fc-amt is-zero">—</span>
-                    @else<span class="fc-amt num {{ $data['due_amount'] > 0 ? 'is-owing' : 'is-good' }}">{{ number_format($data['due_amount'], 0) }}</span>@endif
+                    @else<span class="fc-amt num {{ $bal > 0 ? 'is-owing' : 'is-good' }}" @if($bal < 0) title="Credit carried into next term" @endif>{{ $fcSigned($data['balance']) }}</span>@endif
                   </td>
                   <td class="fc-col-status"><span class="fc-pill {{ $pill[0] }}">{{ $pill[1] }}</span></td>
                   <td class="r fc-col-actions">
@@ -1372,7 +1409,7 @@
                 <div class="sp-modal-form">
                   <div class="sp-info-box">
                     <h4><i class="bx bx-user"></i> {{ $data['student']->getFullNameAttribute() }}</h4>
-                    <p><strong>Current Balance:</strong> UGX {{ number_format($data['due_amount'], 0) }}</p>
+                    <p><strong>Current Balance:</strong> UGX {{ $data['balance'] < 0 ? number_format(abs($data['balance']), 0) . ' credit' : number_format($data['balance'], 0) }}</p>
                   </div>
 
                   <form method="POST" action="{{ route('fees.pay', ['studentId' => $data['student']->id]) }}"
@@ -1380,7 +1417,7 @@
                         data-sp-confirm-level="strong" data-sp-confirm-title="Record this payment?"
                         data-sp-confirm-button="Record payment"
                         data-sp-confirm-note="Check the amount. A wrong payment has to be reversed by an adjustment."
-                        data-sp-confirm-summary="{{ json_encode([["Student", $data['student']->getFullNameAttribute()], ["Balance now", "UGX " . number_format($data['due_amount'], 0)]]) }}"
+                        data-sp-confirm-summary="{{ json_encode([["Student", $data['student']->getFullNameAttribute()], ["Balance now", "UGX " . ($data['balance'] < 0 ? number_format(abs($data['balance']), 0) . " credit" : number_format($data['balance'], 0))]]) }}"
                         data-sp-confirm-fields='[["Amount","amount_paid","money"],["Date","payment_date"],["Type","transaction_type"]]'>
                     @csrf
                     <input type="hidden" name="student_id" value="{{ $data['student']->id }}">

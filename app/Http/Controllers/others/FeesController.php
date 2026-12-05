@@ -72,7 +72,7 @@ class FeesController extends Controller
       $this->applySorting($query, $request);
 
       // Get pagination data
-      $paginationData = $this->getPaginatedStudents($query, $request);
+      $paginationData = $this->getPaginatedStudents($query, $request, $currentTerm);
 
       // Prepare view data
       $viewData = [
@@ -84,6 +84,10 @@ class FeesController extends Controller
         'totalExpectedFees' => $paginationData['totals']['expectedFees'],
         'totalPaidFees' => $paginationData['totals']['paidFees'],
         'totalBalance' => $paginationData['totals']['balance'],
+        'totalBroughtForward' => $paginationData['totals']['broughtForward'],
+        'totalAdjustments' => $paginationData['totals']['adjustments'],
+        'totalCredit' => $paginationData['totals']['credit'],
+        'creditCount' => $paginationData['totals']['creditCount'],
         'showAll' => $paginationData['show_all'],
         'adjustments' => $this->getAdjustmentsData($schoolId),
         'currentTerm' => $currentTerm,
@@ -134,6 +138,10 @@ class FeesController extends Controller
       'totalExpectedFees' => 0,
       'totalPaidFees' => 0,
       'totalBalance' => 0,
+      'totalBroughtForward' => 0,
+      'totalAdjustments' => 0,
+      'totalCredit' => 0,
+      'creditCount' => 0,
       'showAll' => false,
       'adjustments' => [
         'increaseFees' => [],
@@ -344,13 +352,13 @@ class FeesController extends Controller
   /**
    * Get paginated students with totals
    */
-  private function getPaginatedStudents($query, Request $request): array
+  private function getPaginatedStudents($query, Request $request, $currentTerm): array
   {
     $perPage = $request->input('per_page', 10);
     $showAll = $perPage === 'all';
 
     // Calculate totals from current query
-    $totals = $this->calculateTotals(clone $query, $request);
+    $totals = $this->calculateTotals(clone $query, $currentTerm);
 
     if ($showAll) {
       $students = $query->get();
@@ -392,55 +400,97 @@ class FeesController extends Controller
   }
 
   /**
-   * Calculate totals from query
+   * Break each student's statement rows for a term into the parts the table
+   * shows, so every row adds up: brought forward + term fees + adjustments
+   * - paid = balance. Values are signed; a negative balance is credit.
+   *
+   * - Brought forward: TERM_TRANSITION / TERM_INITIAL rows, less the credit
+   *   applied at term start (EXCESS_APPLICATION).
+   * - Term fees: the billed TERM_FEES / BULK_UPLOAD_FEES rows.
+   * - Adjustments: every other debit, less credit adjustments.
+   * - Paid: money received this term, including the overpaid part
+   *   (<ref>_EXCESS). EXCESS_USED rows only move that overpayment onto an
+   *   adjustment, so they are not counted again.
    */
-  private function calculateTotals($query, Request $request): array
+  private function termLedgerByStudent(array $studentIds, $term): array
   {
-    $currentTerm = $this->getCurrentTerm(auth()->user()->school_id);
+    if (empty($studentIds) || !$term) {
+      return [];
+    }
+
+    $adjustmentCredit = "(reference LIKE 'FEES_ADJUSTMENT_%' OR reference LIKE 'BULK_FEES_ADJUSTMENT_%'"
+      . " OR reference LIKE 'CUSTOM_ADJUSTMENT_%' OR reference LIKE 'FEES_STRUCTURE_ADJUSTMENT_%'"
+      . " OR reference LIKE 'REVERSAL_%')";
+
+    $rows = DB::table('student_statements')
+      ->whereIn('student_id', $studentIds)
+      ->where('term_id', $term->id)
+      ->groupBy('student_id')
+      ->select('student_id')
+      ->selectRaw("SUM(CASE WHEN transaction_type = 'debit' AND (reference LIKE 'TERM_FEES_%' OR reference LIKE 'BULK_UPLOAD_FEES_%') THEN amount ELSE 0 END) AS term_fees")
+      ->selectRaw("SUM(CASE WHEN (reference LIKE 'TERM_TRANSITION_%' OR reference LIKE 'TERM_INITIAL%') THEN (CASE WHEN transaction_type = 'debit' THEN amount ELSE -amount END)
+                            WHEN transaction_type = 'credit' AND reference LIKE 'EXCESS_APPLICATION_%' THEN -amount ELSE 0 END) AS brought_forward")
+      ->selectRaw("SUM(CASE WHEN transaction_type = 'debit' AND NOT (reference LIKE 'TERM_FEES_%' OR reference LIKE 'BULK_UPLOAD_FEES_%' OR reference LIKE 'TERM_TRANSITION_%' OR reference LIKE 'TERM_INITIAL%') THEN amount
+                            WHEN transaction_type = 'credit' AND {$adjustmentCredit} THEN -amount ELSE 0 END) AS adjustments")
+      ->selectRaw("SUM(CASE WHEN transaction_type = 'credit' AND NOT (reference LIKE 'TERM_INITIAL%' OR reference LIKE 'TERM_TRANSITION_%' OR reference LIKE 'EXCESS_APPLICATION_%' OR reference LIKE 'EXCESS_USED_%' OR {$adjustmentCredit}) THEN amount ELSE 0 END) AS paid")
+      ->selectRaw("SUM(CASE WHEN transaction_type = 'debit' THEN amount ELSE 0 END) AS debits")
+      ->get();
+
+    $ledger = [];
+    foreach ($rows as $r) {
+      $bf = (float) $r->brought_forward;
+      $fees = (float) $r->term_fees;
+      $adj = (float) $r->adjustments;
+      $paid = (float) $r->paid;
+      $ledger[$r->student_id] = [
+        'brought_forward' => $bf,
+        'term_fees' => $fees,
+        'adjustments' => $adj,
+        'paid' => $paid,
+        'due' => $bf + $fees + $adj,
+        'balance' => $bf + $fees + $adj - $paid,
+        'debits' => (float) $r->debits,
+      ];
+    }
+
+    return $ledger;
+  }
+
+  /**
+   * Calculate totals from query, using the same breakdown as the table rows.
+   */
+  private function calculateTotals($query, $currentTerm): array
+  {
+    $empty = [
+      'termFees' => 0, 'broughtForward' => 0, 'adjustments' => 0, 'expectedFees' => 0,
+      'paidFees' => 0, 'balance' => 0, 'credit' => 0, 'creditCount' => 0,
+    ];
 
     if (!$currentTerm) {
-      return [
-        'termFees' => 0,
-        'expectedFees' => 0,
-        'paidFees' => 0,
-        'balance' => 0
-      ];
+      return $empty;
     }
 
     $studentIds = $query->pluck('students.id')->toArray();
+    $totals = $empty;
 
-    if (empty($studentIds)) {
-      return [
-        'termFees' => 0,
-        'expectedFees' => 0,
-        'paidFees' => 0,
-        'balance' => 0
-      ];
+    foreach (array_chunk($studentIds, 2000) as $chunk) {
+      foreach ($this->termLedgerByStudent($chunk, $currentTerm) as $l) {
+        $totals['termFees'] += $l['term_fees'];
+        $totals['broughtForward'] += $l['brought_forward'];
+        $totals['adjustments'] += $l['adjustments'];
+        // What is owed this term: never less than zero for one student.
+        $totals['expectedFees'] += max($l['due'], 0);
+        $totals['paidFees'] += $l['paid'];
+        if ($l['balance'] > 0) {
+          $totals['balance'] += $l['balance'];
+        } elseif ($l['balance'] < 0) {
+          $totals['credit'] += -$l['balance'];
+          $totals['creditCount']++;
+        }
+      }
     }
 
-    // Total billed
-    $totalBilled = StudentStatement::whereIn('student_id', $studentIds)
-      ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'debit')
-      ->sum('amount');
-
-    // Total paid
-    $totalPaid = StudentStatement::whereIn('student_id', $studentIds)
-      ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'credit')
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', '%EXCESS_APPLICATION%')
-      ->sum('amount');
-
-    $termSpecificBalance = $totalBilled - $totalPaid;
-
-    return [
-      'termFees' => $totalBilled,
-      'expectedFees' => $totalBilled,
-      'paidFees' => $totalPaid,
-      'balance' => max($termSpecificBalance, 0),
-    ];
+    return $totals;
   }
 
   /**
@@ -454,79 +504,22 @@ class FeesController extends Controller
 
     $studentIds = $students->pluck('id')->toArray();
 
-    // Get statement data in bulk
-    $totalBilledPerStudent = DB::table('student_statements')
-      ->whereIn('student_id', $studentIds)
-      ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'debit')
-      ->groupBy('student_id')
-      ->select('student_id', DB::raw('SUM(amount) as total_billed'))
-      ->pluck('total_billed', 'student_id')
-      ->toArray();
+    $ledger = $this->termLedgerByStudent($studentIds, $currentTerm);
 
-    $totalPaidPerStudent = DB::table('student_statements')
-      ->whereIn('student_id', $studentIds)
-      ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'credit')
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', '%EXCESS_APPLICATION%')
-      ->groupBy('student_id')
-      ->select('student_id', DB::raw('SUM(amount) as total_paid'))
-      ->pluck('total_paid', 'student_id')
-      ->toArray();
-
-    $latestBalances = DB::table('student_statements as s1')
-      ->select('s1.student_id', 's1.balance')
-      ->whereIn('s1.student_id', $studentIds)
-      ->whereRaw('s1.id = (
-                SELECT s2.id
-                FROM student_statements s2
-                WHERE s2.student_id = s1.student_id
-                ORDER BY s2.transaction_date DESC, s2.id DESC
-                LIMIT 1
-            )')
-      ->pluck('balance', 'student_id')
-      ->toArray();
-
-    $baseTermFees = DB::table('student_statements')
-      ->whereIn('student_id', $studentIds)
-      ->where('term_id', $currentTerm->id)
-      ->where(function ($query) {
-        $query->where('reference', 'like', 'TERM_FEES_%')
-          ->orWhere('reference', 'like', 'BULK_UPLOAD_FEES_%');
-      })
-      ->groupBy('student_id')
-      ->select('student_id', DB::raw('SUM(amount) as base_fee'))
-      ->pluck('base_fee', 'student_id')
-      ->toArray();
-
-    // Check for missing statements and initialize if needed
-    $missingStudentIds = array_diff($studentIds, array_keys($totalBilledPerStudent));
-
+    // Students with no statement rows for this term yet get them created.
+    $missingStudentIds = array_diff($studentIds, array_keys($ledger));
     if (!empty($missingStudentIds)) {
       $this->initializeMissingStatements($missingStudentIds, $currentTerm);
-
-      // Reload data after initialization
-      $totalBilledPerStudent = DB::table('student_statements')
-        ->whereIn('student_id', $studentIds)
-        ->where('term_id', $currentTerm->id)
-        ->where('transaction_type', 'debit')
-        ->groupBy('student_id')
-        ->select('student_id', DB::raw('SUM(amount) as total_billed'))
-        ->pluck('total_billed', 'student_id')
-        ->toArray();
+      $ledger = $this->termLedgerByStudent($studentIds, $currentTerm);
     }
 
-    // Prepare student data array
     $studentsData = [];
 
     foreach ($students as $student) {
-      $studentId = $student->id;
-      $totalBilled = $totalBilledPerStudent[$studentId] ?? 0;
-      $totalPaid = $totalPaidPerStudent[$studentId] ?? 0;
-      $currentBalance = $latestBalances[$studentId] ?? 0;
-      $baseTermFee = $baseTermFees[$studentId] ?? 0;
+      $l = $ledger[$student->id] ?? [
+        'brought_forward' => 0, 'term_fees' => 0, 'adjustments' => 0,
+        'paid' => 0, 'due' => 0, 'balance' => 0, 'debits' => 0,
+      ];
 
       $classNameAndLevel = $student->class && isset($student->class->name_level)
         ? $student->class->name_level
@@ -540,12 +533,17 @@ class FeesController extends Controller
         'legacy_code' => $student->legacy_code ?? $student->legacy_code_display,
         'display_code' => $student->student_code ?: ($student->legacy_code ?? $student->legacy_code_display ?? 'N/A'),
         'student_type' => $student->student_type ?? 'Unknown',
-        'due_amount' => max($currentBalance, 0),
-        'paid_amount' => $totalPaid,
-        'total_amount_due' => $totalBilled,
-        'expected_amount' => $totalBilled,
-        'term_specific_fees' => $baseTermFee,
-        'carried_forward_amount' => max($totalBilled - $baseTermFee, 0),
+        // Signed: below zero means the student is in credit.
+        'due_amount' => $l['balance'],
+        'paid_amount' => $l['paid'],
+        'total_amount_due' => $l['debits'],
+        'expected_amount' => $l['due'],
+        'term_specific_fees' => $l['term_fees'],
+        'carried_forward_amount' => $l['brought_forward'],
+        'brought_forward' => $l['brought_forward'],
+        'term_fees' => $l['term_fees'],
+        'adjustments_net' => $l['adjustments'],
+        'balance' => $l['balance'],
         'class_formatted' => $student->class ? $student->class->name : 'N/A',
         'class_name' => $classNameAndLevel,
         'level' => $classNameAndLevel,
