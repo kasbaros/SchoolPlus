@@ -70,6 +70,14 @@
   .rob-apply p strong { color: var(--tk-ink); }
   .sp-button.is-busy { pointer-events: none; opacity: .75; }
 
+  .rob-running { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; padding: 1.25rem; background: var(--tk-surface); border: 1px solid var(--tk-border); border-radius: var(--tk-radius); }
+  .rob-running h2 { margin: 0 0 .35rem; font-size: 1rem; font-weight: 600; color: var(--tk-ink); }
+  .rob-running p { margin: 0 0 .5rem; font-size: .8125rem; line-height: 1.55; color: var(--tk-ink-2); max-width: 66ch; }
+  .rob-running small { font-size: .75rem; color: var(--tk-ink-3); }
+  .rob-spin { width: 1.5rem; height: 1.5rem; margin-top: .1rem; border-radius: 50%; border: 2px solid var(--tk-border); border-top-color: var(--tk-ink-2); animation: rob-spin .8s linear infinite; }
+  @keyframes rob-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rob-spin { animation-duration: 2.4s; } }
+
   @media (max-width: 991.98px) {
     .rob-steps, .rob-two { grid-template-columns: 1fr; }
     .sp-stats.rob-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -129,6 +137,18 @@
       </ul>
     @endunless
 
+    @if ($running)
+    <section class="rob-running" role="status" aria-live="polite" data-rob-running>
+      <span class="rob-spin" aria-hidden="true"></span>
+      <div>
+        <h2>Re-onboarding is running</h2>
+        <p>Students are being moved and billed in the background. For a big school this takes a couple of minutes.
+          Nothing changes until it finishes, and if it fails nothing is changed at all.
+          This page checks again every few seconds; you can also leave and come back.</p>
+        <small>Started {{ \Illuminate\Support\Carbon::parse($running['at'])->diffForHumans() }}</small>
+      </div>
+    </section>
+    @else
     <div class="rob-steps">
       <section class="rob-step" aria-labelledby="robStep1">
         <div class="rob-step-head"><span class="rob-num">1</span><h2 id="robStep1">Download the class list</h2></div>
@@ -255,7 +275,7 @@
               <strong>Applying makes {{ $resumeLabel }} the current term</strong>, moves {{ $fmt(count($plan['staying'])) }} students,
               marks {{ $fmt(count($plan['leaving'])) }} as left or completed, adds {{ $fmt(count($plan['new'])) }},
               @if ($plan['fee_source']) copies fee structures from {{ $plan['fee_source'] }}, @endif
-              and bills everyone with their opening balance. It all happens at once, or not at all.
+              and bills everyone with their opening balance. It runs in the background for a minute or two, and it all happens at once, or not at all.
             </p>
             <form method="POST" action="{{ route('terms.reonboarding.apply') }}" data-rob-busy
               data-confirm="Re-onboard {{ $school->name }} into {{ $resumeLabel }}? This bills {{ $fmt(count($plan['staying']) + count($plan['new'])) }} students.">
@@ -265,6 +285,7 @@
           @endif
         </div>
       </section>
+    @endif
     @endif
   @endif
 </div>
@@ -281,5 +302,8 @@
       if (btn) { btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); }
     });
   });
+  if (document.querySelector('[data-rob-running]')) {
+    setTimeout(function () { window.location.reload(); }, 5000);
+  }
 </script>
 @endsection

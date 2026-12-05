@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\others;
 
 use App\Exports\ReonboardingRosterExport;
+use App\Jobs\ApplyReonboardingJob;
 use App\Http\Controllers\Controller;
 use App\Services\term\ReonboardingImportService;
 use App\Services\term\ReonboardingRosterService;
 use App\Services\term\ReonboardingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -30,6 +32,26 @@ class ReonboardingController extends Controller
   public function show(Request $request, ReonboardingService $reonboarding, ReonboardingImportService $import)
   {
     $school = auth()->user()->school;
+
+    // Apply runs in the background; report how it went.
+    $status = ApplyReonboardingJob::status($school->id);
+    if ($status && $status['state'] === 'done') {
+      Cache::forget(ApplyReonboardingJob::statusKey($school->id));
+      $request->session()->forget($this->uploadKey($school->id));
+      $r = $status['result'];
+      return redirect()->route('terms.index')->with('success',
+        "{$school->name} is back in {$r['term']}: "
+        . number_format($r['billed']) . ' students billed, '
+        . number_format($r['moved']) . ' moved to new classes, '
+        . number_format($r['deactivated']) . ' marked as left or completed, '
+        . number_format($r['added']) . ' added.');
+    }
+    if ($status && $status['state'] === 'failed') {
+      Cache::forget(ApplyReonboardingJob::statusKey($school->id));
+      session()->now('error', 'Re-onboarding did not go through and nothing was changed. ' . $status['message']);
+    }
+    $running = $status && $status['state'] === 'running' ? $status : null;
+
     $check = $reonboarding->check($school);
 
     $plan = null;
@@ -58,6 +80,7 @@ class ReonboardingController extends Controller
         : null,
       'plan' => $plan,
       'upload' => $upload,
+      'running' => $running,
     ]);
   }
 
@@ -119,30 +142,25 @@ class ReonboardingController extends Controller
     if (!$upload || !is_file($upload['path'] ?? '')) {
       return redirect()->route('terms.reonboarding.show')->with('error', 'Upload the class list again before applying it.');
     }
-
-    try {
-      // Read again: the file and the school's terms are checked at the moment of applying.
-      $plan = $import->read($school, $upload['path']);
-      if ($plan['errors']) {
-        return redirect()->to(route('terms.reonboarding.show') . '#preview')
-          ->with('error', 'The class list has errors. Fix them in the file and upload it again.');
-      }
-      $result = $import->apply($plan, $user);
-    } catch (Throwable $e) {
-      Log::error('Re-onboarding apply failed', ['school' => $school->id, 'user' => $user->id, 'error' => $e->getMessage()]);
-      return redirect()->to(route('terms.reonboarding.show') . '#preview')
-        ->with('error', 'Nothing was changed. ' . $e->getMessage());
+    if ((ApplyReonboardingJob::status($school->id)['state'] ?? null) === 'running') {
+      return redirect()->route('terms.reonboarding.show');
     }
 
-    $request->session()->forget($this->uploadKey($school->id));
-    Log::info('School re-onboarded', ['school' => $school->id, 'user' => $user->id, 'term' => $result['term']->id]
-      + array_intersect_key($result, array_flip(['moved', 'deactivated', 'added', 'billed'])));
+    // Quick check here so mistakes show at once; the job reads the file again before applying.
+    try {
+      $plan = $import->read($school, $upload['path']);
+    } catch (Throwable $e) {
+      return redirect()->to(route('terms.reonboarding.show') . '#preview')->with('error', 'That file could not be read. ' . $e->getMessage());
+    }
+    if ($plan['errors']) {
+      return redirect()->to(route('terms.reonboarding.show') . '#preview')
+        ->with('error', 'The class list has errors. Fix them in the file and upload it again.');
+    }
 
-    return redirect()->route('terms.index')->with('success',
-      "{$school->name} is back in {$result['term']->type} {$result['term']->academic_year}: "
-      . number_format($result['billed']) . ' students billed, '
-      . number_format($result['moved']) . ' moved to new classes, '
-      . number_format($result['deactivated']) . ' marked as left or completed, '
-      . number_format($result['added']) . ' added.');
+    // Billing every student takes minutes for a big school, longer than a web request may run.
+    ApplyReonboardingJob::setStatus($school->id, ['state' => 'running', 'by' => $user->id]);
+    ApplyReonboardingJob::dispatch($school->id, $user->id, $upload['path']);
+
+    return redirect()->route('terms.reonboarding.show');
   }
 }
