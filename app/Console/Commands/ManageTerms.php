@@ -344,7 +344,9 @@ class ManageTerms extends Command
         } else {
           $this->infoIfDetailed($isTermEnded
             ? "Term for {$school->name} has ended but within grace period ({$daysSinceTermEnded}/{$gracePeriodDays} days)."
-            : "Term for {$school->name} is still active.");
+            : ($activeTerm->start_date && now()->startOfDay()->lt($activeTerm->start_date->startOfDay())
+              ? "{$activeTerm->type} {$activeTerm->academic_year} starts on {$activeTerm->start_date->format('j M Y')}, so there is no term to close yet."
+              : "{$activeTerm->type} {$activeTerm->academic_year} runs until {$activeTerm->end_date->format('j M Y')}, so there is no term to close yet."));
         }
       }
 

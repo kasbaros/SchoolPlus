@@ -148,7 +148,7 @@ class TermController extends Controller
       if ($exitCode !== 0) {
         return response()->json([
           'success' => false,
-          'message' => 'Term update finished with errors.<br><small>' . implode('<br>', $lines ?: ['Check the logs for details.']) . '</small>',
+          'message' => 'Term update finished with errors. ' . implode(' ', $lines ?: ['Check the logs for details.']),
         ], 500);
       }
 
@@ -159,7 +159,8 @@ class TermController extends Controller
 
       return response()->json([
         'success' => true,
-        'message' => $headline . ($lines ? '<br><small>' . implode('<br>', $lines) . '</small>' : ''),
+        // Plain text: the toast prints it as text, so markup would show literally.
+        'message' => $headline . ($lines ? ' ' . implode(' ', $lines) : ''),
         'changed' => !$nothingChanged || $activated,
       ]);
 
@@ -220,7 +221,6 @@ class TermController extends Controller
     return collect(preg_split('/\R/', trim($output)))
       ->map(fn ($line) => trim($line))
       ->filter(fn ($line) => $line !== '' && !collect($noise)->contains(fn ($n) => str_starts_with($line, $n)))
-      ->map(fn ($line) => e($line))
       ->values()
       ->all();
   }
@@ -318,7 +318,7 @@ class TermController extends Controller
 
       return response()->json([
         'success' => true,
-        'message' => implode('<br>', $changes),
+        'message' => implode(' ', $changes),
       ]);
 
     } catch (Exception $e) {
@@ -484,7 +484,7 @@ class TermController extends Controller
 
         return response()->json([
           'success' => true,
-          'message' => implode('<br>', $messages),
+          'message' => implode(' ', $messages),
           'stats' => $stats,
         ]);
       } else {
@@ -562,19 +562,19 @@ class TermController extends Controller
       $statsMessage = '';
       if (!empty($stats)) {
         $parts = [];
-        if (!empty($stats['fee_structures_message'])) $parts[] = e($stats['fee_structures_message']);
+        if (!empty($stats['fee_structures_message'])) $parts[] = $stats['fee_structures_message'];
         if (($stats['students_synced'] ?? 0) > 0) $parts[] = "{$stats['students_synced']} students synced";
         if (($stats['fees_processed'] ?? 0) > 0) $parts[] = "{$stats['fees_processed']} students with fees";
         if ($stats['fees_skipped_no_previous_term'] ?? false) $parts[] = "Fees skipped (no previous term)";
         if (($stats['fees_errors'] ?? 0) > 0) $parts[] = "{$stats['fees_errors']} fees errors";
         if (!empty($parts)) {
-          $statsMessage = '<br>• ' . implode('<br>• ', $parts);
+          $statsMessage = ' • ' . implode(' • ', $parts);
         }
       }
 
       return response()->json([
         'success' => true,
-        'message' => "<strong>{$term->type} {$term->academic_year}</strong> is now the current term.{$statsMessage}",
+        'message' => "{$term->type} {$term->academic_year} is now the current term.{$statsMessage}",
       ]);
 
     } catch (Exception $e) {

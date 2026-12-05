@@ -1637,6 +1637,19 @@ class FeesCalculationService
     $feesStructure = $feesStructureQuery->first();
     $termSpecificFees = $feesStructure?->amount ?? 0.0;
 
+    // What the student was actually billed wins over today's structure amount.
+    // The structure can be edited after billing (or the student can change
+    // class), and recomputing from it would invent or erase a balance.
+    $billedTermFees = StudentStatement::where('student_id', $student->id)
+      ->where('term_id', $term->id)
+      ->where('reference', 'like', 'TERM_FEES\_%')
+      ->where('transaction_type', 'debit')
+      ->orderBy('id')
+      ->value('amount');
+    if ($billedTermFees !== null) {
+      $termSpecificFees = (float) $billedTermFees;
+    }
+
     // Check for a bulk upload, which might override the standard fees.
     $bulkUploadStatement = StudentStatement::where('student_id', $student->id)
       ->where('term_id', $term->id)

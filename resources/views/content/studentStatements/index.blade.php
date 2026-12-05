@@ -73,6 +73,27 @@
       };
   };
 
+  // Read each term top-down the way a parent would: carry-forward, then the term's fees,
+  // then payments and changes by date. Money paid before the term started is placed
+  // after the fees it went towards (and marked as paid early) instead of above them.
+  $termStartFor = function ($termId) use ($termMap, $toDate) {
+      $t = $termId ? $termMap->get($termId) : null;
+      return $t && $t->start_date ? $toDate($t->getRawOriginal('start_date'))?->startOfDay() : null;
+  };
+  $isTermFeeRow = fn ($row) => $row->transaction_type !== 'credit'
+      && (str_starts_with((string) $row->reference, 'TERM_FEES') || str_starts_with((string) $row->reference, 'TERM_INITIAL'));
+  $ledgerRows = $ledgerRows->values()
+      ->groupBy(fn ($row) => $row->term_id ?: 'none', true)
+      ->flatMap(function ($rows, $key) use ($termStartFor, $toDate, $classify, $isTermFeeRow) {
+          $start = $termStartFor($key === 'none' ? null : $key);
+          return $rows->sortBy(function ($row, $i) use ($start, $toDate, $classify, $isTermFeeRow) {
+              $d = $toDate($row->transaction_date);
+              $effective = $d && $start && $d->lt($start) ? $start : $d;
+              return sprintf('%d|%s|%d|%08d', $classify($row) === 'bf' ? 0 : 1,
+                  $effective ? $effective->format('Ymd') : '00000000', $isTermFeeRow($row) ? 0 : 1, $i);
+          });
+      })->values();
+
   $groups = [];
   $running = 0.0;
   $totals = ['charged' => 0.0, 'paid' => 0.0, 'credited' => 0.0];
@@ -98,6 +119,7 @@
       }
       $g = &$groups[$key];
       $g['to'] = $date ?? $g['to'];
+      $termStart = $termStartFor($row->term_id);
 
       $counted = !in_array($kind, ['bf', 'applied'], true);
       $replaced = null;
@@ -132,8 +154,24 @@
           $g['closing'] = $running;
       }
 
+      // The overpaid part of a payment is stored as its own row (<REF>_EXCESS).
+      // Show it as part of the payment it came from: one payment, one line.
+      $prevIdx = count($g['rows']) - 1;
+      if ($kind === 'payment' && str_ends_with((string) $row->reference, '_EXCESS') && $prevIdx >= 0
+          && $g['rows'][$prevIdx]['kind'] === 'payment'
+          && (string) $g['rows'][$prevIdx]['model']->reference === substr((string) $row->reference, 0, -7)) {
+          $g['rows'][$prevIdx]['amount'] += $amount;
+          $g['rows'][$prevIdx]['overpaid'] += $amount;
+          $g['rows'][$prevIdx]['running'] = $running;
+          $g['rows'][$prevIdx]['stored'] = (float) $row->balance;
+          unset($g);
+          continue;
+      }
+
       $g['rows'][] = [
           'model' => $row,
+          'overpaid' => 0.0,
+          'early' => $kind === 'payment' && $date && $termStart && $date->lt($termStart),
           'kind' => $kind,
           'label' => $labelFor($row, $kind),
           'date' => $date,
@@ -176,8 +214,9 @@
 
   $currentGroup = $currentTerm && isset($groups[$currentTerm->id]) ? $groups[$currentTerm->id] : null;
   if ($currentGroup) {
-      $cgDue = max($currentGroup['opening'], 0) + $currentGroup['charged'] - $currentGroup['credited'];
-      $cgProgress = $cgDue > 0 ? min(100, round($currentGroup['paid'] / $cgDue * 100)) : 100;
+      // Due this term = what was brought forward (credit counts against it) + new charges − reductions.
+      $cgDue = $currentGroup['opening'] + $currentGroup['charged'] - $currentGroup['credited'];
+      $cgProgress = $cgDue > 0.5 ? min(100, round($currentGroup['paid'] / $cgDue * 100)) : 100;
   }
 
   $termName = function ($term) {
@@ -925,7 +964,7 @@
           <tbody>
             @if($showBf)
               <tr class="is-bf">
-                <td class="date">{{ optional($g['from'])->format('d M Y') }}</td>
+                <td class="date">{{ ($termStartFor($g['term']?->id) ?? $g['from'])?->format('d M Y') }}</td>
                 <td class="desc">
                   <div class="stm-desc-main">Balance brought forward</div>
                   <div class="stm-desc-sub">
@@ -944,7 +983,8 @@
             @endif
 
             @foreach($g['rows'] as $r)
-              @continue(!$rowFiltersActive && $r['kind'] === 'bf')
+              {{-- Carry-forward and "earlier overpayment applied" rows repeat what the brought-forward line already shows. --}}
+              @continue(!$rowFiltersActive && in_array($r['kind'], ['bf', 'applied'], true))
               @php
                 $m = $r['model'];
                 $rowClass = match (true) {
@@ -968,8 +1008,21 @@
                     'opening' => ['Opening balance', '', 'bx-flag'],
                     default => null,
                 };
+                if ($r['early']) {
+                    $tag = ['Paid early', 'pay', 'bx-time-five'];
+                }
                 if (str_starts_with((string) $m->reference, 'AID-')) {
                     $tag = ['Financial aid', 'aid', 'bx-award'];
+                }
+                $notes = [];
+                if ($r['early']) {
+                    $notes[] = 'Paid on ' . $r['date']->format('j M Y') . ', before the term started';
+                }
+                if ($r['overpaid'] > 0.5) {
+                    $notes[] = 'UGX ' . $ugx($r['overpaid']) . ' of this was more than was owed, so it is kept as credit';
+                }
+                if ($notes) {
+                    $sub = implode(' · ', array_filter([implode('. ', $notes), $sub !== '' ? $sub : null]));
                 }
                 if ($r['kind'] === 'opening' && abs((float) $r['replaced']) > 0.5) {
                     $sub = trim('Includes the earlier balance of ' . $signedUgx($r['replaced']) . ', so it replaces it rather than adding to it' . ($sub !== '' ? ' · ' . $sub : ''));
