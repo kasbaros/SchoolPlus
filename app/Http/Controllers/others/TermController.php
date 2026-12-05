@@ -7,6 +7,7 @@ use App\Models\School;
 use App\Models\Term;
 use App\Rules\EndDateAfterStartDate;
 use App\Rules\FutureDateForNewTerm;
+use App\Services\term\ReonboardingService;
 use App\Services\term\TermManagementService;
 use App\Services\term\TermSyncService;
 use Artisan;
@@ -41,7 +42,14 @@ class TermController extends Controller
       $lastTermUpdateRun = 'Never (or not recorded)';
     }
 
-    return view('content.terms.index', compact('terms', 'schoolType', 'lastTermUpdateRun'));
+    // A school away a whole term or more is re-onboarded, not moved on; say so up front.
+    $reonboarding = app(ReonboardingService::class);
+    $reonboardCheck = $reonboarding->check($school);
+    $reonboardSince = $reonboardCheck
+      ? $reonboardCheck['last_term']->type . ' ' . $reonboarding->yearOf($reonboardCheck['last_term'])
+      : null;
+
+    return view('content.terms.index', compact('terms', 'schoolType', 'lastTermUpdateRun', 'reonboardCheck', 'reonboardSince'));
   }
 
   public function store(Request $request): RedirectResponse
@@ -96,9 +104,31 @@ class TermController extends Controller
     return redirect()->back()->with('success', 'Term deleted successfully!');
   }
 
+  /**
+   * Every action that can move the school to another term or bill it stops
+   * here when the school missed whole terms and must be re-onboarded first.
+   */
+  private function reonboardingBlock(School $school)
+  {
+    $service = app(ReonboardingService::class);
+    $check = $service->check($school);
+    if (!$check) {
+      return null;
+    }
+
+    return response()->json([
+      'success' => false,
+      'reonboarding' => true,
+      'message' => $service->message($check),
+    ], 409);
+  }
+
   public function runUpdateJob(Request $request)
   {
     $school = auth()->user()->school;
+    if ($blocked = $this->reonboardingBlock($school)) {
+      return $blocked;
+    }
     $user = auth()->user();
 
     // Safety net: Prevent double-click spam or accidental double runs
@@ -112,6 +142,13 @@ class TermController extends Controller
 
     // Acquire lock for 10 minutes
     Cache::put($lockKey, true, now()->addMinutes(10));
+
+    // A transition bills every student, which takes minutes for a big school.
+    // Without this, PHP's 30-second limit kills the request mid-way: the
+    // transaction rolls back, the lock is never released, and the user is
+    // locked out for 10 minutes with nothing done.
+    @set_time_limit(0);
+    ignore_user_abort(true);
 
     try {
       // The scheduled command only processes active schools. Someone running
@@ -232,6 +269,9 @@ class TermController extends Controller
   public function refreshTermStatus(Request $request, TermManagementService $termService, TermSyncService $syncService)
   {
     $school = auth()->user()->school;
+    if ($blocked = $this->reonboardingBlock($school)) {
+      return $blocked;
+    }
 
     try {
       // Get the term that should be current based on today's date
@@ -272,8 +312,8 @@ class TermController extends Controller
         $stats = $syncResult['stats'];
         if (!empty($stats['fee_structures_message'])) {
           $changes[] = $stats['fee_structures_status'] === 'no_source'
-            ? "<span style='color:#f59e0b'>⚠ " . e($stats['fee_structures_message']) . "</span>"
-            : e($stats['fee_structures_message']);
+            ? "⚠ " . $stats['fee_structures_message']
+            : $stats['fee_structures_message'];
         }
         if ($stats['students_synced'] > 0) {
           $changes[] = "Synced {$stats['students_synced']} students to current term";
@@ -282,13 +322,13 @@ class TermController extends Controller
           $changes[] = "{$stats['fees_processed']} students have fees for current term";
         }
         if ($stats['fees_skipped_no_previous_term']) {
-          $changes[] = "<span style='color:#f59e0b'>⚠ Fees processing skipped (no previous term)</span>";
+          $changes[] = "No balances to carry forward: there is no term before the current one.";
         }
         if ($stats['fees_errors'] > 0) {
-          $changes[] = "<span style='color:#f59e0b'>⚠ {$stats['fees_errors']} fees processing errors</span>";
+          $changes[] = "⚠ {$stats['fees_errors']} students' fees could not be processed.";
         }
       } else {
-        $changes[] = "<span style='color:#ef4444'>Sync warning: {$syncResult['error']}</span>";
+        $changes[] = "Sync warning: {$syncResult['error']}";
       }
 
       // If no term should be current by date, but one is marked, we need to find the appropriate one
@@ -418,6 +458,9 @@ class TermController extends Controller
   public function quickSync(TermSyncService $syncService)
   {
     $school = auth()->user()->school;
+    if ($blocked = $this->reonboardingBlock($school)) {
+      return $blocked;
+    }
 
     try {
       $result = $syncService->quickSyncStudents($school);
@@ -447,6 +490,9 @@ class TermController extends Controller
   public function fullSync(TermSyncService $syncService)
   {
     $school = auth()->user()->school;
+    if ($blocked = $this->reonboardingBlock($school)) {
+      return $blocked;
+    }
 
     // Prevent spam
     $lockKey = "term_full_sync_lock_{$school->id}";
@@ -514,6 +560,9 @@ class TermController extends Controller
   public function forceSetCurrent(Term $term, TermManagementService $termService, TermSyncService $syncService)
   {
     $school = auth()->user()->school;
+    if ($blocked = $this->reonboardingBlock($school)) {
+      return $blocked;
+    }
 
     if ($term->school_id !== $school->id) {
       abort(403);

@@ -192,6 +192,18 @@
     @endcan
   </x-sp.page-header>
 
+  @if (!empty($reonboardCheck))
+    @can('edit terms')
+      <section class="trm-hero is-empty trm-reonboard" aria-label="Re-onboarding needed">
+        <div class="trm-hero-ico"><i class="bx bx-time-five" aria-hidden="true"></i></div>
+        <div>
+          <h2>This school needs re-onboarding</h2>
+          <p>No term has been used since {{ $reonboardSince }}, and {{ $reonboardCheck['missed_count'] }} {{ \Illuminate\Support\Str::plural('term', $reonboardCheck['missed_count']) }} went by. Moving on would bill students in last year's classes, so term updates are paused until you bring the school back from a current class list.</p>
+        </div>
+        <a href="{{ route('terms.reonboarding.show') }}" class="sp-button sp-go"><i class="bx bx-list-check" aria-hidden="true"></i> Re-onboard school</a>
+      </section>
+    @endcan
+  @endif
 
   {{-- Current term hero --}}
   @if ($currentTerm && $hero)

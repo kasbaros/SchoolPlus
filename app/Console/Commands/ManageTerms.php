@@ -12,6 +12,7 @@ use App\Services\fees\FeesCacheService;
 use App\Services\fees\FeesCalculationService;
 use App\Services\fees\FeeStructureCarryForwardService;
 use App\Services\term\NextYearTermsService;
+use App\Services\term\ReonboardingService;
 use App\Services\term\TermManagementService;
 use Exception;
 use Illuminate\Console\Command;
@@ -205,6 +206,21 @@ class ManageTerms extends Command
       $allowFuture = $this->option('allow-future') ?? env('ALLOW_FUTURE_TERM_AS_CURRENT', false);
 
       $this->infoIfDetailed("Processing school: {$school->name} [ID: {$school->id}] with grace period: {$gracePeriodDays} days, allow_future: {$allowFuture}");
+
+      // A school that missed whole terms must be re-onboarded from a current
+      // class list and balances; moving it on would bill students in old classes.
+      $reonboarding = app(ReonboardingService::class)->check($school);
+      if ($reonboarding) {
+        $message = app(ReonboardingService::class)->message($reonboarding);
+        $this->warn("Re-onboarding required for {$school->name}: {$message}");
+        Log::warning('Term change blocked: school needs re-onboarding', [
+          'school_id' => $school->id,
+          'missed' => $reonboarding['missed'],
+          'execution_id' => $executionId,
+        ]);
+        $this->notifyAdmin($school, 'Re-onboarding Required', $message);
+        return false;
+      }
 
       $currentTermByDate = $this->termManagementService->getCurrentTerm($school->id);
       $activeTerm = Term::where('school_id', $school->id)

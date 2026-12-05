@@ -37,7 +37,8 @@ use App\Http\Controllers\others\{AttendanceController,
   StudentStatementController,
   StudentStatisticsController,
   TeacherController,
-  TermController};
+  TermController,
+  ReonboardingController};
 use App\Http\Controllers\others\{AttendancePlanController,
   AttendanceReportController,
   ExamController,
@@ -528,6 +529,13 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
       Route::post('/full-sync', [TermController::class, 'fullSync'])
         ->name('full-sync');
+
+      // Re-onboarding a school that missed a whole term or more
+      Route::get('/reonboarding', [ReonboardingController::class, 'show'])->name('reonboarding.show');
+      Route::post('/reonboarding/class-list', [ReonboardingController::class, 'roster'])->name('reonboarding.roster');
+      Route::post('/reonboarding/preview', [ReonboardingController::class, 'preview'])->name('reonboarding.preview');
+      Route::post('/reonboarding/discard', [ReonboardingController::class, 'discard'])->name('reonboarding.discard');
+      Route::post('/reonboarding/apply', [ReonboardingController::class, 'apply'])->name('reonboarding.apply');
     });
 
   });

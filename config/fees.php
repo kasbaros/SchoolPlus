@@ -1,6 +1,10 @@
 <?php
 
 return [
+  // Re-onboard a school instead of moving it to a new term once it has missed
+  // this many whole terms without using the system.
+  'reonboard_min_missed_terms' => (int) env('TERM_REONBOARD_MIN_MISSED_TERMS', 1),
+
   'level_mappings' => [
     1 => 'Baby',
     2 => 'Middle',
