@@ -20,6 +20,8 @@
    * it already includes anything owed before it, so it resets the running balance
    * instead of adding to it (the stored balance on every such row equals its amount).
    * An overpayment is stored as two rows (<REF> and <REF>_EXCESS); they are one payment.
+   * Re-onboarding: the school confirmed the balance when it came back, so its carry-forward
+   * row restates the balance instead of repeating it, and the credits it wrote are real credits.
    */
   $isAdmin = auth()->user()?->hasRole(['admin', 'setup_assistant']) ?? false;
   $terms = $terms->where('school_id', $student->school_id);
@@ -37,6 +39,9 @@
       ->orderBy('transaction_date')
       ->orderBy('id')
       ->get();
+  // The balance the rest of the system uses: the latest stored row, before the rows are regrouped for reading.
+  $storedRow = $ledgerRows->last();
+  $reonboardNote = \App\Services\term\ReonboardingImportService::CARRIED_IN;
 
   $toDate = function ($value) {
       if ($value instanceof \DateTimeInterface) return Carbon::instance($value);
@@ -47,6 +52,7 @@
       $ref = (string) $row->reference;
       $credit = $row->transaction_type === 'credit';
       if (str_starts_with($ref, 'TERM_TRANSITION')) return 'bf';
+      if ($credit && str_starts_with((string) $row->description, 'Credit confirmed at re-onboarding')) return 'credit';
       if (!$credit && str_starts_with($ref, 'TERM_INITIAL')) return 'opening';
       if ($credit && (str_starts_with($ref, 'EXCESS_APPLICATION') || str_starts_with($ref, 'EXCESS_USED'))) return 'applied';
       if (preg_match('/^(FEES_STRUCTURE_ADJUSTMENT_|FEES_ADJUSTMENT_|BULK_FEES_ADJUSTMENT_|CUSTOM_ADJUSTMENT_|BULK_ADJUSTMENT_)/', $ref)) return 'adjustment';
@@ -112,6 +118,8 @@
               'opening' => $running,
               'closing' => $running,
               'recordedBf' => null,
+              'restated' => false,
+              'replacedBalance' => null,
               'rows' => [],
               'charged' => 0.0, 'paid' => 0.0, 'credited' => 0.0,
               'from' => $date, 'to' => $date,
@@ -123,7 +131,15 @@
 
       $counted = !in_array($kind, ['bf', 'applied'], true);
       $replaced = null;
-      if ($kind === 'bf') {
+      if ($kind === 'bf' && trim((string) $row->description) === $reonboardNote) {
+          // Balance confirmed by the school at re-onboarding: it replaces what the old ledger says.
+          $g['restated'] = true;
+          $g['replacedBalance'] = $running;
+          $totals['charged'] += $amount - $running;
+          $running = $amount;
+          $g['opening'] = $running;
+          $g['closing'] = $running;
+      } elseif ($kind === 'bf') {
           $g['recordedBf'] = ($g['recordedBf'] ?? 0) + $amount;
       }
       if ($kind === 'opening') {
@@ -186,12 +202,12 @@
   }
 
   $computedBalance = $running;
-  $storedBalance = (float) optional($ledgerRows->last())->balance;
+  $storedBalance = (float) optional($storedRow)->balance;
   // Stored balances never go below 0: an overpayment is held in <REF>_EXCESS rows instead.
   // Read the unapplied part (_EXCESS less EXCESS_USED_ in the latest term) as credit,
   // the same way the fees service and the API do.
   if ($ledgerRows->isNotEmpty() && $storedBalance <= 0) {
-      $lastTermCredits = $ledgerRows->where('term_id', $ledgerRows->last()->term_id)->where('transaction_type', 'credit');
+      $lastTermCredits = $ledgerRows->where('term_id', $storedRow->term_id)->where('transaction_type', 'credit');
       $heldExcess = $lastTermCredits->filter(fn ($r) => str_ends_with((string) $r->reference, '_EXCESS'))->sum('amount')
           - $lastTermCredits->filter(fn ($r) => str_starts_with((string) $r->reference, 'EXCESS_USED_'))->sum('amount');
       if ($heldExcess > 0) {
@@ -827,7 +843,7 @@
         @if($currentGroup)
           <dl class="stm-term-lines">
             <div class="stm-term-line">
-              <dt>Brought forward<small>{{ $prevTermLabel ? 'from '.$prevTermLabel : 'from before this term' }}</small></dt>
+              <dt>Brought forward<small>{{ $currentGroup['restated'] ? 'confirmed by the school at re-onboarding' : ($prevTermLabel ? 'from '.$prevTermLabel : 'from before this term') }}</small></dt>
               <dd class="num">{{ $signedUgx($currentGroup['opening']) }}</dd>
             </div>
             <div class="stm-term-line">
@@ -968,7 +984,14 @@
                 <td class="desc">
                   <div class="stm-desc-main">Balance brought forward</div>
                   <div class="stm-desc-sub">
+                    @if($g['restated'])
+                      Confirmed by the school at re-onboarding
+                      @if(abs(($g['replacedBalance'] ?? 0) - $g['opening']) > 0.5)
+                        (the system had {{ $signedUgx($g['replacedBalance'] ?? 0) }} from earlier terms)
+                      @endif
+                    @else
                     {{ $g['opening'] < -0.5 ? 'Credit from earlier terms' : 'Unpaid from earlier terms' }}
+                    @endif
                     @if($isAdmin && $bfDiffers)
                       <span class="stm-admin-note" title="The carry-forward row stored for this term">
                         <i class="bx bx-error" aria-hidden="true"></i> Stored carry-forward says {{ $ugx($g['recordedBf']) }}
