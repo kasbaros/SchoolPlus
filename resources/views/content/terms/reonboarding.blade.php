@@ -155,7 +155,7 @@
         <p>A workbook of every student on record in {{ $lastLabel }}, with a suggested status and class for {{ $resumeLabel ?? 'the next term' }}.</p>
         <ul>
           <li>Check each student's status and class. Orange cells need a decision.</li>
-          <li>Fill in <strong>Balance now</strong> for students who are staying. Write a credit as a negative number.</li>
+          <li>Fill in <strong>Balance now</strong> for students who are staying: the total they owe, <strong>including {{ $resumeLabel ?? 'the next term' }} fees</strong>. Write a credit as a negative number.</li>
           <li>Add students who joined since on the <strong>New students</strong> sheet.</li>
         </ul>
         <form method="POST" action="{{ route('terms.reonboarding.roster') }}">
@@ -195,7 +195,8 @@
             <x-sp.stat :value="$fmt(count($plan['staying']))" label="Staying" />
             <x-sp.stat :value="$fmt(count($plan['leaving']))" label="Left or completed" />
             <x-sp.stat :value="$fmt(count($plan['new']))" label="New students" />
-            <x-sp.stat :value="$fmt($plan['totals']['owed'])" label="Owed, opening" />
+            <x-sp.stat :value="$fmt($plan['totals']['owed'])" label="Owed, incl. term fees" />
+            <x-sp.stat :value="$fmt($plan['totals']['carried'] ?? 0)" label="Carried from before" />
             <x-sp.stat :value="$fmt($plan['totals']['credit'])" label="Credit, opening" />
           </section>
 

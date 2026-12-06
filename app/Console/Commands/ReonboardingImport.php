@@ -38,7 +38,8 @@ class ReonboardingImport extends Command
       ['New', count($plan['new'])],
       ['Not on the list', count($plan['missing'])],
     ]);
-    $this->line('Opening balances: owed ' . number_format($plan['totals']['owed'])
+    $this->line('Opening balances (Balance now, including the term\'s fees): owed ' . number_format($plan['totals']['owed'])
+      . ' (' . number_format($plan['totals']['carried']) . ' carried from before)'
       . ', credit ' . number_format($plan['totals']['credit']));
 
     if ($plan['moves']) {

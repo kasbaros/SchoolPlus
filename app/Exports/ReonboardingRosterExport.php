@@ -93,8 +93,9 @@ class ReonboardingRosterExport
       ['   Staying = still at the school.  Left = left before completing.  Completed = finished their last class here.'],
       ['2. Orange cells need a decision: whether the student continued, or which stream they are in now.'],
       ['3. Correct the Section if a student changed between day and boarding.'],
-      ["4. Fill in Balance now for every student who is staying: what they owe today, before {$d['resume_label']} fees."],
-      ['   Write a credit (money paid ahead) as a negative number. Write 0 if they owe nothing.'],
+      ["4. Fill in Balance now for every student who is staying: everything they owe for {$d['resume_label']}, INCLUDING {$d['resume_label']} fees."],
+      ["   This is the balance their statement will show. Do not add {$d['resume_label']} fees to it again: the system already counts them in it."],
+      ['   Write a credit (money paid ahead, beyond these fees) as a negative number. Write 0 if they owe nothing.'],
       ['5. Add students who joined since then on the New students sheet.'],
       ['6. Do not change the Record ID or Student code columns. Return the file to SchoolPlus to import.'],
       [],
@@ -134,6 +135,7 @@ class ReonboardingRosterExport
     $headers['I'] = "Status in {$d['resume_label']}";
     $headers['J'] = "Class in {$d['resume_label']}";
     $headers['K'] = "Section in {$d['resume_label']}";
+    $headers['L'] = "Balance now, incl. {$d['resume_label']} fees";
     $sheet->fromArray([array_values($headers)], null, 'A1');
 
     $r = 2;
@@ -191,6 +193,7 @@ class ReonboardingRosterExport
     $sheet->setTitle('New students');
     $headers = self::NEW_STUDENT_COLUMNS;
     $headers['E'] = "Class in {$this->data['resume_label']}";
+    $headers['G'] = "Balance now, incl. {$this->data['resume_label']} fees";
     $sheet->fromArray([array_values($headers)], null, 'A1');
     $this->header($sheet, 'A1:I1');
     $sheet->getStyle('A2:I500')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::FILL_IN);

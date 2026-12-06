@@ -33,15 +33,29 @@ use RuntimeException;
  * resume term, makes that term current, and opens each active student's
  * ledger for it from "Balance now".
  *
- * Opening ledger per student (all dated the resume term's start):
+ * "Balance now" (T) is everything the student owes on resuming, INCLUDING the
+ * resume term's fees (F). Only the part before those fees, A = T - F, is carried in:
  *   TERM_FEES        debit F            balance F
- *   TERM_TRANSITION  debit max(B, 0)    balance F + max(B, 0)   (written even at 0, so the
+ *   TERM_TRANSITION  debit max(A, 0)    balance F + max(A, 0)   (written even at 0, so the
  *                                        old year-old balance is never carried forward)
- *   a credit B < 0 is used against F first (EXCESS_APPLICATION), and any rest
- *   stays as excess (REONBOARD_OPENING_..._EXCESS) for later terms.
+ *   when T < F the difference is a credit, used against F first (EXCESS_APPLICATION);
+ *   any rest (T < 0) stays as excess (REONBOARD_OPENING_..._EXCESS) for later terms.
+ * The closing balance is therefore exactly T, the figure the school wrote.
  */
 class ReonboardingImportService
 {
+  /** Description of the carried-in row, on ledgers opened with Balance now read as including the term's fees. */
+  public const CARRIED_IN = 'Balance from before this term, confirmed by the school at re-onboarding';
+
+  /**
+   * Description the same row had before 2026-12-06, when Balance now was wrongly read as owed BEFORE the
+   * term's fees, so the fees were billed on top of a figure that already held them. repairOpening() finds these.
+   */
+  public const DOUBLE_BILLED = 'Opening balance confirmed by the school at re-onboarding';
+
+  /** Reference prefixes of the rows openLedger() writes. */
+  private const OPENING_PREFIXES = ['TERM_FEES_', 'TERM_TRANSITION_', 'EXCESS_APPLICATION_', 'REONBOARD_OPENING_'];
+
   public function __construct(
     private ReonboardingService $reonboarding,
     private ReonboardingRosterService $roster,
@@ -73,7 +87,7 @@ class ReonboardingImportService
       'new' => [],
       'missing' => [],
       'moves' => [],
-      'totals' => ['owed' => 0.0, 'credit' => 0.0],
+      'totals' => ['owed' => 0.0, 'credit' => 0.0, 'fees' => 0.0, 'carried' => 0.0],
       'fee_source' => null,
     ];
 
@@ -137,8 +151,9 @@ class ReonboardingImportService
       return (float) ($structure?->amount ?? 0);
     };
     // The fee calculator ignores excess above 10x a term's fees as a data error, so such a credit would vanish.
+    // Balance now already includes the term's fees, so a negative balance is credit left over after them.
     $checkCredit = function (float $balance, float $fee, string $where) use (&$plan) {
-      if ($balance < 0 && $fee > 0 && (-$balance - $fee) > 10 * $fee) {
+      if ($balance < 0 && $fee > 0 && -$balance > 10 * $fee) {
         $plan['warnings'][] = "{$where}: a credit of " . number_format(-$balance) . ' is more than 10 terms of fees ('
           . number_format($fee) . '). The fee calculator treats that as a mistake and ignores it. Check the amount.';
       }
@@ -208,7 +223,7 @@ class ReonboardingImportService
       $fee = $notePrice($class, $section, strtolower($student->student_type ?: 'default'), $student->student_code);
       $checkCredit($balance, $fee, $where);
       $plan['staying'][] = ['student' => $student, 'class' => $class, 'section' => $section, 'balance' => $balance];
-      $this->addTotals($plan, $balance);
+      $this->addTotals($plan, $balance, $fee);
 
       $from = $student->class ? $this->roster->label($student->class) : 'no class';
       $to = $this->roster->label($class);
@@ -274,7 +289,7 @@ class ReonboardingImportService
           'parent_guardian' => $this->cell($newSheet, "H{$r}") ?: null,
           'parent_guardian_contact' => $this->cell($newSheet, "I{$r}") ?: null,
         ];
-        $this->addTotals($plan, $balance);
+        $this->addTotals($plan, $balance, $fee);
       }
     }
 
@@ -424,7 +439,88 @@ class ReonboardingImportService
     return $result;
   }
 
-  /** Writes the opening rows for the resume term, then lets the fee calculator settle Fees and the balance. */
+  /**
+   * Re-opens the ledgers written by the old reading of Balance now, which billed the term's fees twice.
+   * The figure the school wrote is recovered from the rows (carried-in debit minus opening credits) and
+   * the opening is written again so the statement ends on exactly that figure.
+   *
+   * A student whose term already has other rows (a payment, an adjustment) is skipped and listed:
+   * their later running balances would need checking by hand.
+   *
+   * @return array{term: ?Term, students: array<int, array{id: int, code: ?string, name: string, fees: float, balance_now: float, before: float, after: float}>, skipped: array<int, string>}
+   */
+  public function repairOpening(School $school, bool $apply): array
+  {
+    $result = ['term' => null, 'students' => [], 'skipped' => []];
+    $rows = StudentStatement::withoutGlobalScopes()
+      ->where('school_id', $school->id)
+      ->where('reference', 'like', 'TERM\_TRANSITION\_%')
+      ->where('description', self::DOUBLE_BILLED)
+      ->get();
+    if ($rows->isEmpty()) {
+      return $result;
+    }
+
+    $termIds = $rows->pluck('term_id')->unique();
+    if ($termIds->count() > 1) {
+      throw new RuntimeException('Double-billed openings in more than one term; repair them one term at a time.');
+    }
+    $term = Term::findOrFail($termIds->first());
+    $result['term'] = $term;
+    $type = str_replace(' ', '_', (string) $term->type);
+    $year = $this->reonboarding->yearOf($term);
+
+    $work = function () use ($rows, $term, $type, $year, $apply, &$result) {
+      foreach ($rows as $transition) {
+        $student = Student::withoutGlobalScopes()->with([
+          'school',
+          'currentClass' => fn ($q) => $q->withoutGlobalScopes(),
+        ])->find($transition->student_id);
+        $termRows = StudentStatement::withoutGlobalScopes()
+          ->where('student_id', $transition->student_id)->where('term_id', $term->id)
+          ->lockForUpdate()->get();
+        $name = $student ? trim("{$student->student_code} {$student->surname} {$student->first_name}") : "#{$transition->student_id}";
+
+        $other = $termRows->reject(fn ($r) => collect(self::OPENING_PREFIXES)->contains(fn ($p) => str_starts_with((string) $r->reference, $p)));
+        if (!$student || $other->isNotEmpty()) {
+          $result['skipped'][$transition->student_id] = $student
+            ? "{$name}: has {$other->count()} other entries in this term; check by hand"
+            : "{$name}: student not found";
+          continue;
+        }
+
+        $fees = (float) $termRows->first(fn ($r) => str_starts_with((string) $r->reference, 'TERM_FEES_'))?->amount;
+        $credits = (float) $termRows->filter(fn ($r) => $r->transaction_type === 'credit')->sum('amount');
+        $balanceNow = round((float) $transition->amount - $credits, 2);   // what the school wrote
+        $before = round($fees + $balanceNow, 2);                           // what the old rows ended on
+
+        $result['students'][] = ['id' => $student->id, 'code' => $student->student_code, 'name' => trim("{$student->surname} {$student->first_name}"),
+          'fees' => $fees, 'balance_now' => $balanceNow, 'before' => $before, 'after' => $balanceNow];
+
+        if ($apply) {
+          StudentStatement::withoutGlobalScopes()->whereIn('id', $termRows->pluck('id'))->delete();
+          $this->openLedger($student, $term, $type, $year, $balanceNow);
+        }
+      }
+    };
+
+    if ($apply) {
+      DB::transaction($work);
+      Cache::forget("current_term_{$school->id}");
+      $this->feesCache->handleBatchOperation($school->id, array_column($result['students'], 'id'));
+      Log::info('Re-onboarding openings repaired', ['school_id' => $school->id, 'term_id' => $term->id,
+        'students' => count($result['students']), 'skipped' => count($result['skipped'])]);
+    } else {
+      $work();
+    }
+
+    return $result;
+  }
+
+  /**
+   * Writes the opening rows for the resume term, then lets the fee calculator settle Fees and the balance.
+   * $balance is the school's "Balance now": the total owed including this term's fees.
+   */
   private function openLedger(Student $student, Term $term, string $type, int $year, float $balance): void
   {
     // Run twice by mistake: the rows are already there, so only recalculate.
@@ -433,8 +529,10 @@ class ReonboardingImportService
 
     if (!$billed) {
       $fees = (float) ($this->structureFor($student, $term)?->amount ?? 0);
-      $owed = max($balance, 0.0);
-      $credit = max(-$balance, 0.0);
+      // Balance now already contains this term's fees: carry in only what was owed before them.
+      $before = round($balance - $fees, 2);
+      $owed = max($before, 0.0);
+      $credit = max(-$before, 0.0);
       $base = [
         'school_id' => $student->school_id,
         'student_id' => $student->id,
@@ -455,7 +553,7 @@ class ReonboardingImportService
         'amount' => $owed,
         'balance' => $fees + $owed,
         'reference' => "TERM_TRANSITION_{$term->type}_{$term->academic_year}",
-        'description' => 'Opening balance confirmed by the school at re-onboarding',
+        'description' => self::CARRIED_IN,
         'narration' => 'System generated entry for term transition (re-onboarding)',
       ]);
 
@@ -523,8 +621,11 @@ class ReonboardingImportService
       ->max();
   }
 
-  private function addTotals(array &$plan, float $balance): void
+  /** $balance is the total owed including the resume term's $fee; carried is what was owed before that fee. */
+  private function addTotals(array &$plan, float $balance, float $fee): void
   {
+    $plan['totals']['fees'] += $fee;
+    $plan['totals']['carried'] += max($balance - $fee, 0.0);
     if ($balance > 0) {
       $plan['totals']['owed'] += $balance;
     } elseif ($balance < 0) {
