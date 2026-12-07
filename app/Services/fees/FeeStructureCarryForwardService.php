@@ -65,8 +65,14 @@ class FeeStructureCarryForwardService
         $copy = $structure->replicate();
         $copy->term_id = $term->id;
         $copy->year = $year;
-        // Copied amounts are last term's prices; someone has to confirm them.
+        // Copied amounts are last term's prices: a draft until someone confirms them.
+        // The source's confirmation belongs to the source, not to the copy.
         $copy->needs_review = true;
+        $copy->reviewed_at = null;
+        $copy->reviewed_by = null;
+        $copy->reopened_at = null;
+        $copy->reopened_by = null;
+        $copy->reopen_reason = null;
         $copy->save();
       }
     });

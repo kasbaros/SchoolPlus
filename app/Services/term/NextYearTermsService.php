@@ -153,7 +153,10 @@ class NextYearTermsService
     return $result;
   }
 
-  /** Provisional terms and not-reviewed fees still waiting on someone. */
+  /**
+   * Provisional terms, and draft fees whose term is billed soon, still waiting
+   * on someone. Draft fees stay quiet until review_window_days before billing.
+   */
   public function pending(int $schoolId): array
   {
     $terms = Term::withoutGlobalScopes()
@@ -162,16 +165,29 @@ class NextYearTermsService
       ->orderBy('start_date')
       ->get();
 
+    $today = Carbon::today();
+    $window = max(0, (int) config('fees.review_window_days', 21));
+
     $fees = FeesStructure::withoutGlobalScopes()
       ->whereNull('fees_structures.deleted_at')
       ->where('fees_structures.school_id', $schoolId)
       ->where('fees_structures.needs_review', true)
+      ->whereNull('fees_structures.reviewed_at')
       ->join('terms', 'terms.id', '=', 'fees_structures.term_id')
-      ->where('terms.end_date', '>=', now()->toDateString())
+      ->where('terms.is_current', false)
+      ->where('terms.start_date', '>', $today->toDateString())
       ->selectRaw('terms.id, terms.type, terms.academic_year, terms.start_date, COUNT(*) as structures')
       ->groupBy('terms.id', 'terms.type', 'terms.academic_year', 'terms.start_date')
       ->orderBy('terms.start_date')
-      ->get();
+      ->get()
+      ->map(function ($row) {
+        $term = Term::withoutGlobalScopes()->find($row->id);
+        $row->bills_on = $term ? FeesStructure::billingDateFor($term) : null;
+        return $row;
+      })
+      ->filter(fn ($row) => !FeesStructure::termIsBilled(Term::withoutGlobalScopes()->find($row->id))
+        && $row->bills_on && $today->gte($row->bills_on->copy()->subDays($window)))
+      ->values();
 
     return ['terms' => $terms, 'fees' => $fees];
   }

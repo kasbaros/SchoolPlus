@@ -13,7 +13,7 @@
       <div class="nty-banner" role="alert">
         <i class="bx bx-error nty-icon" aria-hidden="true"></i>
         <div class="nty-text">
-          <strong>Next year isn't set up properly yet.</strong>
+          <strong>{{ $ntyTerms->isNotEmpty() ? "Next year isn't set up properly yet." : 'Next term\'s fees are not confirmed yet.' }}</strong>
           @if ($ntyTerms->isNotEmpty())
             <span>
               {{ $ntyTerms->count() === 1 ? 'One term has' : $ntyTerms->count() . ' terms have' }} dates copied from last year
@@ -22,9 +22,11 @@
           @endif
           @if ($ntyFees->isNotEmpty())
             <span>
-              {{ $ntyFees->sum('structures') }} fee {{ \Illuminate\Support\Str::plural('amount', $ntyFees->sum('structures')) }} for
-              {{ $ntyFees->map(fn ($f) => $f->type . ' ' . $f->academic_year)->implode(', ') }}
-              {{ $ntyFees->sum('structures') === 1 ? 'is' : 'are' }} copied from this year and not yet reviewed. Students are billed these amounts when the term before ends, and each fee can be changed only once before then.
+              @foreach ($ntyFees as $f)
+                {{ $f->structures }} fee {{ \Illuminate\Support\Str::plural('amount', $f->structures) }} for {{ $f->type }} {{ $f->academic_year }}
+                {{ $f->structures === 1 ? 'is a draft' : 'are drafts' }} copied from the term before. Students are billed on {{ $f->bills_on->format('j M Y') }} at whatever is set then.
+              @endforeach
+              Change what needs changing, then press Confirm fees.
             </span>
           @endif
         </div>
@@ -33,7 +35,7 @@
             <a href="{{ route('terms.index') }}" class="nty-btn">Review dates</a>
           @endif
           @if ($ntyFees->isNotEmpty())
-            <a href="{{ route('feesStructures.index') }}" class="nty-btn">Review fees</a>
+            <a href="{{ route('feesStructures.index') }}" class="nty-btn">Confirm fees</a>
           @endif
         </div>
       </div>

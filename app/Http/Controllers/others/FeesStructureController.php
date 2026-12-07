@@ -131,6 +131,12 @@ class FeesStructureController extends Controller
       ->selectRaw('term_id, COUNT(*) as n')
       ->groupBy('term_id')
       ->pluck('n', 'term_id');
+    // Not confirmed yet, per term: what "Confirm fees" would lock
+    $unconfirmedCounts = FeesStructure::where('school_id', $schoolId)
+      ->whereNull('reviewed_at')
+      ->selectRaw('term_id, COUNT(*) as n')
+      ->groupBy('term_id')
+      ->pluck('n', 'term_id');
     $editableTermIds = $terms->pluck('id')->all();
 
 
@@ -138,6 +144,7 @@ class FeesStructureController extends Controller
       'feesStructures' => $feesStructures,
       'terms' => $terms,
       'reviewCounts' => $reviewCounts,
+      'unconfirmedCounts' => $unconfirmedCounts,
       'editableTermIds' => $editableTermIds,
       'distinctLevels' => $distinctLevels,
       'levelMappings' => $levelMappings,
@@ -385,7 +392,7 @@ class FeesStructureController extends Controller
         return redirect()->back()->with('error', 'Unauthorized action.');
       }
 
-      // One edit per structure before its term is billed.
+      // Confirmed or billed fees are locked; drafts and unconfirmed fees can change freely.
       if ($reason = $feesStructure->lockReason()) {
         return redirect()->back()->with('error', $reason);
       }
@@ -463,7 +470,7 @@ class FeesStructureController extends Controller
           'scholar_type' => $validated['scholar_type'],
           'scholar_segment' => $validated['scholar_segment'] ?? 'Default',
           'year' => $derivedYear,
-        ] + FeesStructure::reviewedStamp()); // this save is the structure's one edit
+        ]);
 
         // Handle components if provided
         if ($hasComponents) {
@@ -516,8 +523,8 @@ class FeesStructureController extends Controller
   }
 
   /**
-   * Mark copied-forward fees as reviewed: one structure (id) or every
-   * structure in a term (term_id), when the amounts are right as they are.
+   * Confirm a term's fees (term_id), or one fee (id): the amounts are final for
+   * that term. Confirming locks them; until then they can change freely.
    */
   public function markReviewed(Request $request): RedirectResponse
   {
@@ -527,25 +534,32 @@ class FeesStructureController extends Controller
       'term_id' => 'required_without:id|nullable|integer',
     ]);
 
-    $query = FeesStructure::where('school_id', $schoolId)->where('needs_review', true);
-    if (!empty($validated['id'])) {
-      $query->where('id', $validated['id']);
-    } else {
-      $query->where('term_id', $validated['term_id']);
+    $termId = $validated['term_id'] ?? FeesStructure::where('school_id', $schoolId)->whereKey($validated['id'] ?? 0)->value('term_id');
+    $term = $termId ? Term::where('school_id', $schoolId)->find($termId) : null;
+    if (!$term) {
+      return redirect()->back()->with('error', 'That term could not be found.');
+    }
+    if (FeesStructure::termIsBilled($term)) {
+      return redirect()->back()->with('error', "Students have already been billed for {$term->type} {$term->academic_year}. Use a fee adjustment to change what they owe.");
     }
 
-    // Marking reviewed uses up the structure's one edit (keeps an earlier stamp).
-    $count = $query->update([
-      'needs_review' => false,
-      'reviewed_at' => DB::raw('COALESCE(reviewed_at, NOW())'),
-      'reviewed_by' => DB::raw('COALESCE(reviewed_by, ' . (int) Auth::id() . ')'),
-    ]);
+    $query = FeesStructure::where('school_id', $schoolId)->where('term_id', $term->id)->whereNull('reviewed_at');
+    if (!empty($validated['id'])) {
+      $query->whereKey($validated['id']);
+    }
+
+    $count = $query->update(FeesStructure::reviewedStamp());
+
+    if ($count) {
+      Log::info('Fees confirmed', ['school_id' => $schoolId, 'term_id' => $term->id, 'count' => $count, 'by' => Auth::id()]);
+    }
 
     return redirect()->back()->with(
       $count ? 'success' : 'info',
       $count
-        ? $count . ' fee structure' . ($count === 1 ? '' : 's') . ' marked as reviewed.'
-        : 'Nothing left to review there.'
+        ? "Confirmed {$count} " . ($count === 1 ? 'fee' : 'fees') . " for {$term->type} {$term->academic_year}. "
+          . ($count === 1 ? 'It is' : 'They are') . ' locked now; an admin can reopen a fee if it has to change before billing.'
+        : 'Those fees are already confirmed.'
     );
   }
 
@@ -560,7 +574,8 @@ class FeesStructureController extends Controller
   }
 
   /**
-   * Give a reviewed structure one more edit before its term is billed.
+   * Unlock a confirmed fee before its term is billed. It becomes a draft again
+   * and needs confirming once more.
    * Admins only; the reason is kept on the structure and in the audit log.
    */
   public function reopen(Request $request, int $id): RedirectResponse
@@ -583,18 +598,19 @@ class FeesStructureController extends Controller
       return redirect()->back()->with('error', $feesStructure->lockReason());
     }
     if (!$feesStructure->isReviewed()) {
-      return redirect()->back()->with('info', 'This fee has not been edited yet, so it is already open.');
+      return redirect()->back()->with('info', 'This fee is not confirmed yet, so it can already be changed.');
     }
 
     $feesStructure->update([
       'reviewed_at' => null,
       'reviewed_by' => null,
+      'needs_review' => true,
       'reopened_at' => now(),
       'reopened_by' => $user->id,
       'reopen_reason' => trim($validated['reason']),
     ]);
 
-    Log::info('Fee structure reopened for one more edit', [
+    Log::info('Fee structure reopened', [
       'school_id' => $user->school_id,
       'fees_structure_id' => $feesStructure->id,
       'term_id' => $feesStructure->term_id,
@@ -602,7 +618,7 @@ class FeesStructureController extends Controller
       'reason' => $validated['reason'],
     ]);
 
-    return redirect()->back()->with('success', 'Reopened. This fee can be changed once more before its term is billed.');
+    return redirect()->back()->with('success', 'Reopened. Change the fee, then confirm the term\'s fees again before it is billed.');
   }
 
   public function destroy($id): RedirectResponse
@@ -713,8 +729,6 @@ class FeesStructureController extends Controller
         // Sync the total amount
         $feesStructure->syncAmountFromComponents();
 
-        // This save is the structure's one edit.
-        $feesStructure->forceFill(FeesStructure::reviewedStamp())->save();
       });
 
       // Reload components

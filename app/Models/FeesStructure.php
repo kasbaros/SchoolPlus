@@ -289,10 +289,12 @@ class FeesStructure extends Model
   }
 
   // =========================================================================
-  // ONE-EDIT LOCK
-  // A structure gets one edit (or one "Mark reviewed") before its term is
-  // billed. After that, or once the term is billed, price changes go through
-  // fee adjustments. An admin can reopen it for one more edit before billing.
+  // DRAFT, CONFIRM, LOCK
+  // Fees copied forward from an earlier term are drafts (needs_review): they
+  // can be changed as often as needed. Confirming a term's fees (reviewed_at)
+  // locks them, and so does billing the term. After that, price changes go
+  // through fee adjustments; an admin can reopen a confirmed fee before billing.
+  // A draft nobody confirmed is still billed at its amount when the term starts.
   // =========================================================================
 
   /** Per-request memo of term ids that already have statements. */
@@ -320,7 +322,7 @@ class FeesStructure extends Model
     return self::termIsBilled($this->term);
   }
 
-  /** Edited or marked reviewed, and not reopened since. */
+  /** Confirmed, and not reopened since. */
   public function isReviewed(): bool
   {
     return $this->reviewed_at !== null;
@@ -331,7 +333,34 @@ class FeesStructure extends Model
     return $this->isBilled() || $this->isReviewed();
   }
 
-  /** Why it can't be changed, or null when the one edit is still available. */
+  /** Copied forward and not confirmed yet. */
+  public function isDraft(): bool
+  {
+    return (bool) $this->needs_review && !$this->isReviewed();
+  }
+
+  /**
+   * When students are billed for a term: the end of the term before it plus the
+   * grace period (that is when the term job moves the school on), or the term's
+   * own start when there is no term before it.
+   */
+  public static function billingDateFor(Term $term): ?\Illuminate\Support\Carbon
+  {
+    $previous = Term::withoutGlobalScopes()
+      ->where('school_id', $term->school_id)
+      ->where('id', '!=', $term->id)
+      ->where('start_date', '<', $term->start_date)
+      ->orderByDesc('start_date')
+      ->first();
+
+    if ($previous && $previous->end_date) {
+      return \Illuminate\Support\Carbon::parse($previous->end_date)->startOfDay()
+        ->addDays((int) env('TERM_TRANSITION_GRACE_PERIOD_DAYS', 5));
+    }
+    return $term->start_date ? \Illuminate\Support\Carbon::parse($term->start_date)->startOfDay() : null;
+  }
+
+  /** Why it can't be changed, or null when it can still be changed. */
   public function lockReason(): ?string
   {
     $term = $this->term;
@@ -342,20 +371,19 @@ class FeesStructure extends Model
     }
     if ($this->isReviewed()) {
       $who = $this->reviewed_by ? optional(User::find($this->reviewed_by))->name : null;
-      return 'This fee was already changed or reviewed' . ($who ? ' by ' . $who : '')
-        . ' on ' . $this->reviewed_at->format('j M Y') . '. Each fee can be changed once before '
-        . $termName . ' is billed. Ask an admin to reopen it, or use a fee adjustment.';
+      return 'The fees for ' . $termName . ' were confirmed' . ($who ? ' by ' . $who : '')
+        . ' on ' . $this->reviewed_at->format('j M Y') . ', so they are locked. Ask an admin to reopen this fee, or use a fee adjustment.';
     }
     return null;
   }
 
-  /** Can be reopened by an admin: reviewed, but the term is not billed yet. */
+  /** Can be reopened by an admin: confirmed, but the term is not billed yet. */
   public function canReopen(): bool
   {
     return $this->isReviewed() && !$this->isBilled();
   }
 
-  /** Attributes that record the one edit; merge into update() calls. */
+  /** Attributes that record confirming a fee. */
   public static function reviewedStamp(): array
   {
     return [

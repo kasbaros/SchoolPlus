@@ -1732,6 +1732,8 @@
   .fsx-review-form { display:inline; margin:0; }
   .fsx-review-btn { border:1px solid #d0d5dd; background:#fff; color:#344054; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:600; cursor:pointer; }
   .fsx-review-btn:hover { background:#f2f4f7; }
+  .fsx-draft { display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#fffaeb; color:#93370d; border:1px solid #fedf89; }
+  .fsx-bills-on { font-size:12px; color:#667085; }
   .fsx-state {
       display: inline-flex; align-items: center; gap: 6px;
       padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -2178,18 +2180,43 @@
                     @if($termState === 'current')<span class="fsx-live-dot"></span>@endif
                     {{ ucfirst($termState) }}
                   </span>
-                  @if($termNeedsReview)
-                    <span class="fsx-review" title="These amounts were copied from the last term and nobody has checked them yet">
-                      <i class="bx bx-error-circle"></i> {{ $termNeedsReview }} not reviewed
+                  @php
+                    $termBilled = \App\Models\FeesStructure::termIsBilled($term);
+                    $termUnconfirmed = (int) ($unconfirmedCounts[$term->id] ?? 0);
+                    $termBillsOn = $termBilled ? null : \App\Models\FeesStructure::billingDateFor($term);
+                    $termName = $term->type . ' ' . $term->academic_year;
+                    $confirmMsg = 'Confirm all ' . $termUnconfirmed . ' fees for ' . $termName . '?';
+                    if ($previousTerm) {
+                      $same = max(0, $termPriced - $moves['up'] - $moves['down'] - $moves['new']);
+                      $confirmMsg .= "\n\nCompared with {$previousTerm->type} {$previousTerm->academic_year}: "
+                        . "{$moves['up']} raised, {$moves['down']} lowered, {$same} unchanged"
+                        . ($moves['new'] ? ", {$moves['new']} new" : '') . '.';
+                    }
+                    $confirmMsg .= "\n\nConfirmed fees are locked. After this, a change needs an admin to reopen the fee, or a fee adjustment.";
+                  @endphp
+                  @if($termBilled && $termNeedsReview)
+                    <span class="fsx-review" title="Students were billed at these amounts before anyone confirmed them. Use a fee adjustment if any are wrong.">
+                      <i class="bx bx-error-circle"></i> {{ $termNeedsReview }} billed unconfirmed
                     </span>
+                  @elseif(!$termBilled && $termUnconfirmed)
+                    @if($termNeedsReview)
+                      <span class="fsx-draft" title="Copied from the term before. Change them as often as you need, then confirm them.">
+                        <i class="bx bx-edit-alt"></i> {{ $termNeedsReview }} {{ \Illuminate\Support\Str::plural('draft', $termNeedsReview) }}
+                      </span>
+                    @endif
                     @can('edit fee structures')
                       <form method="POST" action="{{ route('feesStructures.mark-reviewed') }}" class="fsx-review-form"
-                            onsubmit="return confirm('Keep all {{ $termNeedsReview }} copied amounts for {{ $term->type }} {{ $term->academic_year }} as they are?');">
+                            data-msg="{{ $confirmMsg }}" onsubmit="return confirm(this.dataset.msg);">
                         @csrf
                         <input type="hidden" name="term_id" value="{{ $term->id }}">
-                        <button type="submit" class="fsx-review-btn"><i class="bx bx-check"></i> Mark all reviewed</button>
+                        <button type="submit" class="fsx-review-btn"><i class="bx bx-check"></i> Confirm fees</button>
                       </form>
                     @endcan
+                    @if($termBillsOn)
+                      <span class="fsx-bills-on" title="The term job bills students for {{ $termName }} on this date, at whatever amounts are set then.">
+                        Billed {{ $termBillsOn->format('j M Y') }}
+                      </span>
+                    @endif
                   @endif
                   @if($term->start_date && $term->end_date)
                     <span class="fsx-sum-dates">
@@ -3036,12 +3063,7 @@
           <div class="modal-body">
             <div class="fs-once-note" id="editOnceNote" role="note">
               <i class="bx bx-info-circle" aria-hidden="true"></i>
-              <span>You can change this fee only once before <strong data-once-term>its term</strong> is billed. After that, changes go through a fee adjustment.</span>
-            </div>
-            <div class="fs-once-confirm" id="editOnceConfirm" hidden role="alert">
-              <strong>Save this one change?</strong>
-              <span class="fs-once-diff"><span data-old></span><i class="bx bx-right-arrow-alt" aria-hidden="true"></i><span data-new></span></span>
-              <span>The fee will be locked after you save.</span>
+              <span>You can change this fee as often as you need until the fees for <strong data-once-term>its term</strong> are confirmed or billed. After that, changes go through a fee adjustment.</span>
             </div>
             <!-- Basic Info -->
             <div class="fs-form-row">
@@ -3185,7 +3207,7 @@
             <form method="POST" id="reopenFeeForm" class="fs-reopen-form" hidden
                   data-action="{{ route('feesStructures.reopen', ['id' => '__ID__']) }}">
               @csrf
-              <label class="fs-form-label" for="reopenReason">Reopen for one more change (admins only)</label>
+              <label class="fs-form-label" for="reopenReason">Reopen so it can be changed (admins only)</label>
               <textarea id="reopenReason" name="reason" class="fs-form-control" rows="2" required minlength="5" maxlength="500"
                         placeholder="Why does this fee need another change?"></textarea>
               <div class="fs-form-hint">The reason is saved with the fee's history.</div>
@@ -3699,16 +3721,11 @@
 
       let currentEditStructureId = null;
 
-      // One change per fee before its term is billed: warn, then confirm old -> new
+      // Says which term's fees this is; edits are free until that term's fees are confirmed
       const editOnce = { term: 'its term', oldAmount: 0, confirmed: false };
       const fmtUGX = n => 'UGX ' + Math.round(n).toLocaleString('en-US');
 
       function resetEditOnce() {
-        editOnce.confirmed = false;
-        const confirmBox = document.getElementById('editOnceConfirm');
-        const btn = document.getElementById('editSubmitBtn');
-        if (confirmBox) confirmBox.hidden = true;
-        if (btn) btn.querySelector('[data-label]').textContent = 'Save Changes';
         const termEl = document.querySelector('#editOnceNote [data-once-term]');
         if (termEl) termEl.textContent = editOnce.term;
       }
@@ -3720,27 +3737,6 @@
 
         modal.addEventListener('show.bs.modal', resetEditOnce);
         modal.addEventListener('hidden.bs.modal', resetEditOnce);
-        // Any change after the confirm step asks again
-        form.addEventListener('input', () => { if (editOnce.confirmed) resetEditOnce(); });
-
-        form.addEventListener('submit', function(e) {
-          if (editOnce.confirmed) return;
-          if (!form.checkValidity()) return;
-          e.preventDefault();
-
-          const breakdownOn = document.getElementById('editEnableBreakdown')?.checked;
-          const newAmount = breakdownOn
-            ? [...form.querySelectorAll('.component-amount')].reduce((t, i) => t + (Number(i.value) || 0), 0)
-            : Number(document.getElementById('amountInputId')?.value) || 0;
-
-          const confirmBox = document.getElementById('editOnceConfirm');
-          confirmBox.querySelector('[data-old]').textContent = fmtUGX(editOnce.oldAmount);
-          confirmBox.querySelector('[data-new]').textContent = fmtUGX(newAmount);
-          confirmBox.hidden = false;
-          confirmBox.scrollIntoView({ block: 'nearest' });
-          document.getElementById('editSubmitBtn').querySelector('[data-label]').textContent = 'Yes, save once';
-          editOnce.confirmed = true;
-        });
       }
 
       function initLockedFees() {

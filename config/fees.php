@@ -5,6 +5,10 @@ return [
   // this many whole terms without using the system.
   'reonboard_min_missed_terms' => (int) env('TERM_REONBOARD_MIN_MISSED_TERMS', 1),
 
+  // Fees copied into the next term are drafts. Reminders to confirm them (the red
+  // banner and the daily email) start this many days before that term is billed.
+  'review_window_days' => (int) env('FEES_REVIEW_WINDOW_DAYS', 21),
+
   'level_mappings' => [
     1 => 'Baby',
     2 => 'Middle',

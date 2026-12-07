@@ -292,6 +292,7 @@ class ManageTerms extends Command
           // nothing copied its fee structures or billed students for it.
           if ($this->ensureFeeStructures($school, $currentTermByDate)) {
             $billing = $this->feesCalculationService->applyNextTermFeesForManualOverride($school, $currentTermByDate);
+            $this->reportUnconfirmedFees($school, $currentTermByDate);
             if ($billing['skipped_no_previous_term']) {
               $this->infoIfDetailed("No earlier term for {$school->name}; students were not billed for {$currentTermByDate->type} {$currentTermByDate->academic_year}.");
             } else {
@@ -386,7 +387,7 @@ class ManageTerms extends Command
 
   /**
    * Copy fees into the next term of the same year one term early, flagged for
-   * review, so admins get their one edit before that term is billed.
+   * review, as a draft the school can change freely until it confirms it.
    */
   private function ensureUpcomingTermFees(School $school, Term $activeTerm): void
   {
@@ -463,10 +464,42 @@ class ManageTerms extends Command
         "{$activeTerm->type} {$activeTerm->academic_year} is the last term of the year, so the system created next year's terms by copying last year's dates:\n\n{$lines}\n\n"
           . "These dates are provisional. Open Terms, correct them and press Confirm dates. "
           . ($result['fees'] && $result['fees']['status'] === 'copied'
-            ? "This year's fees were also copied into the first term of {$result['target_year']}; review and update them under Fees structures before the term starts."
+            ? "This year's fees were also copied into the first term of {$result['target_year']} as drafts. Change them under Fees structures whenever you are ready, then press Confirm fees; you will be reminded as billing gets close."
             : '')
       );
     }
+  }
+
+  /**
+   * Draft fees are billed as they stand when nobody confirmed them in time.
+   * Say so once, so the school can correct any wrong amount with an adjustment.
+   */
+  private function reportUnconfirmedFees(School $school, Term $term): void
+  {
+    if ($this->option('dry-run')) {
+      return;
+    }
+    $drafts = FeesStructure::withoutGlobalScopes()
+      ->whereNull('deleted_at')
+      ->where('school_id', $school->id)
+      ->where('term_id', $term->id)
+      ->where('needs_review', true)
+      ->whereNull('reviewed_at')
+      ->count();
+    if (!$drafts) {
+      return;
+    }
+
+    $termName = "{$term->type} {$term->academic_year}";
+    Log::warning('Term billed with unconfirmed draft fees', ['school_id' => $school->id, 'term_id' => $term->id, 'drafts' => $drafts]);
+    $this->warn("{$school->name}: {$drafts} fees for {$termName} were billed without being confirmed.");
+    $this->notifyAdmin(
+      $school,
+      "{$termName} was billed at fees nobody confirmed",
+      "Students were billed for {$termName} today. {$drafts} of its fees were still drafts copied from the term before, "
+        . "so students were charged those amounts as they stood. Check them under Fees structures; if any is wrong, "
+        . "correct what students owe with a fee adjustment."
+    );
   }
 
   /** A daily reminder while next year's dates or fees are still unconfirmed. */
@@ -487,15 +520,15 @@ class ManageTerms extends Command
         . $pending['terms']->map(fn ($t) => "- {$t->type} {$t->academic_year}: {$t->start_date->format('j M Y')} to {$t->end_date->format('j M Y')}")->implode("\n");
     }
     if ($pending['fees']->isNotEmpty()) {
-      $parts[] = 'Fees copied forward and not reviewed yet:' . "\n"
-        . $pending['fees']->map(fn ($r) => "- {$r->type} {$r->academic_year}: {$r->structures} fee structures")->implode("\n");
+      $parts[] = 'Draft fees copied from the term before and not confirmed yet:' . "\n"
+        . $pending['fees']->map(fn ($r) => "- {$r->type} {$r->academic_year}: {$r->structures} fees, billed on {$r->bills_on->format('j M Y')}")->implode("\n");
     }
 
     // Today's date keeps the 7-day duplicate check from silencing the daily reminder.
     $this->notifyAdmin(
       $school,
-      'Reminder (' . now()->format('j M Y') . "): next year's terms and fees need checking",
-      implode("\n\n", $parts) . "\n\nStudents are billed from these fees when the new term starts. Open Terms to confirm the dates and Fees structures to review the amounts."
+      'Reminder (' . now()->format('j M Y') . "): term dates or fees need confirming",
+      implode("\n\n", $parts) . "\n\nStudents are billed at the draft amounts on the billing date if nobody confirms them. Open Terms to confirm the dates, and Fees structures to change the amounts and press Confirm fees."
     );
   }
 
@@ -801,6 +834,7 @@ class ManageTerms extends Command
 
     // Apply next term fees for every active student (structure + carry-forward + excess)
     $this->applyNextTermFeesForAllStudents($school, $currentTerm, $nextTerm);
+    $this->reportUnconfirmedFees($school, $nextTerm);
 
     $this->infoIfDetailed("Transitioned {$school->name} from {$currentTerm->type} {$currentTerm->academic_year} to {$nextTerm->type} {$nextTerm->academic_year}");
 
