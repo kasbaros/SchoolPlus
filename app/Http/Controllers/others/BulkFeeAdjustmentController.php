@@ -162,8 +162,10 @@ class BulkFeeAdjustmentController extends Controller
         );
         $successCount++;
       } catch (Exception $e) {
+        $who = Student::select('first_name', 'surname', 'student_code')->find($studentId);
         $failedStudents[] = [
           'student_id' => $studentId,
+          'name' => $who ? trim("{$who->first_name} {$who->surname}") . ($who->student_code ? " ({$who->student_code})" : '') : null,
           'error' => $e->getMessage()
         ];
         Log::error('Bulk fee adjustment failed', [
@@ -185,8 +187,10 @@ class BulkFeeAdjustmentController extends Controller
     ]);
     \Spatie\Activitylog\Facades\LogBatch::endBatch();
 
+    $term = Term::where('school_id', $schoolId)->where('is_current', 1)->first();
+    $note = $term ? $this->movedDateNote($term, $validatedData['payment_date']) : null;
     $redirectResponse = redirect()->route('bulk-fee-adjustments.index')
-      ->with('success', "Processed {$successCount} student fee adjustments.");
+      ->with('success', "Processed {$successCount} student fee adjustments." . ($note ? " {$note}" : ''));
 
     if (!empty($failedStudents)) {
       $redirectResponse->with('failed_students', $failedStudents);
@@ -248,6 +252,7 @@ class BulkFeeAdjustmentController extends Controller
         throw new RuntimeException('Invalid fee adjustment selected.');
       }
 
+      $paymentDate = $this->postingDateFor($currentTerm, $paymentDate);
       $adjustmentAmount = ($feeAdjustment->adjustment_type === 'increment' ? 1 : -1) * $feeAdjustment->amount;
       $transactionType = $feeAdjustment->adjustment_type === 'increment' ? 'debit' : 'credit';
       $reference = 'BULK_FEES_ADJUSTMENT_' . $transactionTypeId;
@@ -275,16 +280,10 @@ class BulkFeeAdjustmentController extends Controller
 
       // Calculate balance at the given date (chronologically)
       $balanceAtDate = $this->calculateBalanceAtDate($studentId, $paymentDate, $currentTerm->id);
-
-      if ($balanceAtDate == 0 && $feeAdjustment->adjustment_type === 'decrement') {
-        throw new RuntimeException("Cannot apply decrement adjustment on a zero balance account for student ID {$studentId}.");
-      }
+      $this->guardRelief($studentId, $currentTerm->id, (float) $adjustmentAmount, $paymentDate, $balanceAtDate);
 
       // Calculate new balance based on position in time
       $newBalance = $balanceAtDate + $adjustmentAmount;
-      if ($newBalance < 0) {
-        throw new RuntimeException("This adjustment would result in a negative balance for student ID {$studentId}.");
-      }
 
       $description = $feeAdjustment->fee_name
         ? "{$feeAdjustment->fee_name} [{$feeAdjustment->adjustment_type}]"
@@ -325,20 +324,87 @@ class BulkFeeAdjustmentController extends Controller
       $fees->payment_date = $paymentDate;
       $fees->save();
 
+      // The student's headline balance (search, lists, statements) follows the term balance.
+      $this->syncHeadlineBalance($studentId, $finalBalance);
+
       return true;
     }, 5);
   }
 
+  /** Keep students.fees_balance / current_amount_due in step, as FeesCalculationService does. */
+  private function syncHeadlineBalance(int $studentId, float $finalBalance): void
+  {
+    Student::withoutGlobalScopes()->whereKey($studentId)->update([
+      'current_amount_due' => max($finalBalance, 0),
+      'fees_balance' => $finalBalance,
+    ]);
+  }
+
   /**
-   * Calculate what the balance should be at a specific date
-   * This looks at all statements BEFORE the given date (chronologically)
+   * Where an adjustment goes on the statement. A date before the term starts is
+   * moved to the term's first day, so the term's charges come first and the
+   * relief or charge follows them instead of sitting in front of them.
+   */
+  private function postingDateFor(Term $term, string $requested): string
+  {
+    $requested = \Carbon\Carbon::parse($requested)->toDateString();
+    $start = $term->start_date ? \Carbon\Carbon::parse($term->start_date)->toDateString() : null;
+
+    return ($start && $requested < $start) ? $start : $requested;
+  }
+
+  /** Plain note for the result message when the posting date was moved, or null. */
+  private function movedDateNote(Term $term, string $requested): ?string
+  {
+    $posted = $this->postingDateFor($term, $requested);
+    if ($posted === \Carbon\Carbon::parse($requested)->toDateString()) {
+      return null;
+    }
+
+    return sprintf('Posted on %s, the first day of %s %s, because %s is before the term starts.',
+      \Carbon\Carbon::parse($posted)->format('j M Y'), $term->type, $term->academic_year,
+      \Carbon\Carbon::parse($requested)->format('j M Y'));
+  }
+
+  /**
+   * A relief may not take the student below zero. The test is the student's real
+   * balance now (after every charge and payment this term), not the balance on the
+   * posting date. The line must also make sense where it sits on the statement.
+   */
+  private function guardRelief(int $studentId, int $termId, float $signedAmount, string $postingDate, float $balanceAtDate): void
+  {
+    if ($signedAmount >= 0) {
+      return;
+    }
+
+    $ugx = fn (float $v) => 'UGX ' . number_format($v, 0);
+    $relief = abs($signedAmount);
+    $current = $this->getStudentBalance($studentId, $termId);
+
+    if ($current <= 0) {
+      throw new RuntimeException('Has no balance to reduce (balance is ' . $ugx(max($current, 0)) . ').');
+    }
+    if ($current - $relief < 0) {
+      throw new RuntimeException(sprintf('Balance is %s; a relief of %s would leave it at -%s.',
+        $ugx($current), $ugx($relief), number_format($relief - $current, 0)));
+    }
+    if ($balanceAtDate - $relief < 0) {
+      throw new RuntimeException(sprintf('On %s the balance was only %s (it is %s now). Use a later posting date so the relief comes after the charges.',
+        \Carbon\Carbon::parse($postingDate)->format('j M Y'), $ugx($balanceAtDate), $ugx($current)));
+    }
+  }
+
+  /**
+   * Calculate what the balance should be at a specific date: the balance of the
+   * last line on or before it. Same-day lines count, because the new line gets a
+   * higher id and so sorts after them.
    */
   private function calculateBalanceAtDate(int $studentId, string $targetDate, int $termId): float
   {
     // Get all statements for this student in this term that are BEFORE the target date
     $priorStatements = StudentStatement::where('student_id', $studentId)
       ->where('term_id', $termId)
-      ->where('transaction_date', '<', $targetDate)
+      ->where('transaction_date', '<=', $targetDate)
       ->orderBy('transaction_date', 'asc')
       ->orderBy('id', 'asc')
       ->get();
@@ -578,7 +644,9 @@ class BulkFeeAdjustmentController extends Controller
     }
 
     $idx = array_flip($normalizedHeader);
-    $paymentDate = $request->input('payment_date');
+    $requestedDate = $request->input('payment_date');
+    $paymentDate = $this->postingDateFor($currentTerm, $requestedDate);
+    $movedNote = $this->movedDateNote($currentTerm, $requestedDate);
     $sign = $request->input('adjustment_type') === 'increment' ? 1 : -1;
 
     $success = 0;
@@ -634,7 +702,7 @@ class BulkFeeAdjustmentController extends Controller
     fclose($handle);
 
     $response = redirect()->route('bulk-fee-adjustments.index')
-      ->with('success', "Processed {$success} custom fee adjustments.");
+      ->with('success', "Processed {$success} custom fee adjustments." . ($movedNote ? " {$movedNote}" : ''));
 
     if (!empty($errors)) {
       $response->with('failed_students', $errors);
@@ -682,12 +750,10 @@ class BulkFeeAdjustmentController extends Controller
 
       // Get the balance at the point of insertion (chronologically)
       $balanceAtDate = $this->calculateBalanceAtDate($studentId, $paymentDate, $currentTermId);
+      $this->guardRelief($studentId, $currentTermId, $signedAmount, $paymentDate, $balanceAtDate);
 
       // Calculate what the balance should be after this adjustment
       $newBalance = $balanceAtDate + $signedAmount;
-      if ($newBalance < 0) {
-        throw new RuntimeException('Adjustment would result in negative balance.');
-      }
 
       // Insert the new statement with correct balance at its chronological position
       $statementId = DB::table('student_statements')->insertGetId([
@@ -722,6 +788,9 @@ class BulkFeeAdjustmentController extends Controller
       $fees->amount_due = $finalBalance;
       $fees->payment_date = $paymentDate;
       $fees->save();
+
+      // The student's headline balance (search, lists, statements) follows the term balance.
+      $this->syncHeadlineBalance($studentId, $finalBalance);
     }, 5);
   }
 

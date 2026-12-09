@@ -6,6 +6,12 @@
   $charges = $feeAdjustments->where('adjustment_type', 'increment')->count();
   $reliefs = $feeAdjustments->count() - $charges;
   $termLabel = $currentTerm ? trim($currentTerm->type . ' · ' . $currentTerm->academic_year) : null;
+  // Entries can't sit before the term's charges: default to the term's first day until it starts.
+  $termStart = $currentTerm?->start_date ? \Carbon\Carbon::parse($currentTerm->start_date) : null;
+  $defaultPostDate = ($termStart && $termStart->isFuture()) ? $termStart->format('Y-m-d') : now()->format('Y-m-d');
+  $postDateHint = $termStart && $termStart->isFuture()
+    ? 'Dates before ' . $termStart->format('j M Y') . ', when ' . $currentTerm->type . ' starts, are moved to that day.'
+    : null;
 @endphp
 
 @section('page-style')
@@ -399,8 +405,8 @@
               <input type="hidden" name="student_ids" id="finalStudentIds">
               <div class="bfa-field">
                 <label for="finalPaymentDate">Posting date</label>
-                <input type="date" class="bfa-input" name="payment_date" id="finalPaymentDate" value="{{ now()->format('Y-m-d') }}" required>
-                <p class="bfa-hint">The date the entry shows on each statement.</p>
+                <input type="date" class="bfa-input" name="payment_date" id="finalPaymentDate" value="{{ $defaultPostDate }}" required>
+                <p class="bfa-hint">The date the entry shows on each statement.{{ $postDateHint ? ' ' . $postDateHint : '' }}</p>
               </div>
               <button type="submit" class="sp-button sp-go bfa-apply" id="finalSubmitBtn" disabled>
                 <i class="bx bx-check-double" aria-hidden="true"></i>
@@ -468,7 +474,8 @@
           </div>
           <div class="bfa-field">
             <label for="customPaymentDate">Posting date</label>
-            <input type="date" id="customPaymentDate" name="payment_date" class="bfa-input" value="{{ now()->format('Y-m-d') }}" required>
+            <input type="date" id="customPaymentDate" name="payment_date" class="bfa-input" value="{{ $defaultPostDate }}" required>
+            @if ($postDateHint)<p class="bfa-hint">{{ $postDateHint }}</p>@endif
           </div>
           <div class="bfa-field">
             <span class="bfa-label" id="dirLabel">Direction</span>

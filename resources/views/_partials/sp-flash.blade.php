@@ -24,7 +24,7 @@
   if (is_array(session('failed_students')) && count(session('failed_students'))) {
       $rows = array_map(function ($f) {
           if (is_array($f)) {
-              return ['name' => 'Student #' . ($f['student_id'] ?? '?'), 'reason' => (string) ($f['error'] ?? 'Failed')];
+              return ['name' => $f['name'] ?? ('Student #' . ($f['student_id'] ?? '?')), 'reason' => (string) ($f['error'] ?? 'Failed')];
           }
           return (string) $f;
       }, session('failed_students'));
