@@ -123,7 +123,7 @@
       --db-line-2: #f1f3f7;
       --db-surface: #ffffff;
       --db-sunk: #f7f8fb;
-      --db-accent: #4f46e5;
+      --db-accent: var(--brand);
       --db-accent-soft: #eef0ff;
       --db-boys: #2a78d6;
       --db-girls: #eb6834;
@@ -155,7 +155,7 @@
     .db-h2 { font-size: 1rem; font-weight: 600; color: var(--db-ink); margin: 0; letter-spacing: -.005em; }
     .db-note { color: var(--db-muted); font-size: .8125rem; margin: 2px 0 0; }
     .db-link { color: var(--db-accent); font-weight: 500; font-size: .8125rem; text-decoration: none; display: inline-flex; align-items: center; gap: 2px; }
-    .db-link:hover { color: #4f46e5; text-decoration: underline; text-underline-offset: 3px; }
+    .db-link:hover { color: var(--brand-text); text-decoration: underline; text-underline-offset: 3px; }
     .db-divider { border: 0; border-top: 1px solid var(--db-line-2); margin: 20px 0; opacity: 1; }
 
     /* Header */
@@ -184,7 +184,7 @@
     .db-pill i { font-size: .875rem; }
     .db-pill--warn { background: #fff7e6; color: #8a5a00; }
     .db-pill--good { background: #eaf7ea; color: #0b6b0b; }
-    .db-pill--info { background: var(--db-accent-soft); color: #4338ca; }
+    .db-pill--info { background: var(--db-accent-soft); color: var(--brand-700); }
 
     .db-tl { position: relative; padding-top: 22px; }
     .db-tl-track { position: relative; height: 12px; border-radius: 6px; background: var(--db-line-2); }
@@ -309,7 +309,7 @@
     .db-alert-ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; font-size: 1rem; }
     .db-alert--warning .db-alert-ic { background: #fff4d9; color: #8a5a00; }
     .db-alert--danger .db-alert-ic { background: #fbe4e4; color: #a32424; }
-    .db-alert--info .db-alert-ic { background: var(--db-accent-soft); color: #4338ca; }
+    .db-alert--info .db-alert-ic { background: var(--db-accent-soft); color: var(--brand-700); }
     .db-alert-t { font-weight: 600; color: var(--db-ink); font-size: .8125rem; }
     .db-alert-m { color: var(--db-muted); font-size: .75rem; }
 
@@ -407,7 +407,7 @@
     }
     /* Kit bridge: the dashboard accent follows the app's indigo --tk-primary. */
     .sp-page.db-hub { max-width: none; }
-    html body[data-theme="dark"] .db.sp-page { --db-accent: #a5b4fc; --db-accent-soft: rgba(129, 140, 248, .14); }
+    html body[data-theme="dark"] .db.sp-page { --db-accent: var(--brand-300); --db-accent-soft: rgba(var(--brand-400-rgb), .14); }
   </style>
 @endsection
 

@@ -35,7 +35,7 @@
     --ah-accent: #0d9488;
     --ah-accent-soft: rgba(13, 148, 136, .09);
     --ah-debit: #0d9488;
-    --ah-credit: #6366f1;
+    --ah-credit: var(--brand-500);
     --ah-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
     background: var(--ah-surface);
     border: 1px solid var(--ah-border);
@@ -133,7 +133,7 @@
     --ah-accent: #2dd4bf;
     --ah-accent-soft: rgba(45, 212, 191, .1);
     --ah-debit: #2dd4bf;
-    --ah-credit: #a5b4fc;
+    --ah-credit: var(--brand-300);
     box-shadow: none;
   }
   @media print { .acc-help { display: none; } }

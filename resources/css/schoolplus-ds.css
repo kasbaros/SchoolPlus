@@ -17,11 +17,11 @@
      ------------------------------------------------------------------------- */
 
   /* Primary Brand Colors */
-  --sp-primary: #6366f1;
+  --sp-primary: var(--brand-500);
   --sp-primary-hover: #5558e8;
-  --sp-primary-active: #4f46e5;
-  --sp-primary-soft: rgba(99, 102, 241, 0.1);
-  --sp-primary-softer: rgba(99, 102, 241, 0.05);
+  --sp-primary-active: var(--brand);
+  --sp-primary-soft: rgba(var(--brand-500-rgb), 0.1);
+  --sp-primary-softer: rgba(var(--brand-500-rgb), 0.05);
 
   /* Secondary */
   --sp-secondary: #64748b;
@@ -155,7 +155,7 @@
   --sp-shadow-inner: inset 0 2px 4px rgba(0, 0, 0, 0.04);
 
   /* Focus Ring */
-  --sp-ring-color: rgba(99, 102, 241, 0.4);
+  --sp-ring-color: rgba(var(--brand-500-rgb), 0.4);
   --sp-ring-offset: 2px;
   --sp-ring-width: 3px;
 
@@ -1089,7 +1089,7 @@
 .sp-page-header {
   position: relative;
   padding: var(--sp-space-8) var(--sp-space-8);
-  background: linear-gradient(135deg, var(--sp-primary) 0%, #818cf8 100%);
+  background: linear-gradient(135deg, var(--sp-primary) 0%, var(--brand-400) 100%);
   border-radius: var(--sp-radius-xl);
   color: var(--sp-text-inverse);
   margin-bottom: var(--sp-space-6);

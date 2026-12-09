@@ -508,7 +508,7 @@
 
       .card-radio input[type="radio"]:checked + label .card {
         border-color: var(--bs-primary);
-        box-shadow: 0 0 0 0.125rem rgba(105, 108, 255, 0.25);
+        box-shadow: 0 0 0 0.125rem rgba(var(--brand-rgb), 0.25);
       }
 
       .timeline {

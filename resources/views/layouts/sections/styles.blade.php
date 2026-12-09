@@ -11,6 +11,18 @@
 <!-- Core CSS -->
 <link rel="stylesheet" href="{{ asset(mix('assets/vendor/css/core.css')) }}" />
 <link rel="stylesheet" href="{{ asset(mix('assets/vendor/css/theme-default.css')) }}" />
+
+<!-- School colour: --brand-* palette from the school's brand colour (App\Support\BrandPalette) -->
+@php
+  $brandSchool = auth()->check() ? auth()->user()->school : null;
+  $brandColor = $brandSchool?->brand_color ?? null;
+  $brandCss = \Illuminate\Support\Facades\Cache::remember(
+    'brand_css_' . md5((string) $brandColor), now()->addDay(),
+    fn () => \App\Support\BrandPalette::css($brandColor)
+  );
+@endphp
+<style id="brand-vars">{!! $brandCss !!}</style>
+<link rel="stylesheet" href="{{ asset('assets/css/brand.css') }}?v={{ @filemtime(public_path('assets/css/brand.css')) }}" />
 <link rel="stylesheet" href="{{ asset(mix('assets/css/demo.css')) }}" />
 
 <!-- SchoolPlus Design System -->

@@ -55,6 +55,7 @@ use App\Http\Controllers\others\StreamMoveController;
 use App\Http\Controllers\roles\SecurityOfficerController;
 use App\Http\Controllers\roles_and_permissions\{PermissionController, RolesController};
 use App\Http\Controllers\search\SearchController;
+use App\Http\Controllers\settings\BrandingController;
 use App\Http\Controllers\users\{InvitationController, UserController};
 use App\Http\Middleware\BlockDeveloperFromSchoolRoutes;
 use App\Http\Middleware\DeveloperAccess;
@@ -487,6 +488,16 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       // Optional: Dedicated AJAX endpoint for department details (if you want separate from show)
       // Route::get('/{department}/details', [DepartmentController::class, 'getDetails'])->name('details');
     });
+  });
+
+  // ==================================================================
+  // SCHOOL COLOUR (Settings → Branding)
+  // ==================================================================
+  Route::prefix('settings/branding')->name('settings.branding')->middleware('can:edit school settings')->group(function () {
+    Route::get('/', [BrandingController::class, 'show']);
+    Route::get('/preview', [BrandingController::class, 'preview'])->name('.preview');
+    Route::put('/', [BrandingController::class, 'update'])->name('.update');
+    Route::delete('/', [BrandingController::class, 'reset'])->name('.reset');
   });
 
   // ==================================================================

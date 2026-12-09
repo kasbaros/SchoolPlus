@@ -7,8 +7,8 @@
 <div class="card h-100" id="fee-type-summary-widget">
   <div class="card-header d-flex align-items-center justify-content-between pb-2">
     <div class="d-flex align-items-center gap-2">
-      <div class="avatar avatar-sm flex-shrink-0" style="background: rgba(79, 70, 229, 0.15);">
-        <span class="avatar-initial rounded" style="background: rgba(79, 70, 229, 0.15); color: #4f46e5;">
+      <div class="avatar avatar-sm flex-shrink-0" style="background: rgba(var(--brand-rgb), 0.15);">
+        <span class="avatar-initial rounded" style="background: rgba(var(--brand-rgb), 0.15); color: var(--brand-text);">
           <i class="bx bx-pie-chart-alt-2 fs-5"></i>
         </span>
       </div>

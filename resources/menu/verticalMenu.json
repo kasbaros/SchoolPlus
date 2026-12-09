@@ -181,6 +181,15 @@
       ]
     },
     {
+      "name": "School look",
+      "icon": "menu-icon tf-icons bx bx-palette",
+      "slug": ["settings.branding"],
+      "hint": "Your school's colour",
+      "submenu": [
+        { "url": "/settings/branding", "name": "School colour", "slug": "settings.branding", "permission": "edit school settings" }
+      ]
+    },
+    {
       "name": "Users & access",
       "icon": "menu-icon tf-icons bx bx-shield-quarter",
       "slug": ["users", "roles", "permissions", "audit-trail"],

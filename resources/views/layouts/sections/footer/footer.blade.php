@@ -75,11 +75,11 @@
 <style>
   /* Footer: floating glass card, same material as the navbar (tokens in glass.css) */
   html body .sp-footer {
-    --f-ink: #0f172a; --f-muted: #64748b; --f-soft: rgba(99, 102, 241, .08); --f-accent: #4F46E5; --f-line: rgba(15, 23, 42, .07);
+    --f-ink: #0f172a; --f-muted: #64748b; --f-soft: rgba(var(--brand-500-rgb), .08); --f-accent: var(--brand); --f-line: rgba(15, 23, 42, .07);
     background: transparent !important; border: 0; box-shadow: none; padding: 0 0 1.25rem; position: relative;
   }
   html body[data-theme="dark"] .sp-footer {
-    --f-ink: #e2e8f0; --f-muted: #94a3b8; --f-soft: rgba(129, 140, 248, .12); --f-accent: #a5b4fc; --f-line: rgba(148, 163, 184, .12);
+    --f-ink: #e2e8f0; --f-muted: #94a3b8; --f-soft: rgba(var(--brand-400-rgb), .12); --f-accent: var(--brand-300); --f-line: rgba(148, 163, 184, .12);
   }
   .sp-footer-card {
     background: var(--glass-fill);
@@ -93,9 +93,9 @@
   .sp-footer-brand { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
   .sp-footer-logo {
     width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
-    display: grid; place-items: center; color: #fff; font-size: 1.2rem;
-    background: linear-gradient(135deg, #6366F1 0%, #4F46E5 45%, #10B981 100%);
-    box-shadow: 0 6px 18px -6px rgba(99, 102, 241, .55), inset 0 1px 0 rgba(255, 255, 255, .25);
+    display: grid; place-items: center; color: var(--brand-ink); font-size: 1.2rem;
+    background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand) 45%, #10B981 100%);
+    box-shadow: 0 6px 18px -6px rgba(var(--brand-500-rgb), .55), inset 0 1px 0 rgba(255, 255, 255, .25);
   }
   .sp-footer-word { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
   .sp-footer-word b { color: var(--f-ink); font-size: .975rem; font-weight: 700; letter-spacing: -.01em; }
@@ -149,7 +149,7 @@
     transition: opacity 200ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1), visibility 200ms;
   }
   .sp-to-top.visible { opacity: 1; visibility: visible; transform: none; }
-  .sp-to-top:hover { color: #fff; background: #4F46E5; }
+  .sp-to-top:hover { color: var(--brand-ink); background: var(--brand); }
   .sp-to-top:active { transform: scale(.94); }
 
   @media (max-width: 767.98px) {

@@ -38,7 +38,7 @@
     --crb-text-3: #8a94a0;
     --crb-warning: #b45309; --crb-warning-soft: rgba(245, 158, 11, .12);
     --crb-ch-mobile_money: #0d9488;
-    --crb-ch-sacco: #6366f1;
+    --crb-ch-sacco: var(--brand-500);
     --crb-ch-bank: #d97706;
     --crb-ch-counter: #db2777;
     --crb-ch-bulk: #0284c7;
@@ -220,8 +220,8 @@
 
   /* Kit bridge: the page accent follows the app's indigo --tk-primary,
      dialogs included (they sit outside .sp-page). */
-  body .crb, body .crb-dialog { --crb-primary: #4f46e5; --crb-primary-hover: #4338ca; --crb-primary-soft: rgba(79, 70, 229, .08); }
-  html body[data-theme="dark"] .crb, html body[data-theme="dark"] .crb-dialog { --crb-primary: #a5b4fc; --crb-primary-hover: #c7d2fe; --crb-primary-soft: rgba(129, 140, 248, .14); }
+  body .crb, body .crb-dialog { --crb-primary: var(--brand); --crb-primary-hover: var(--brand-700); --crb-primary-soft: rgba(var(--brand-rgb), .08); }
+  html body[data-theme="dark"] .crb, html body[data-theme="dark"] .crb-dialog { --crb-primary: var(--brand-300); --crb-primary-hover: var(--brand-200); --crb-primary-soft: rgba(var(--brand-400-rgb), .14); }
   .sp-page.crb-hub { max-width: none; }
   @media print {
     .crb-filters, .crb .sp-head-actions, .crb-pager, .crb-callout a { display: none !important; }

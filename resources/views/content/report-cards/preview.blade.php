@@ -7,9 +7,9 @@
        REPORT CARD PREVIEW PAGE
        ============================================ */
     :root {
-      --rcp-primary: #6366f1;
-      --rcp-primary-light: #818cf8;
-      --rcp-primary-soft: rgba(99, 102, 241, 0.08);
+      --rcp-primary: var(--brand-500);
+      --rcp-primary-light: var(--brand-400);
+      --rcp-primary-soft: rgba(var(--brand-500-rgb), 0.08);
       --rcp-success: #12b886;
       --rcp-success-soft: rgba(18, 184, 134, 0.1);
       --rcp-warning: #fab005;
@@ -154,7 +154,7 @@
       gap: 16px;
       padding: 16px 20px;
       background: var(--rcp-primary-soft);
-      border: 1px solid rgba(99, 102, 241, 0.15);
+      border: 1px solid rgba(var(--brand-500-rgb), 0.15);
       border-radius: var(--rcp-radius-md);
       margin-bottom: 24px;
     }

@@ -7,9 +7,9 @@
        REPORT CARDS HUB - IMPROVED
        ============================================ */
     :root {
-      --rc-primary: #6366f1;
-      --rc-primary-light: #818cf8;
-      --rc-primary-soft: rgba(99, 102, 241, 0.08);
+      --rc-primary: var(--brand-500);
+      --rc-primary-light: var(--brand-400);
+      --rc-primary-soft: rgba(var(--brand-500-rgb), 0.08);
       --rc-success: #12b886;
       --rc-success-soft: rgba(18, 184, 134, 0.1);
       --rc-warning: #fab005;

@@ -43,7 +43,7 @@
     }
 
     body[data-theme="dark"] #pageLoader { background: #0B0F19; }
-    body[data-theme="dark"] .loader-spinner { border-color: rgba(148,163,184,.18); border-top-color: #818CF8; }
+    body[data-theme="dark"] .loader-spinner { border-color: rgba(148,163,184,.18); border-top-color: var(--brand-400); }
 
     #pageLoader.hidden {
       opacity: 0;

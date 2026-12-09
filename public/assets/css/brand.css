@@ -1,0 +1,92 @@
+/* ==========================================================================
+   School colour layer. The Bootstrap theme (theme-default.css) is compiled with
+   a fixed primary; these rules re-point its primary colours at the --brand-*
+   palette that layouts/sections/styles.blade.php puts on :root for the
+   signed-in user's school (App\Support\BrandPalette). Generated from the
+   theme's own rules, so selectors and specificity match it exactly.
+   ========================================================================== */
+/* From core.css (Bootstrap) */
+.table-primary { --bs-table-bg: var(--brand-100); }
+.form-control:focus { box-shadow: 0 0 0.25rem 0.05rem rgba(var(--brand-rgb), 0.1); }
+.form-select:focus { box-shadow: 0 0 0.25rem 0.05rem rgba(var(--brand-rgb), 0.1); }
+.form-check-input:focus { box-shadow: 0 0 0.25rem 0.05rem rgba(var(--brand-rgb), 0.1); }
+.form-check-input:checked { background-color: rgba(var(--brand-rgb), 0.08); border-color: rgba(var(--brand-rgb), 0.08); }
+.form-check-input[type=checkbox]:indeterminate { background-color: rgba(var(--brand-rgb), 0.08); border-color: rgba(var(--brand-rgb), 0.08); }
+.dropdown-menu { --bs-dropdown-link-active-bg: rgba(var(--brand-rgb), 0.08); }
+.dropdown-menu-dark { --bs-dropdown-link-active-bg: rgba(var(--brand-rgb), 0.08); }
+.pagination { --bs-pagination-active-bg: rgba(var(--brand-rgb), 0.08); --bs-pagination-active-border-color: rgba(var(--brand-rgb), 0.08); }
+.progress, .progress-stacked { --bs-progress-bar-bg: var(--brand); }
+.list-group { --bs-list-group-active-bg: rgba(var(--brand-rgb), 0.08); --bs-list-group-active-border-color: rgba(var(--brand-rgb), 0.08); }
+.input-group:focus-within { box-shadow: 0 0 0.25rem 0.05rem rgba(var(--brand-rgb), 0.1); }
+.border-primary { border-color: var(--brand) !important; }
+/* From theme-default.css */
+.text-primary { color: var(--brand-text) !important; }
+.text-body[href]:hover { color: var(--brand-text) !important; }
+.bg-primary { background-color: var(--brand) !important; }
+.dropdown-notifications-item:not(.mark-as-read) .dropdown-notifications-read span { background-color: var(--brand); }
+.bg-label-primary { background-color: var(--brand-100) !important; color: var(--brand-text) !important; }
+.border-light-primary { border: 3px solid rgba(var(--brand-rgb), 0.08); }
+.page-item.active .page-link, .page-item.active .page-link:hover, .page-item.active .page-link:focus, .pagination li.active > a:not(.page-link), .pagination li.active > a:not(.page-link):hover, .pagination li.active > a:not(.page-link):focus { border-color: var(--brand); background-color: var(--brand); color: var(--brand-ink); box-shadow: 0 0.125rem 0.25rem rgba(var(--brand-rgb), 0.4); }
+.progress-bar { background-color: var(--brand); color: var(--brand-ink); box-shadow: 0 2px 4px 0 rgba(var(--brand-rgb), 0.4); }
+.list-group-item-primary { border-color: var(--brand); background-color: var(--brand-100); color: var(--brand-text) !important; }
+a.list-group-item-primary, button.list-group-item-primary { color: var(--brand-text); }
+a.list-group-item-primary:hover, a.list-group-item-primary:focus, button.list-group-item-primary:hover, button.list-group-item-primary:focus { border-color: var(--brand); background-color: var(--brand-200); color: var(--brand-text); }
+a.list-group-item-primary.active, button.list-group-item-primary.active { border-color: var(--brand) !important; background-color: var(--brand) !important; color: var(--brand-ink) !important; }
+.list-group-item.active, .list-group-item.active:hover, .list-group-item.active:focus { border-color: var(--brand); background-color: var(--brand); color: var(--brand-ink); }
+.alert-primary { background-color: var(--brand-100); border-color: var(--brand-200); color: var(--brand-text); }
+.alert-primary .alert-link { color: var(--brand-text); }
+.alert-primary hr { background-color: var(--brand) !important; }
+.table-primary { --bs-table-bg: var(--brand-100); }
+.btn-primary { color: var(--brand-ink); background-color: var(--brand); border-color: var(--brand); box-shadow: 0 0.125rem 0.25rem 0 rgba(var(--brand-rgb), 0.4); }
+.btn-primary:hover { color: var(--brand-ink) !important; background-color: var(--brand-hover) !important; border-color: var(--brand-hover) !important; }
+.btn-check:focus + .btn-primary, .btn-primary:focus, .btn-primary.focus { color: var(--brand-ink); background-color: var(--brand-hover); border-color: var(--brand-hover); }
+.btn-primary.disabled, .btn-primary:disabled { color: var(--brand-ink) !important; background-color: var(--brand) !important; border-color: var(--brand) !important; }
+.btn-outline-primary { color: var(--brand-text); border-color: var(--brand); }
+.btn-outline-primary:hover { color: var(--brand-ink) !important; background-color: var(--brand-hover) !important; border-color: var(--brand-hover) !important; box-shadow: 0 0.125rem 0.25rem 0 rgba(var(--brand-rgb), 0.4) !important; }
+.btn-check:focus + .btn-outline-primary, .btn-outline-primary:focus { color: var(--brand-ink); background-color: var(--brand-hover); border-color: var(--brand-hover); }
+.btn-outline-primary.disabled, .btn-outline-primary:disabled { color: var(--brand-text) !important; }
+.btn-outline-primary .badge { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn-outline-primary:hover .badge, .btn-outline-primary:focus:hover .badge, .btn-outline-primary:active .badge, .btn-outline-primary.active .badge, .show > .btn-outline-primary.dropdown-toggle .badge { color: var(--brand-text); }
+.dropdown-item:not(.disabled).active, .dropdown-item:not(.disabled):active { background-color: rgba(var(--brand-rgb), 0.08); color: var(--brand-text) !important; }
+.dropdown-menu > li:not(.disabled) > a:not(.dropdown-item):active, .dropdown-menu > li.active:not(.disabled) > a:not(.dropdown-item) { background-color: rgba(var(--brand-rgb), 0.08); color: var(--brand-text) !important; }
+.dt-button-collection .dropdown-item:not(.disabled):active { background-color: rgba(var(--brand-rgb), 0.08); }
+.nav .nav-link:hover, .nav .nav-link:focus { color: var(--brand-text); }
+.nav-pills .nav-link.active, .nav-pills .nav-link.active:hover, .nav-pills .nav-link.active:focus { background-color: var(--brand); color: var(--brand-ink); box-shadow: 0 2px 4px 0 rgba(var(--brand-rgb), 0.4); }
+.form-control:focus, .form-select:focus { border-color: var(--brand) !important; }
+.input-group:focus-within .form-control, .input-group:focus-within .input-group-text { border-color: var(--brand) !important; }
+.form-check-input:focus { border-color: var(--brand); box-shadow: 0 2px 4px 0 rgba(var(--brand-rgb), 0.4); }
+.form-check-input:checked, .form-check-input[type=checkbox]:indeterminate { background-color: var(--brand); border-color: var(--brand); box-shadow: 0 2px 4px 0 rgba(var(--brand-rgb), 0.4); }
+.custom-option.checked { border: 1px solid var(--brand); }
+.form-control:focus ~ .form-label { border-color: var(--brand); }
+.divider.divider-primary .divider-text:before, .divider.divider-primary .divider-text:after { border-color: var(--brand); }
+.navbar.bg-primary { background-color: var(--brand) !important; color: var(--brand-100); }
+.navbar.bg-primary .navbar-search-wrapper .navbar-search-icon, .navbar.bg-primary .navbar-search-wrapper .search-input { color: var(--brand-100); }
+.navbar.bg-primary .search-input-wrapper .search-input, .navbar.bg-primary .search-input-wrapper .search-toggler { background-color: var(--brand) !important; color: var(--brand-100); }
+.navbar.bg-primary .navbar-nav > .nav-link, .navbar.bg-primary .navbar-nav > .nav-item > .nav-link, .navbar.bg-primary .navbar-nav > .nav > .nav-item > .nav-link { color: var(--brand-100); }
+.navbar.bg-primary .navbar-toggler { color: var(--brand-100); }
+.navbar.bg-primary .navbar-text { color: var(--brand-100); }
+.menu.bg-primary { background-color: var(--brand) !important; color: var(--brand-100); }
+.menu.bg-primary .menu-link, .menu.bg-primary .menu-horizontal-prev, .menu.bg-primary .menu-horizontal-next { color: var(--brand-100); }
+.menu.bg-primary .menu-inner > .menu-item.menu-item-closing .menu-item.open .menu-sub, .menu.bg-primary .menu-inner > .menu-item.menu-item-closing .menu-item.open .menu-toggle { color: var(--brand-100); }
+.menu.bg-primary .menu-inner-shadow { background: linear-gradient(var(--brand) 41%, rgba(var(--brand-rgb), 0.11) 95%, rgba(var(--brand-rgb), 0)); }
+.app-brand .layout-menu-toggle { border: 7px solid var(--brand) !important; }
+.footer.bg-primary { background-color: var(--brand) !important; color: var(--brand-100); }
+.footer.bg-primary .footer-link { color: var(--brand-100); }
+.bg-primary.toast, .bg-primary.bs-toast { background-color: rgba(var(--brand-rgb), 0.85) !important; box-shadow: 0 0.25rem 1rem rgba(var(--brand-rgb), 0.4); }
+.bg-primary.toast .toast-header .btn-close, .bg-primary.bs-toast .toast-header .btn-close { background-color: var(--brand) !important; box-shadow: 0 0.1875rem 0.375rem 0 rgba(var(--brand-rgb), 0.4) !important; }
+.form-floating > .form-control:not(:-moz-placeholder-shown) ~ label { color: var(--brand-text); }
+.form-floating > .form-control:not(:-ms-input-placeholder) ~ label { color: var(--brand-text); }
+.form-floating > .form-control:focus ~ label, .form-floating > .form-control:not(:placeholder-shown) ~ label, .form-floating > .form-select ~ label { color: var(--brand-text); }
+.form-floating > .form-control:-webkit-autofill ~ label { color: var(--brand-text); }
+.svg-illustration svg { fill: var(--brand-text); }
+html:not([dir=rtl]) .border-primary, html[dir=rtl] .border-primary { border-color: var(--brand) !important; }
+a { color: var(--brand-text); }
+.fill-primary { fill: var(--brand-text); }
+.bg-menu-theme .menu-inner .menu-sub > .menu-item.active .menu-icon { color: var(--brand-text); }
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link { color: var(--brand-text); background-color: rgba(var(--brand-rgb), 0.16) !important; }
+.bg-menu-theme .menu-inner > .menu-item.active:before { background: var(--brand); }
+.bg-menu-theme .menu-sub > .menu-item.active > .menu-link:not(.menu-toggle):before { background-color: var(--brand) !important; border: 3px solid var(--brand-100) !important; }
+.app-brand .layout-menu-toggle { background-color: var(--brand); }
+/* demo.css (template leftover) paints .btn.btn-primary its own blue */
+.btn.btn-primary { background-color: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.btn.btn-primary:hover, .btn.btn-primary:focus, .btn.btn-primary.focus, .btn.btn-primary:active, .btn.btn-primary.active { background-color: var(--brand-hover); border-color: var(--brand-hover); color: var(--brand-ink); }

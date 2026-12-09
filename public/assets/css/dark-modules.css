@@ -1,0 +1,330 @@
+/* =====================================================================
+   Shared dark layer for module pages
+   ---------------------------------------------------------------------
+   Module pages (subjects, students, attendance, classes...) define their
+   colours as :root variables (--subj-surface, --att-text-primary...) and
+   have no dark styles. This file loads after every page's styles and
+   swaps those variables, plus glass.css's card/table/field tokens, to the
+   app's dark tokens when body[data-theme="dark"].
+
+   Pages with their own dark block (fees, fee structures, the reports,
+   accounting, notifications, student profile, statements) set variables
+   on html body[data-theme="dark"] or deeper; the :where() below has zero
+   specificity, so those page rules always win over this layer.
+
+   Dark tokens (same as glass.css .db dark):
+     surface #131B2C · raised rgba(148,163,184,.06/.1) · line rgba(148,163,184,.18)
+     ink #E2E8F0 · muted #94A3B8 · faint #7C8BA1 · accent #818CF8
+   Variable block generated from the views' :root declarations.
+   ===================================================================== */
+
+/* glass.css tokens: same weight as glass.css line 324, loaded later, so it wins. */
+html body[data-theme="dark"] {
+  /* glass.css shared tokens: cards, tables, fields go dark */
+  --card-fill: rgba(17, 24, 39, .72);
+  --card-fill-cap: rgba(255, 255, 255, .04);
+  --table-head: rgba(148, 163, 184, .06);
+  --table-head-solid: #151D2E;
+  --table-stripe: rgba(148, 163, 184, .03);
+  --table-hover: rgba(var(--brand-400-rgb), .08);
+  --table-active: rgba(var(--brand-400-rgb), .12);
+  --table-line: rgba(148, 163, 184, .1);
+  --field-fill: rgba(15, 23, 42, .55);
+  --field-fill-focus: rgba(15, 23, 42, .85);
+  --field-line: rgba(148, 163, 184, .2);
+  --field-line-hover: rgba(148, 163, 184, .32);
+  --field-addon: rgba(148, 163, 184, .08);
+}
+
+:where(body[data-theme="dark"]) {
+
+  /* Module variables */
+  /* att */ --att-primary-light:rgba(var(--brand-400-rgb),.16); --att-surface:#131B2C; --att-surface-secondary:rgba(148,163,184,.06); --att-surface-tertiary:rgba(148,163,184,.1); --att-border:rgba(148,163,184,.18); --att-border-light:rgba(148,163,184,.1); --att-text-primary:#E2E8F0; --att-text-secondary:#94A3B8; --att-text-muted:#7C8BA1;
+  /* ayd */ --ayd-primary-light:rgba(var(--brand-400-rgb),.16); --ayd-surface:#131B2C; --ayd-surface-secondary:rgba(148,163,184,.06); --ayd-surface-tertiary:rgba(148,163,184,.1); --ayd-border:rgba(148,163,184,.18); --ayd-border-light:rgba(148,163,184,.1); --ayd-text-primary:#E2E8F0; --ayd-text-secondary:#94A3B8; --ayd-text-muted:#7C8BA1;
+  /* ayl */ --ayl-primary-light:rgba(var(--brand-400-rgb),.16); --ayl-surface:#131B2C; --ayl-surface-secondary:rgba(148,163,184,.06); --ayl-border:rgba(148,163,184,.18); --ayl-border-light:rgba(148,163,184,.1); --ayl-text-primary:#E2E8F0; --ayl-text-secondary:#94A3B8; --ayl-text-muted:#7C8BA1;
+  /* ba */ --ba-text-primary:#E2E8F0; --ba-text-secondary:#94A3B8; --ba-text-muted:#7C8BA1; --ba-surface:#131B2C; --ba-surface-secondary:rgba(148,163,184,.06); --ba-surface-tertiary:rgba(148,163,184,.1); --ba-border:rgba(148,163,184,.18); --ba-border-light:rgba(148,163,184,.1);
+  /* be */ --be-text-primary:#E2E8F0; --be-text-secondary:#94A3B8; --be-text-muted:#7C8BA1; --be-surface:#131B2C; --be-surface-secondary:rgba(148,163,184,.06); --be-surface-tertiary:rgba(148,163,184,.1); --be-border:rgba(148,163,184,.18); --be-border-light:rgba(148,163,184,.1);
+  /* bop */ --bop-text-primary:#E2E8F0; --bop-text-secondary:#94A3B8; --bop-text-muted:#7C8BA1; --bop-surface:#131B2C; --bop-surface-secondary:rgba(148,163,184,.06); --bop-surface-tertiary:rgba(148,163,184,.1); --bop-border:rgba(148,163,184,.18); --bop-border-light:rgba(148,163,184,.1);
+  /* bu */ --bu-text-primary:#E2E8F0; --bu-text-secondary:#94A3B8; --bu-text-muted:#7C8BA1; --bu-surface:#131B2C; --bu-surface-secondary:rgba(148,163,184,.06); --bu-surface-tertiary:rgba(148,163,184,.1); --bu-border:rgba(148,163,184,.18); --bu-border-light:rgba(148,163,184,.1);
+  /* cal */ --cal-primary-light:rgba(var(--brand-400-rgb),.16); --cal-surface:#131B2C; --cal-surface-secondary:rgba(148,163,184,.06); --cal-surface-tertiary:rgba(148,163,184,.1); --cal-border:rgba(148,163,184,.18); --cal-border-light:rgba(148,163,184,.1); --cal-text-primary:#E2E8F0; --cal-text-secondary:#94A3B8; --cal-text-muted:#7C8BA1;
+  /* cay */ --cay-primary-light:rgba(var(--brand-400-rgb),.16); --cay-surface:#131B2C; --cay-surface-secondary:rgba(148,163,184,.06); --cay-border:rgba(148,163,184,.18); --cay-border-light:rgba(148,163,184,.1); --cay-text-primary:#E2E8F0; --cay-text-secondary:#94A3B8; --cay-text-muted:#7C8BA1;
+  /* cc */ --cc-bg-primary:#131B2C; --cc-bg-secondary:rgba(148,163,184,.06); --cc-bg-tertiary:rgba(148,163,184,.1); --cc-bg-elevated:#131B2C; --cc-bg-hover:rgba(148,163,184,.1); --cc-border:rgba(148,163,184,.18); --cc-border-light:rgba(148,163,184,.1); --cc-text-primary:#E2E8F0; --cc-text-secondary:#94A3B8; --cc-text-muted:#7C8BA1;
+  /* chk */ --chk-primary-light:rgba(var(--brand-400-rgb),.16); --chk-surface:#131B2C; --chk-surface-secondary:rgba(148,163,184,.06); --chk-surface-tertiary:rgba(148,163,184,.1); --chk-border:rgba(148,163,184,.18); --chk-border-light:rgba(148,163,184,.1); --chk-text-primary:#E2E8F0; --chk-text-secondary:#94A3B8; --chk-text-muted:#7C8BA1;
+  /* cls */ --cls-primary-light:rgba(var(--brand-400-rgb),.16); --cls-surface:#131B2C; --cls-surface-secondary:rgba(148,163,184,.06); --cls-surface-tertiary:rgba(148,163,184,.1); --cls-border:rgba(148,163,184,.18); --cls-border-light:rgba(148,163,184,.1); --cls-text-primary:#E2E8F0; --cls-text-secondary:#94A3B8; --cls-text-muted:#7C8BA1;
+  /* cpl */ --cpl-primary-light:rgba(var(--brand-400-rgb),.16); --cpl-surface:#131B2C; --cpl-surface-secondary:rgba(148,163,184,.06); --cpl-border:rgba(148,163,184,.18); --cpl-border-light:rgba(148,163,184,.1); --cpl-text-primary:#E2E8F0; --cpl-text-secondary:#94A3B8; --cpl-text-muted:#7C8BA1;
+  /* crp */ --crp-surface:#131B2C; --crp-surface-secondary:rgba(148,163,184,.06); --crp-surface-tertiary:rgba(148,163,184,.1); --crp-border:rgba(148,163,184,.18); --crp-border-light:rgba(148,163,184,.1); --crp-text-primary:#E2E8F0; --crp-text-secondary:#94A3B8; --crp-text-muted:#7C8BA1;
+  /* cs */ --cs-primary-light:rgba(var(--brand-400-rgb),.16); --cs-surface:#131B2C; --cs-surface-secondary:rgba(148,163,184,.06); --cs-surface-tertiary:rgba(148,163,184,.1); --cs-border:rgba(148,163,184,.18); --cs-text-primary:#E2E8F0; --cs-text-secondary:#94A3B8; --cs-text-muted:#7C8BA1;
+  /* dpt */ --dpt-primary-light:rgba(var(--brand-400-rgb),.16); --dpt-surface:#131B2C; --dpt-surface-secondary:rgba(148,163,184,.06); --dpt-border:rgba(148,163,184,.18); --dpt-border-light:rgba(148,163,184,.1); --dpt-text-primary:#E2E8F0; --dpt-text-secondary:#94A3B8; --dpt-text-muted:#7C8BA1;
+  /* ex */ --ex-text-primary:#E2E8F0; --ex-text-secondary:#94A3B8; --ex-text-muted:#7C8BA1; --ex-surface:#131B2C; --ex-surface-secondary:rgba(148,163,184,.06); --ex-border:rgba(148,163,184,.18);
+  /* fa */ --fa-primary-light:rgba(var(--brand-400-rgb),.16); --fa-surface:#131B2C; --fa-surface-secondary:rgba(148,163,184,.06); --fa-surface-tertiary:rgba(148,163,184,.1); --fa-border:rgba(148,163,184,.18); --fa-border-light:rgba(148,163,184,.1); --fa-text-primary:#E2E8F0; --fa-text-secondary:#94A3B8; --fa-text-muted:#7C8BA1;
+  /* gs */ --gs-primary-light:rgba(var(--brand-400-rgb),.16); --gs-surface:#131B2C; --gs-surface-secondary:rgba(148,163,184,.06); --gs-surface-tertiary:rgba(148,163,184,.1); --gs-border:rgba(148,163,184,.18); --gs-border-light:rgba(148,163,184,.1); --gs-border-hover:rgba(148,163,184,.28); --gs-text-primary:#E2E8F0; --gs-text-secondary:#94A3B8; --gs-text-muted:#7C8BA1; --gs-text-light:#7C8BA1;
+  /* int */ --int-primary-light:rgba(var(--brand-400-rgb),.16); --int-surface:#131B2C; --int-surface-secondary:rgba(148,163,184,.06); --int-surface-tertiary:rgba(148,163,184,.1); --int-border:rgba(148,163,184,.18); --int-border-light:rgba(148,163,184,.1); --int-text-primary:#E2E8F0; --int-text-secondary:#94A3B8; --int-text-muted:#7C8BA1; --int-surface-alt:#131B2C; --int-text:#E2E8F0; --int-text-light:#7C8BA1;
+  /* me */ --me-primary-light:rgba(var(--brand-400-rgb),.16); --me-surface:#131B2C; --me-surface-secondary:rgba(148,163,184,.06); --me-border:rgba(148,163,184,.18); --me-text-primary:#E2E8F0; --me-text-secondary:#94A3B8; --me-text-muted:#7C8BA1;
+  /* pay */ --pay-primary-light:rgba(var(--brand-400-rgb),.16); --pay-surface:#131B2C; --pay-surface-secondary:rgba(148,163,184,.06); --pay-surface-tertiary:rgba(148,163,184,.1); --pay-border:rgba(148,163,184,.18); --pay-border-light:rgba(148,163,184,.1); --pay-text-primary:#E2E8F0; --pay-text-secondary:#94A3B8; --pay-text-muted:#7C8BA1;
+  /* pld */ --pld-primary-light:rgba(var(--brand-400-rgb),.16); --pld-surface:#131B2C; --pld-surface-secondary:rgba(148,163,184,.06); --pld-surface-tertiary:rgba(148,163,184,.1); --pld-border:rgba(148,163,184,.18); --pld-border-light:rgba(148,163,184,.1); --pld-text-primary:#E2E8F0; --pld-text-secondary:#94A3B8; --pld-text-muted:#7C8BA1;
+  /* pln */ --pln-primary-light:rgba(var(--brand-400-rgb),.16); --pln-surface:#131B2C; --pln-surface-secondary:rgba(148,163,184,.06); --pln-surface-tertiary:rgba(148,163,184,.1); --pln-border:rgba(148,163,184,.18); --pln-border-light:rgba(148,163,184,.1); --pln-text-primary:#E2E8F0; --pln-text-secondary:#94A3B8; --pln-text-muted:#7C8BA1;
+  /* prm */ --prm-primary-light:rgba(var(--brand-400-rgb),.16); --prm-surface:#131B2C; --prm-surface-secondary:rgba(148,163,184,.06); --prm-surface-tertiary:rgba(148,163,184,.1); --prm-border:rgba(148,163,184,.18); --prm-border-light:rgba(148,163,184,.1); --prm-text-primary:#E2E8F0; --prm-text-secondary:#94A3B8; --prm-text-muted:#7C8BA1;
+  /* prv */ --prv-primary-light:rgba(var(--brand-400-rgb),.16); --prv-surface:#131B2C; --prv-surface-secondary:rgba(148,163,184,.06); --prv-surface-tertiary:rgba(148,163,184,.1); --prv-border:rgba(148,163,184,.18); --prv-border-light:rgba(148,163,184,.1); --prv-border-hover:rgba(148,163,184,.28); --prv-text-primary:#E2E8F0; --prv-text-secondary:#94A3B8; --prv-text-muted:#7C8BA1; --prv-text-light:#7C8BA1;
+  /* rc */ --rc-primary-light:rgba(var(--brand-400-rgb),.16); --rc-surface:#131B2C; --rc-surface-secondary:rgba(148,163,184,.06); --rc-border:rgba(148,163,184,.18); --rc-border-light:rgba(148,163,184,.1); --rc-text-primary:#E2E8F0; --rc-text-secondary:#94A3B8; --rc-text-muted:#7C8BA1;
+  /* rcp */ --rcp-primary-light:rgba(var(--brand-400-rgb),.16); --rcp-surface:#131B2C; --rcp-surface-secondary:rgba(148,163,184,.06); --rcp-border:rgba(148,163,184,.18); --rcp-text-primary:#E2E8F0; --rcp-text-secondary:#94A3B8; --rcp-text-muted:#7C8BA1;
+  /* res */ --res-primary-light:rgba(var(--brand-400-rgb),.16); --res-surface:#131B2C; --res-surface-secondary:rgba(148,163,184,.06); --res-surface-tertiary:rgba(148,163,184,.1); --res-border:rgba(148,163,184,.18); --res-border-light:rgba(148,163,184,.1); --res-text-primary:#E2E8F0; --res-text-secondary:#94A3B8; --res-text-muted:#7C8BA1;
+  /* rpt */ --rpt-primary-light:rgba(var(--brand-400-rgb),.16); --rpt-surface:#131B2C; --rpt-surface-secondary:rgba(148,163,184,.06); --rpt-surface-tertiary:rgba(148,163,184,.1); --rpt-border:rgba(148,163,184,.18); --rpt-border-light:rgba(148,163,184,.1); --rpt-text-primary:#E2E8F0; --rpt-text-secondary:#94A3B8; --rpt-text-muted:#7C8BA1;
+  /* sp */ --sp-primary-light:rgba(var(--brand-400-rgb),.16); --sp-surface:#131B2C; --sp-surface-secondary:rgba(148,163,184,.06); --sp-surface-tertiary:rgba(148,163,184,.1); --sp-border:rgba(148,163,184,.18); --sp-border-light:rgba(148,163,184,.1); --sp-text-primary:#E2E8F0; --sp-text-secondary:#94A3B8; --sp-text-muted:#7C8BA1;
+  /* srp */ --srp-surface:#131B2C; --srp-surface-secondary:rgba(148,163,184,.06); --srp-border:rgba(148,163,184,.18); --srp-border-light:rgba(148,163,184,.1); --srp-text-primary:#E2E8F0; --srp-text-secondary:#94A3B8; --srp-text-muted:#7C8BA1;
+  /* stu */ --stu-primary-light:rgba(var(--brand-400-rgb),.16); --stu-surface:#131B2C; --stu-surface-secondary:rgba(148,163,184,.06); --stu-surface-tertiary:rgba(148,163,184,.1); --stu-border:rgba(148,163,184,.18); --stu-border-light:rgba(148,163,184,.1); --stu-text-primary:#E2E8F0; --stu-text-secondary:#94A3B8; --stu-text-muted:#7C8BA1;
+  /* stuf */ --stuf-text-primary:#E2E8F0; --stuf-text-secondary:#94A3B8; --stuf-text-muted:#7C8BA1; --stuf-surface:#131B2C; --stuf-surface-secondary:rgba(148,163,184,.06); --stuf-surface-tertiary:rgba(148,163,184,.1); --stuf-border:rgba(148,163,184,.18); --stuf-border-light:rgba(148,163,184,.1);
+  /* subj */ --subj-text-primary:#E2E8F0; --subj-text-secondary:#94A3B8; --subj-text-muted:#7C8BA1; --subj-surface:#131B2C; --subj-surface-secondary:rgba(148,163,184,.06); --subj-border:rgba(148,163,184,.18);
+  /* sum */ --sum-surface:#131B2C; --sum-surface-secondary:rgba(148,163,184,.06); --sum-border:rgba(148,163,184,.18); --sum-border-light:rgba(148,163,184,.1); --sum-text-primary:#E2E8F0; --sum-text-secondary:#94A3B8; --sum-text-muted:#7C8BA1;
+  /* sync */ --sync-surface:#131B2C; --sync-border:rgba(148,163,184,.18); --sync-text:#E2E8F0; --sync-text-muted:#7C8BA1;
+  /* tch */ --tch-primary-light:rgba(var(--brand-400-rgb),.16); --tch-surface:#131B2C; --tch-surface-secondary:rgba(148,163,184,.06); --tch-surface-tertiary:rgba(148,163,184,.1); --tch-border:rgba(148,163,184,.18); --tch-border-light:rgba(148,163,184,.1); --tch-text-primary:#E2E8F0; --tch-text-secondary:#94A3B8; --tch-text-muted:#7C8BA1;
+  /* tpl */ --tpl-primary-light:rgba(var(--brand-400-rgb),.16); --tpl-surface:#131B2C; --tpl-surface-secondary:rgba(148,163,184,.06); --tpl-border:rgba(148,163,184,.18); --tpl-border-light:rgba(148,163,184,.1); --tpl-text-primary:#E2E8F0; --tpl-text-secondary:#94A3B8; --tpl-text-muted:#7C8BA1;
+}
+
+/* ---------- Generic leaks ----------
+   Everything below is scoped to html body[data-theme="dark"] so it never
+   touches light mode. D = that prefix. */
+
+/* Page titles, headings and breadcrumbs that hard-code slate ink */
+html body[data-theme="dark"] :is([class*="-page-title"], h3.page-title, .page-title),
+html body[data-theme="dark"] .content-wrapper :is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .card-title, .card-header):not([class*="text-"]) { color: #E2E8F0; }
+html body[data-theme="dark"] .breadcrumb-item,
+html body[data-theme="dark"] .breadcrumb-item a { color: #94A3B8; }
+html body[data-theme="dark"] :is(.breadcrumb-item.active, .breadcrumb .active, .breadcrumb .current) { color: #E2E8F0; }
+html body[data-theme="dark"] .breadcrumb-item + .breadcrumb-item::before { color: #64748B; }
+
+/* Card and table body text */
+html body[data-theme="dark"] .card { color: #CBD5E1; }
+html body[data-theme="dark"] :is(.text-dark, .text-body, .text-heading) { color: #E2E8F0 !important; }
+html body[data-theme="dark"] .text-muted { color: #94A3B8 !important; }
+html body[data-theme="dark"] .table { --bs-table-color: #CBD5E1; --bs-table-bg: transparent; --bs-table-striped-color: #CBD5E1; --bs-table-hover-color: #E2E8F0; --bs-table-border-color: rgba(148, 163, 184, .1); color: #CBD5E1; }
+html body[data-theme="dark"] .table > :not(caption) > * > * { color: inherit; border-bottom-color: rgba(148, 163, 184, .1); }
+html body[data-theme="dark"] :is(thead th, .table-light th, .table-light td, tr > th) { color: #94A3B8; }
+html body[data-theme="dark"] .table-light { --bs-table-bg: rgba(148, 163, 184, .06); --bs-table-color: #94A3B8; --bs-table-border-color: rgba(148, 163, 184, .1); }
+
+/* Forms: Bootstrap and the module inputs */
+html body[data-theme="dark"] :is(.form-control, .form-select, .input-group-text, [class*="-form-input"], [class*="-form-select"], [class*="-filter-select"], [class*="-search-input"], :is([class*="-input"], [class*="-filter-control"], [class*="-form-control"]):is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea)) {
+  background-color: rgba(15, 23, 42, .55);
+  border-color: rgba(148, 163, 184, .2);
+  color: #E2E8F0;
+}
+html body[data-theme="dark"] :is(.form-control, .form-select, :is([class*="-input"], [class*="-filter-control"], [class*="-form-control"]):is(input:not([type="checkbox"], [type="radio"]), select, textarea)):focus { background-color: rgba(15, 23, 42, .85); color: #F1F5F9; }
+html body[data-theme="dark"] :is(.form-control, [class*="-input"], textarea)::placeholder { color: #64748B; opacity: 1; }
+html body[data-theme="dark"] :is(.form-control, .form-select):disabled,
+html body[data-theme="dark"] .form-control[readonly] { background-color: rgba(148, 163, 184, .08); color: #94A3B8; }
+html body[data-theme="dark"] .form-select { --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); }
+html body[data-theme="dark"] select option { background: #131B2C; color: #E2E8F0; }
+html body[data-theme="dark"] :is(.form-label, .col-form-label, .form-check-label, label) { color: #CBD5E1; }
+html body[data-theme="dark"] .form-text { color: #94A3B8; }
+html body[data-theme="dark"] .form-check-input:not(:checked) { background-color: rgba(15, 23, 42, .55); border-color: rgba(148, 163, 184, .35); }
+
+/* Quiet buttons (Cancel, Save draft...): glass.css frosts them white with !important */
+html body[data-theme="dark"] .btn:is(.btn-secondary, .btn-light, .btn-white, .btn-label-secondary, .btn-outline-secondary, .btn-outline-light, .btn-outline, .btn-ghost),
+html body[data-theme="dark"] :is([class*="-btn-secondary"], [class*="-btn-light"], [class*="-btn-outline"], [class*="-btn-ghost"], [class*="-btn-cancel"], [class*="-btn-white"]) {
+  background-color: rgba(148, 163, 184, .1) !important;
+  border-color: rgba(148, 163, 184, .2) !important;
+  color: #E2E8F0 !important;
+}
+html body[data-theme="dark"] .btn:is(.btn-secondary, .btn-light, .btn-white, .btn-label-secondary, .btn-outline-secondary, .btn-outline-light, .btn-outline, .btn-ghost):is(:hover, :focus-visible, .active),
+html body[data-theme="dark"] :is([class*="-btn-secondary"], [class*="-btn-light"], [class*="-btn-outline"], [class*="-btn-ghost"], [class*="-btn-cancel"], [class*="-btn-white"]):is(:hover, :focus-visible) {
+  background-color: rgba(148, 163, 184, .18) !important;
+  border-color: rgba(148, 163, 184, .3) !important;
+  color: #F8FAFC !important;
+}
+/* Module quiet buttons (.stu-btn-secondary...): mirror glass.css's selector so the dark tint wins */
+html body[data-theme="dark"] :is([class*="-btn-secondary"], [class*="-btn-light"], [class*="-btn-outline"]:not([class*="-btn-outline-primary"], [class*="-btn-outline-success"], [class*="-btn-outline-danger"], [class*="-btn-outline-warning"], [class*="-btn-outline-info"])):not(.btn, .btn-close, [class*="-btn-white"], [class*="-btn-outline-white"], [class*="-btn-ghost"], [class*="-btn-link"]) {
+  background-color: rgba(148, 163, 184, .1) !important;
+  border-color: rgba(148, 163, 184, .2) !important;
+  color: #E2E8F0 !important;
+  box-shadow: none !important;
+}
+html body[data-theme="dark"] :is([class*="-btn-secondary"], [class*="-btn-light"], [class*="-btn-outline"]:not([class*="-btn-outline-primary"], [class*="-btn-outline-success"], [class*="-btn-outline-danger"], [class*="-btn-outline-warning"], [class*="-btn-outline-info"])):not(.btn, .btn-close, [class*="-btn-white"], [class*="-btn-outline-white"], [class*="-btn-ghost"], [class*="-btn-link"]):is(:hover, :focus-visible, .active, .show):not(:disabled, .disabled) {
+  background-color: rgba(148, 163, 184, .18) !important;
+  border-color: rgba(148, 163, 184, .3) !important;
+  color: #F8FAFC !important;
+}
+/* Outline colour buttons fill with a white padding-box in glass.css */
+html body[data-theme="dark"] .btn[class*="btn-outline-"]:not(:hover):not(.active) { background-color: transparent; }
+
+/* Light utility backgrounds */
+html body[data-theme="dark"] .content-wrapper :is(.bg-light, .bg-white, .bg-lighter, .bg-body) { background-color: rgba(148, 163, 184, .06) !important; color: #CBD5E1; }
+html body[data-theme="dark"] .content-wrapper .bg-label-secondary { background-color: rgba(148, 163, 184, .14) !important; color: #CBD5E1 !important; }
+html body[data-theme="dark"] .list-group { --bs-list-group-bg: transparent; --bs-list-group-color: #CBD5E1; --bs-list-group-border-color: rgba(148, 163, 184, .12); --bs-list-group-action-hover-bg: rgba(148, 163, 184, .08); }
+html body[data-theme="dark"] .dropdown-menu { --bs-dropdown-link-color: #CBD5E1; --bs-dropdown-link-hover-color: #F8FAFC; --bs-dropdown-link-hover-bg: rgba(148, 163, 184, .1); --bs-dropdown-header-color: #94A3B8; --bs-dropdown-divider-bg: rgba(148, 163, 184, .14); }
+html body[data-theme="dark"] .page-link { background-color: rgba(148, 163, 184, .06); border-color: rgba(148, 163, 184, .14); color: #CBD5E1; }
+html body[data-theme="dark"] .page-item.active .page-link { background-color: var(--brand-500); border-color: var(--brand-500); color: #fff; }
+html body[data-theme="dark"] hr { border-color: rgba(148, 163, 184, .16); opacity: 1; }
+
+/* Modals: glass.css kept them light because their labels were never
+   re-coloured. With the rules above they read on dark, so they go dark too. */
+html body[data-theme="dark"] .modal,
+html body[data-theme="dark"] .offcanvas,
+html body[data-theme="dark"] .swal2-popup { --glass-pop: rgba(17, 24, 39, .94); --glass-pop-tint: rgba(148, 163, 184, .05); --glass-border: rgba(148, 163, 184, .16); color: #CBD5E1; }
+html body[data-theme="dark"] :is(.modal-title, .offcanvas-title, .swal2-title, .modal h5, .modal h6) { color: #E2E8F0; }
+html body[data-theme="dark"] .swal2-html-container { color: #94A3B8; }
+html body[data-theme="dark"] :is(.modal, .offcanvas) .btn-close { filter: invert(1) grayscale(1) brightness(1.6); }
+
+/* Navbar search */
+html body[data-theme="dark"] #search-input { background-color: rgba(15, 23, 42, .55); border-color: rgba(148, 163, 184, .2); color: #E2E8F0; }
+html body[data-theme="dark"] #search-input::placeholder { color: #64748B; }
+html body[data-theme="dark"] .search-icon { color: #94A3B8; }
+html body[data-theme="dark"] .search-results-dropdown { background: rgba(17, 24, 39, .96); border-color: rgba(148, 163, 184, .16); color: #CBD5E1; }
+html body[data-theme="dark"] .search-item:hover { background: rgba(148, 163, 184, .08); }
+html body[data-theme="dark"] .search-item-title { color: #E2E8F0; }
+html body[data-theme="dark"] :is(.search-item-subtitle, .search-category) { color: #94A3B8; }
+
+/* Footer credit: page link styles can repaint it in slate */
+html body[data-theme="dark"] .sp-footer :is(.sp-footer-bottom, .sp-footer-bottom span) { color: #94A3B8; }
+html body[data-theme="dark"] .sp-footer .sp-footer-credit a { color: #E2E8F0; }
+html body[data-theme="dark"] .sp-footer .sp-footer-credit a:hover { color: var(--brand-300); }
+
+/* ---- Step 1 survey follow-ups: page cards that hard-code light colours ---- */
+/* Report cards: info card sets color:black on a transparent card */
+html body[data-theme="dark"] .rc-info-card { color: #E2E8F0; background: rgba(148,163,184,.06); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.35); }
+html body[data-theme="dark"] .rc-info-card::before { background: rgba(var(--brand-400-rgb),.06); }
+html body[data-theme="dark"] .rc-info-card :is(.rc-step-desc, .rc-info-card-desc) { color: #94A3B8; opacity: 1; }
+html body[data-theme="dark"] .rc-tips { border-top-color: rgba(148,163,184,.18); }
+html body[data-theme="dark"] .rc-tip { background: rgba(148,163,184,.1); color: #CBD5E1; }
+
+/* Exams: pastel gradient info card and white journey chips */
+html body[data-theme="dark"] .ex-info-card { background: linear-gradient(135deg, rgba(59,130,246,.1), rgba(16,185,129,.07)); border-color: rgba(96,165,250,.25); }
+html body[data-theme="dark"] .ex-info-card-title { color: #E2E8F0; }
+html body[data-theme="dark"] :is(.ex-info-text, .ex-info-text strong) { color: #CBD5E1; }
+html body[data-theme="dark"] .ex-journey-step:not(.active) { background: rgba(148,163,184,.1); color: #CBD5E1; }
+
+/* Primary-coloured text that sinks on dark */
+html body[data-theme="dark"] .subj-card-action.edit:not(:hover) { color: var(--brand-300); }
+html body[data-theme="dark"] .cls-list-item.active .cls-item-name { color: var(--brand-200); }
+
+/* glass.css tab pills and menu highlights are light-only */
+html body[data-theme="dark"] [class*="tab-btn"]:not(.btn, .nav-link):hover { background: rgba(var(--brand-400-rgb), .1) !important; }
+html body[data-theme="dark"] [class*="tab-btn"]:not(.btn, .nav-link).active {
+  background: rgba(var(--brand-400-rgb), .16) !important;
+  color: var(--brand-200) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--brand-400-rgb), .3) !important;
+}
+html body[data-theme="dark"] .dropdown-menu .dropdown-item:not(.active):not(:active):is(:hover, :focus),
+html body[data-theme="dark"] .select2-results__option--highlighted:not([aria-selected="true"]),
+html body[data-theme="dark"] .choices__list--dropdown .choices__item--selectable.is-highlighted {
+  background-color: rgba(var(--brand-400-rgb), .14) !important;
+  color: var(--brand-200) !important;
+}
+html body[data-theme="dark"] .dropdown-menu .dropdown-item:not(.active):not(:active):is(:hover, :focus) i { color: var(--brand-300); }
+html body[data-theme="dark"] .dropdown-menu .dropdown-item:active:not(.disabled) { background: rgba(var(--brand-400-rgb), .2) !important; color: var(--brand-100) !important; }
+html body[data-theme="dark"] [class*="-btn-ghost"]:not(.btn):is(:hover, :focus-visible) { background: rgba(var(--brand-400-rgb), .12) !important; color: var(--brand-200) !important; }
+html body[data-theme="dark"] .res-breadcrumb a { color: #94A3B8; }
+html body[data-theme="dark"] .res-breadcrumb a:hover { color: var(--brand-300); }
+
+/* Dashboard */
+html body[data-theme="dark"] .db-callout { background: rgba(248,113,113,.1) !important; color: #FCA5A5 !important; }
+html body[data-theme="dark"] .db-callout[style*="fff7e6"] { background: rgba(251,191,36,.1) !important; color: #FCD34D !important; }
+html body[data-theme="dark"] .db-tl-seg-label { color: #94A3B8; }
+html body[data-theme="dark"] .db-tl-seg { background: rgba(var(--brand-400-rgb), .28); box-shadow: 0 0 0 2px #131B2C; }
+html body[data-theme="dark"] .db-tl-seg.is-current { background: var(--brand-400); }
+html body[data-theme="dark"] .db-tl-seg.is-current .db-tl-seg-label { color: var(--brand-200); }
+html body[data-theme="dark"] .db-tl-gap { background: repeating-linear-gradient(135deg, rgba(251, 191, 36, .22) 0 4px, rgba(251, 191, 36, .08) 4px 8px); }
+html body[data-theme="dark"] .db-tl-gap-label { color: #FCD34D; }
+html body[data-theme="dark"] .db-tl-today { background: #E2E8F0; }
+
+/* ── Step 2: solid fills and accent text ─────────────────────────────── */
+
+/* White on #12b886 is 2.5:1. A deeper emerald keeps the meaning and reads at 5.5:1. */
+html body[data-theme="dark"] [class*="-btn-success"]:not(.btn) {
+  background: #047857 !important;
+  border-color: #047857 !important;
+  color: #fff !important;
+}
+html body[data-theme="dark"] [class*="-btn-success"]:not(.btn):is(:hover, :focus-visible) {
+  background: #065F46 !important;
+  border-color: #065F46 !important;
+}
+
+/* Status pills on detail panels: tinted, not solid */
+html body[data-theme="dark"] [class*="-detail-status"].active {
+  background: rgba(52, 211, 153, .16) !important;
+  color: #6EE7B7 !important;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .28);
+}
+html body[data-theme="dark"] [class*="-detail-status"].inactive {
+  background: rgba(248, 113, 113, .16) !important;
+  color: #FCA5A5 !important;
+  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, .28);
+}
+
+/* Solid green class avatar on /attendance */
+html body[data-theme="dark"] .att-class-avatar {
+  background: rgba(52, 211, 153, .16) !important;
+  color: #6EE7B7 !important;
+}
+
+/* Primary blue used as text sits at 3:1 on the dark surface */
+html body[data-theme="dark"] .stu-form-step .step-label,
+html body[data-theme="dark"] .pln-overview-stat-value.primary,
+html body[data-theme="dark"] .ba-selection-info strong,
+html body[data-theme="dark"] .att-stat-value.rate {
+  color: var(--brand-300) !important;
+}
+
+/* Bulk fee adjustments: header buttons were a white box on the gradient */
+html body[data-theme="dark"] .ba-header-btn {
+  background: rgba(148, 163, 184, .1);
+  color: #E2E8F0;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .18);
+}
+html body[data-theme="dark"] .ba-header-btn:hover { background: rgba(148, 163, 184, .16); }
+
+/* Access pages (profile/users/roles/permissions): the dark teal button is a light fill,
+   so it needs dark ink; glass.css forces #fff with !important */
+html body[data-theme="dark"] .acc-btn.acc-btn-primary:not(:disabled):not(:hover):not(:focus-visible) { color: #0B1514 !important; }
+/* Deeper rose so white text clears 4.5:1 across the whole gradient */
+html body[data-theme="dark"] .acc-btn.acc-btn-danger { --btn-g: linear-gradient(115deg, #E11D48 0%, #BE123C 50%, #9F1239 100%); --btn-glow: 225, 29, 72; --btn-ink: #FDA4AF; }
+
+/* select2 single/multiple boxes stay white in dark mode */
+html body[data-theme="dark"] .select2-container--default .select2-selection {
+  background-color: rgba(148, 163, 184, .08) !important;
+  border-color: rgba(148, 163, 184, .22) !important;
+  color: #E2E8F0 !important;
+}
+html body[data-theme="dark"] .select2-container--default .select2-selection__rendered { color: #E2E8F0 !important; }
+html body[data-theme="dark"] .select2-container--default .select2-selection__placeholder { color: #94A3B8 !important; }
+html body[data-theme="dark"] .select2-container--default .select2-selection__arrow b { border-top-color: #94A3B8 !important; }
+html body[data-theme="dark"] .select2-container--default.select2-container--focus .select2-selection,
+html body[data-theme="dark"] .select2-container--default.select2-container--open .select2-selection { border-color: rgba(var(--brand-400-rgb), .55) !important; }
+html body[data-theme="dark"] .select2-dropdown { background-color: #131B2C !important; border-color: rgba(148, 163, 184, .22) !important; color: #E2E8F0; }
+html body[data-theme="dark"] .select2-search__field { background-color: rgba(148, 163, 184, .08) !important; border-color: rgba(148, 163, 184, .22) !important; color: #E2E8F0 !important; }
+
+/* ── Modals (open state), surveyed 2026-11-26 ───────────────────────── */
+/* Primary-blue numbers and titles inside modals */
+html body[data-theme="dark"] .cal-modal-stat-value.primary,
+html body[data-theme="dark"] .ex-modal-info-title { color: var(--brand-300) !important; }
+/* Exams: info card was a light blue-violet gradient */
+html body[data-theme="dark"] .ex-modal-info { background: rgba(var(--brand-400-rgb), .10) !important; border-color: rgba(var(--brand-400-rgb), .25) !important; }
+html body[data-theme="dark"] .ex-modal-info-text { color: #CBD5E1 !important; }
+/* Fees + fees structures: info boxes kept dark-blue body text */
+html body[data-theme="dark"] .sp-info-box p, html body[data-theme="dark"] .sp-info-box li,
+html body[data-theme="dark"] .sp-info-box strong,
+html body[data-theme="dark"] .fs-info-box p, html body[data-theme="dark"] .fs-info-box li,
+html body[data-theme="dark"] .fs-info-box strong { color: #BFDBFE !important; }
+/* Fees structures: "Enable fee breakdown" toggle row stayed #f8f9fa */
+html body[data-theme="dark"] .fs-component-toggle { background: rgba(148, 163, 184, .08) !important; border-color: rgba(148, 163, 184, .18) !important; }
+html body[data-theme="dark"] .fs-component-toggle, html body[data-theme="dark"] .fs-component-toggle label,
+html body[data-theme="dark"] .fs-component-toggle span { color: #E2E8F0 !important; }
+/* Subjects + grading scales seed modals: inline cream warning box */
+html body[data-theme="dark"] .modal [style*="#fff8e6"] { background: rgba(245, 158, 11, .10) !important; border-color: rgba(245, 158, 11, .35) !important; color: #FDE68A !important; }
+html body[data-theme="dark"] .modal [style*="#fff8e6"] * { color: #FDE68A !important; }
+/* Subjects seed modal: inline primary badges */
+html body[data-theme="dark"] .subj-badge[style*="--subj-primary"] { background: rgba(var(--brand-400-rgb), .16) !important; color: var(--brand-200) !important; }
+/* Subjects delete modal: coral header under light title (2.7:1) */
+html body[data-theme="dark"] .modal-header[style*="--subj-danger"] { background: #B91C1C !important; }
+html body[data-theme="dark"] .modal-header[style*="--subj-danger"] .modal-title,
+html body[data-theme="dark"] .modal-header[style*="--subj-danger"] .btn-close { color: #fff !important; }
+/* Students bulk deactivate: white on amber (1.9:1) */
+html body[data-theme="dark"] .stu-btn[style*="--stu-warning"] { color: #1C1305 !important; }
+/* Access pages: disabled teal primary also takes dark ink */
+html body[data-theme="dark"] .acc-btn.acc-btn-primary:disabled { color: #0B1514 !important; }
+/* Bootstrap info alerts (terms quick settings) */
+html body[data-theme="dark"] .alert-info, html body[data-theme="dark"] .alert-info strong { color: #93C5FD !important; }
+html body[data-theme="dark"] .alert-info { background-color: rgba(59, 130, 246, .12) !important; border-color: rgba(59, 130, 246, .3) !important; }
+/* Grading scales delete: same deeper rose as .acc-btn-danger (white ≥ 4.7:1) */
+html body[data-theme="dark"] .gs-btn.gs-btn-danger { --btn-g: linear-gradient(115deg, #E11D48 0%, #BE123C 50%, #9F1239 100%); --btn-glow: 225, 29, 72; }
+/* Students filter badge: light mode uses dark amber ink; keep the bright amber on dark */
+html body[data-theme="dark"] .stu-filter-badge-warning { color: #FCD34D !important; }

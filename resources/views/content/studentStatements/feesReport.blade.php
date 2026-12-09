@@ -120,8 +120,8 @@
       --st-rule: #e2e8f0;
       --st-rule-strong: #cbd5e1;
       --st-band: #f8fafc;
-      --st-accent: #4f46e5;
-      --st-accent-soft: #eef2ff;
+      --st-accent: var(--brand);
+      --st-accent-soft: var(--brand-50);
       --st-due: #b91c1c;
       --st-due-soft: #fef2f2;
       --st-ok: #15803d;
@@ -139,8 +139,8 @@
       --st-rule: #334155;
       --st-rule-strong: #475569;
       --st-band: #172033;
-      --st-accent: #a5b4fc;
-      --st-accent-soft: rgba(129, 140, 248, .14);
+      --st-accent: var(--brand-300);
+      --st-accent-soft: rgba(var(--brand-400-rgb), .14);
       --st-due: #fca5a5;
       --st-due-soft: rgba(248, 113, 113, .12);
       --st-ok: #86efac;
@@ -177,8 +177,8 @@
     .st-term-picker option { color: #1e293b; }
     .sp-page-header .sp-btn { transition: transform 160ms ease-out, background-color 160ms ease; }
     .sp-page-header .sp-btn:active { transform: scale(.97); }
-    .sp-page-header .st-btn-solid { background: #fff; color: #4338ca; border-color: #fff; }
-    .sp-page-header .st-btn-solid:hover { background: #eef2ff; color: #3730a3; }
+    .sp-page-header .st-btn-solid { background: #fff; color: var(--brand-700); border-color: #fff; }
+    .sp-page-header .st-btn-solid:hover { background: var(--brand-50); color: var(--brand-800); }
 
     /* ---------- Toolbar row under the header ---------- */
     .st-toolbar {

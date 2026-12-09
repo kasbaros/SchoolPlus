@@ -392,7 +392,7 @@
 
     .cs-not-taking { color: #94a3b8; cursor: help; }
     .cs-division-badge.div-incomplete { background: #f1f5f9; color: #64748b; }
-    .cs-division-badge.div-points { background: #eef2ff; color: #4338ca; white-space: nowrap; }
+    .cs-division-badge.div-points { background: var(--brand-50); color: var(--brand-700); white-space: nowrap; }
     .cs-division-badge.div-1 {
       background: #dcfce7;
       color: #166534;

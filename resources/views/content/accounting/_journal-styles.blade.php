@@ -17,7 +17,7 @@
     --jnl-warning: #b45309; --jnl-warning-soft: rgba(245, 158, 11, .12);
     --jnl-void: #6b7280; --jnl-void-soft: rgba(107, 114, 128, .1);
     --jnl-debit: #0d9488;
-    --jnl-credit: #6366f1;
+    --jnl-credit: var(--brand-500);
     --jnl-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
     --jnl-ease: cubic-bezier(.23, 1, .32, 1);
     --jnl-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -120,7 +120,7 @@
     --jnl-warning: #FBBF24; --jnl-warning-soft: rgba(251, 191, 36, .1);
     --jnl-void: #9ca3af; --jnl-void-soft: rgba(156, 163, 175, .12);
     --jnl-debit: #2dd4bf;
-    --jnl-credit: #818cf8;
+    --jnl-credit: var(--brand-400);
     --jnl-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
   }
   html body[data-theme="dark"] .jnl .jnl-card.jnl-card { backdrop-filter: blur(14px); background: var(--jnl-surface) !important; border-color: var(--jnl-border) !important; }
@@ -145,8 +145,8 @@
 
   /* Kit bridge: the page accent follows the app's indigo --tk-primary,
      dialogs included (they sit outside .sp-page). */
-  body .jnl, body .jnl-dialog { --jnl-primary: #4f46e5; --jnl-primary-hover: #4338ca; --jnl-primary-soft: rgba(79, 70, 229, .08); }
-  html body[data-theme="dark"] .jnl, html body[data-theme="dark"] .jnl-dialog { --jnl-primary: #a5b4fc; --jnl-primary-hover: #c7d2fe; --jnl-primary-soft: rgba(129, 140, 248, .14); }
+  body .jnl, body .jnl-dialog { --jnl-primary: var(--brand); --jnl-primary-hover: var(--brand-700); --jnl-primary-soft: rgba(var(--brand-rgb), .08); }
+  html body[data-theme="dark"] .jnl, html body[data-theme="dark"] .jnl-dialog { --jnl-primary: var(--brand-300); --jnl-primary-hover: var(--brand-200); --jnl-primary-soft: rgba(var(--brand-400-rgb), .14); }
   .sp-page.jnl-hub { max-width: none; }
   .jnl-hub .sp-title .jnl-no { font-family: var(--jnl-mono); letter-spacing: 0; }
   .jnl-hub .sp-title .jnl-status { font-size: .78rem; vertical-align: middle; }

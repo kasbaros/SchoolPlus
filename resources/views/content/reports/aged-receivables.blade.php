@@ -400,7 +400,7 @@
     html body[data-theme="dark"] .ar-quick-btn.active { background: var(--ar-primary) !important; border-color: var(--ar-primary) !important; color: #fff !important; }
     html body[data-theme="dark"] .ar-quick-btn[style*="#c2410c"] { color: #FB923C !important; }
     html body[data-theme="dark"] .ar-bulk-actions { background: rgba(59,91,219,.14); border-color: rgba(116,143,252,.35); }
-    html body[data-theme="dark"] .ar-bulk-info { color: #A5B4FC; }
+    html body[data-theme="dark"] .ar-bulk-info { color: var(--brand-300); }
     html body[data-theme="dark"] .ar-table :is(th, td) { background: transparent; border-color: rgba(148,163,184,.12); }
     html body[data-theme="dark"] .ar-table th { background: rgba(30,41,59,.92); color: #94A3B8; }
     html body[data-theme="dark"] .ar-table td { color: #CBD5E1; }

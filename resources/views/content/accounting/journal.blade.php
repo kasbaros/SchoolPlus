@@ -51,7 +51,7 @@
     .jnl-acct { display: flex; align-items: baseline; gap: .4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
     .jnl-acct-side { flex: none; width: 1.1rem; font-size: .66rem; font-weight: 700; text-align: center; border-radius: 4px; line-height: 1.1rem; }
     .jnl-acct-side.is-dr { background: var(--jnl-primary-soft); color: var(--jnl-debit); }
-    .jnl-acct-side.is-cr { background: rgba(99, 102, 241, .1); color: var(--jnl-credit); }
+    .jnl-acct-side.is-cr { background: rgba(var(--brand-500-rgb), .1); color: var(--jnl-credit); }
     .jnl-acct-name { overflow: hidden; text-overflow: ellipsis; color: var(--jnl-text-2); }
     .jnl-acct-more { font-size: .74rem; color: var(--jnl-text-3); padding-left: 1.5rem; }
     .jnl-by { font-size: .78rem; color: var(--jnl-text-3); white-space: nowrap; }

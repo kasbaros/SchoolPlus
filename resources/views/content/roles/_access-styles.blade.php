@@ -1,10 +1,10 @@
 {{-- Shared look for the access pages (Users, Roles, Permissions, Profile). Accent and surfaces follow the SP kit tokens. --}}
 <style>
   :root {
-    --acc-primary: #4f46e5;
-    --acc-primary-hover: #4338ca;
-    --acc-primary-soft: rgba(79, 70, 229, 0.08);
-    --acc-primary-ring: rgba(79, 70, 229, 0.22);
+    --acc-primary: var(--brand);
+    --acc-primary-hover: var(--brand-700);
+    --acc-primary-soft: rgba(var(--brand-rgb), 0.08);
+    --acc-primary-ring: rgba(var(--brand-rgb), 0.22);
     --acc-danger: #dc2626;
     --acc-danger-soft: rgba(220, 38, 38, 0.08);
     --acc-warning: #b45309;
@@ -28,10 +28,10 @@
   }
 
   body[data-theme="dark"] {
-    --acc-primary: #a5b4fc;
-    --acc-primary-hover: #c7d2fe;
-    --acc-primary-soft: rgba(129, 140, 248, 0.14);
-    --acc-primary-ring: rgba(129, 140, 248, 0.3);
+    --acc-primary: var(--brand-300);
+    --acc-primary-hover: var(--brand-200);
+    --acc-primary-soft: rgba(var(--brand-400-rgb), 0.14);
+    --acc-primary-ring: rgba(var(--brand-400-rgb), 0.3);
     --acc-danger: #f87171;
     --acc-danger-soft: rgba(248, 113, 113, 0.14);
     --acc-warning: #fbbf24;

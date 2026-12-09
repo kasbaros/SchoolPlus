@@ -41,7 +41,7 @@
     --coa-warning: #b45309; --coa-warning-soft: rgba(245, 158, 11, .12);
     --coa-t-asset: #0d9488;
     --coa-t-liability: #d97706;
-    --coa-t-equity: #6366f1;
+    --coa-t-equity: var(--brand-500);
     --coa-t-income: #0284c7;
     --coa-t-expense: #db2777;
     --coa-guide: #dfe3e8;
@@ -232,7 +232,7 @@
     --coa-warning: #FBBF24; --coa-warning-soft: rgba(251, 191, 36, .1);
     --coa-t-asset: #2dd4bf;
     --coa-t-liability: #fbbf24;
-    --coa-t-equity: #818cf8;
+    --coa-t-equity: var(--brand-400);
     --coa-t-income: #38bdf8;
     --coa-t-expense: #f472b6;
     --coa-guide: rgba(148, 163, 184, .28);
@@ -253,8 +253,8 @@
 
   /* Kit bridge: the page accent follows the app's indigo --tk-primary,
      dialogs included (they sit outside .sp-page). */
-  body .coa, body .coa-dialog { --coa-primary: #4f46e5; --coa-primary-hover: #4338ca; --coa-primary-soft: rgba(79, 70, 229, .08); }
-  html body[data-theme="dark"] .coa, html body[data-theme="dark"] .coa-dialog { --coa-primary: #a5b4fc; --coa-primary-hover: #c7d2fe; --coa-primary-soft: rgba(129, 140, 248, .14); }
+  body .coa, body .coa-dialog { --coa-primary: var(--brand); --coa-primary-hover: var(--brand-700); --coa-primary-soft: rgba(var(--brand-rgb), .08); }
+  html body[data-theme="dark"] .coa, html body[data-theme="dark"] .coa-dialog { --coa-primary: var(--brand-300); --coa-primary-hover: var(--brand-200); --coa-primary-soft: rgba(var(--brand-400-rgb), .14); }
   .sp-page.coa-hub { max-width: none; }
 </style>
 

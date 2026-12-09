@@ -35,9 +35,9 @@
   .cls-att.mid { color: var(--tk-warn); }
   .cls-att.low { color: var(--tk-bad); }
   .cls-hub .sp-num.is-empty { font-size: 1rem; font-weight: 600; color: var(--tk-ink-3); }
-  .cls-hub .sp-key .m { background: #4f46e5; }
+  .cls-hub .sp-key .m { background: var(--brand); }
   .cls-hub .sp-key .f { background: #0d9488; }
-  body[data-theme="dark"] .cls-hub .sp-key .m { background: #818cf8; }
+  body[data-theme="dark"] .cls-hub .sp-key .m { background: var(--brand-400); }
   body[data-theme="dark"] .cls-hub .sp-key .f { background: #2dd4bf; }
 
   /* Tabs: same look as the kit's segmented control, as real buttons */
@@ -71,9 +71,9 @@
   .cls-today .row { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: .6rem; }
   .cls-meter { height: 6px; border-radius: 3px; background: var(--tk-surface-2); overflow: hidden; }
   .cls-meter span { display: block; height: 100%; border-radius: 3px; }
-  .cls-meter .m { background: #4f46e5; }
+  .cls-meter .m { background: var(--brand); }
   .cls-meter .f { background: #0d9488; }
-  body[data-theme="dark"] .cls-meter .m { background: #818cf8; }
+  body[data-theme="dark"] .cls-meter .m { background: var(--brand-400); }
   body[data-theme="dark"] .cls-meter .f { background: #2dd4bf; }
   .cls-meter .p { background: var(--tk-primary); }
   .cls-subjects { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; font-size: .8125rem; }

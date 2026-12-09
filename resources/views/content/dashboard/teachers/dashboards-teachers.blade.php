@@ -611,7 +611,7 @@
                       <div class="apexcharts-tooltip-title"
                            style="font-family: Helvetica, Arial, sans-serif; font-size: 12px;"></div>
                       <div class="apexcharts-tooltip-series-group" style="order: 1;"><span
-                          class="apexcharts-tooltip-marker" style="background-color: rgb(105, 108, 255);"></span>
+                          class="apexcharts-tooltip-marker" style="background-color: rgb(var(--brand-rgb));"></span>
                         <div class="apexcharts-tooltip-text"
                              style="font-family: Helvetica, Arial, sans-serif; font-size: 12px;">
                           <div class="apexcharts-tooltip-y-group"><span

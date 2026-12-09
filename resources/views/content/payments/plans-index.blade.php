@@ -167,7 +167,7 @@
     .ppl-new { margin-left: auto; }
     .ppl-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tk-ink-3, #6b7480); white-space: nowrap; }
     .ppl-table td { vertical-align: top; color: var(--tk-ink-2, #4b5563); }
-    .ppl-table a.ppl-name { font-weight: 600; color: var(--tk-primary, #4f46e5); }
+    .ppl-table a.ppl-name { font-weight: 600; color: var(--tk-primary, var(--brand-text)); }
     .ppl-table a.ppl-name:hover { text-decoration: underline; }
     .ppl-sub { display: block; font-size: .8125rem; color: var(--tk-ink-3, #6b7480); white-space: nowrap; }
     .ppl-late { color: var(--tk-bad, #b91c1c); }

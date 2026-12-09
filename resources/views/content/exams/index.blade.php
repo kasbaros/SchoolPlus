@@ -5,9 +5,9 @@
 @section('vendor-style')
   <style>
     :root {
-      --ex-primary: #6366f1;
-      --ex-primary-soft: rgba(99, 102, 241, 0.1);
-      --ex-primary-hover: #4f46e5;
+      --ex-primary: var(--brand-500);
+      --ex-primary-soft: rgba(var(--brand-500-rgb), 0.1);
+      --ex-primary-hover: var(--brand);
       --ex-success: #10b981;
       --ex-success-soft: rgba(16, 185, 129, 0.1);
       --ex-danger: #ef4444;
@@ -605,7 +605,7 @@
     /* Modal Info Box */
     .ex-modal-info {
       background: linear-gradient(135deg, #eff6ff 0%, #faf5ff 100%);
-      border: 1px solid #c7d2fe;
+      border: 1px solid var(--brand-200);
       border-radius: var(--ex-radius-sm);
       padding: 16px;
       margin-bottom: 20px;

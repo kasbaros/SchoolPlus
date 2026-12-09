@@ -52,7 +52,7 @@
   .bfa-adj:active { transform: scale(.985); }
   .bfa-adj input { position: absolute; opacity: 0; pointer-events: none; }
   .bfa-adj:has(input:focus-visible) { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
-  .bfa-adj:has(input:checked) { border-color: var(--tk-primary); box-shadow: 0 0 0 1px var(--tk-primary), 0 6px 16px -8px rgba(79, 70, 229, .35); }
+  .bfa-adj:has(input:checked) { border-color: var(--tk-primary); box-shadow: 0 0 0 1px var(--tk-primary), 0 6px 16px -8px rgba(var(--brand-rgb), .35); }
   .bfa-kind { display: inline-flex; align-items: center; gap: .25rem; justify-self: start; height: 20px; padding: 0 .45rem; border-radius: 6px; font-size: .6875rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
   .bfa-kind i { font-size: .85rem; }
   .bfa-kind.charge { background: var(--bfa-charge-soft); color: var(--bfa-charge); }

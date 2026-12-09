@@ -1420,7 +1420,7 @@
       width: 1.05rem;
       height: 1.05rem;
       flex-shrink: 0;
-      accent-color: var(--bs-primary, #696cff);
+      accent-color: var(--bs-primary, var(--brand-500));
     }
 
     .cpl-form-row-3 {

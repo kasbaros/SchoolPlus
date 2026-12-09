@@ -15,7 +15,7 @@
   .asg-todo { display: grid; gap: .6rem; }
   .asg-todo > h2 { margin: 0; font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); }
   .asg-todo .lvl-badge { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; background: var(--tk-primary-soft); color: var(--tk-primary-strong); }
-  body[data-theme="dark"] .asg-todo .lvl-badge { color: #c7d2fe; }
+  body[data-theme="dark"] .asg-todo .lvl-badge { color: var(--brand-200); }
   @media (max-width: 575.98px) { .asg-todo .sp-row .sp-pill.warn { display: inline-flex; } }
 
   .asg-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1rem; align-items: start; }
