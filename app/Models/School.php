@@ -32,6 +32,12 @@ class School extends Model
     'address' => 'N/A',
   ];
 
+  /** Public URL of the school's badge, or null. */
+  public function getLogoUrlAttribute(): ?string
+  {
+    return $this->logo ? asset('storage/' . $this->logo) : null;
+  }
+
   protected static function booted(): void
   {
     static::creating(function ($school) {

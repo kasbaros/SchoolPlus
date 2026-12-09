@@ -6,6 +6,9 @@
   $vars = \App\Support\BrandPalette::vars($current);
   $styleOf = fn (array $v) => collect($v)->map(fn ($val, $k) => "{$k}: {$val}")->implode('; ');
   $presetName = array_search($current, $presets, true);
+  $logoUrl = $school->logo_url;
+  $wm = $school->logo_watermark ?? 'faint';
+  $initials = collect(preg_split('/\s+/', trim($school->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
 @endphp
 
 @section('page-style')
@@ -79,6 +82,31 @@
   .bp-progress span { display: block; height: 100%; width: 62%; background: var(--brand); border-radius: inherit; }
   .bp-muted { color: var(--bp-muted); }
   .br-preview-note { font-size: .78rem; color: var(--tk-muted, #64748B); margin: .75rem 0 0; }
+  .br-col { display: grid; gap: 1.25rem; min-width: 0; }
+  .br-logo { display: flex; gap: 1rem; align-items: center; }
+  .br-logo-tile { width: 6.5rem; height: 6.5rem; flex: none; border-radius: 1rem; display: grid; place-items: center; overflow: hidden;
+    background-color: #fff; background-image: linear-gradient(45deg, rgba(15,23,42,.05) 25%, transparent 25%, transparent 75%, rgba(15,23,42,.05) 75%), linear-gradient(45deg, rgba(15,23,42,.05) 25%, transparent 25%, transparent 75%, rgba(15,23,42,.05) 75%);
+    background-size: 14px 14px; background-position: 0 0, 7px 7px; box-shadow: inset 0 0 0 1px rgba(15,23,42,.1); }
+  .br-logo-tile img { max-width: 86%; max-height: 86%; object-fit: contain; }
+  .br-logo-empty { font-weight: 700; font-size: 1.6rem; letter-spacing: .02em; color: #94A3B8; }
+  .br-logo-tile.is-empty { background: rgba(15,23,42,.03); border: 1.5px dashed rgba(15,23,42,.18); box-shadow: none; }
+  body[data-theme="dark"] .br-logo-tile.is-empty { background: rgba(226,232,240,.04); border-color: rgba(226,232,240,.2); }
+  .br-logo-side { display: grid; gap: .5rem; min-width: 0; }
+  .br-logo-side .br-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .br-logo-side small { color: var(--tk-muted, #64748B); font-size: .75rem; line-height: 1.4; }
+  .br-file-name { font-size: .78rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14rem; }
+  .br-seg { display: inline-flex; padding: .2rem; border-radius: .7rem; background: rgba(15,23,42,.05); box-shadow: inset 0 0 0 1px rgba(15,23,42,.08); }
+  body[data-theme="dark"] .br-seg { background: rgba(226,232,240,.05); box-shadow: inset 0 0 0 1px rgba(226,232,240,.1); }
+  .br-seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .br-seg label { padding: .35rem .9rem; border-radius: .5rem; font-size: .8rem; font-weight: 600; cursor: pointer; color: var(--tk-muted, #64748B); transition: background-color 150ms ease, color 150ms ease; }
+  .br-seg input:checked + label { background: var(--bp-card, #fff); color: var(--brand-text); box-shadow: 0 1px 2px rgba(15,23,42,.12), 0 0 0 1px rgba(15,23,42,.06); }
+  body[data-theme="dark"] .br-seg input:checked + label { background: rgba(226,232,240,.12); }
+  .br-seg input:focus-visible + label { outline: 2px solid var(--brand-text); outline-offset: 1px; }
+  .br-seg input:disabled + label { cursor: not-allowed; opacity: .5; }
+  .bp-main { position: relative; }
+  .bp-wm { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--bp-wm-img) center / 62% no-repeat; mix-blend-mode: multiply; opacity: var(--bp-wm-o, 0); }
+  .bp.is-dark .bp-wm { filter: grayscale(1) invert(1); mix-blend-mode: screen; }
+  .bp-main > .bp-card { position: relative; }
   .br-dirty { display: none; font-size: .78rem; font-weight: 600; color: #B45309; }
   .br-dirty.show { display: inline; }
   body[data-theme="dark"] .br-dirty { color: #FBBF24; }
@@ -90,6 +118,50 @@
   lede="Pick one colour and SchoolPlus builds every shade from it. Everyone at {{ $school->name }} sees it, in light and dark mode." />
 
 <div class="br-grid">
+ <div class="br-col">
+  <x-sp.box title="School badge" id="brLogoH">
+    <div class="br-logo">
+      <div class="br-logo-tile {{ $logoUrl ? '' : 'is-empty' }}" id="brLogoTile">
+        @if ($logoUrl)
+          <img src="{{ $logoUrl }}" alt="{{ $school->name }} badge">
+        @else
+          <span class="br-logo-empty" aria-hidden="true">{{ $initials }}</span>
+        @endif
+      </div>
+      <div class="br-logo-side">
+        <form method="POST" action="{{ route('settings.branding.logo') }}" enctype="multipart/form-data" id="brLogoForm" class="br-row">
+          @csrf
+          <input type="file" name="logo" id="brLogoFile" class="d-none" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+          <label for="brLogoFile" class="btn btn-sm btn-outline-primary mb-0"><i class="bx bx-upload me-1"></i>{{ $logoUrl ? 'Replace' : 'Upload badge' }}</label>
+          <button type="submit" class="btn btn-sm btn-primary d-none" id="brLogoSave"><i class="bx bx-check me-1"></i>Save badge</button>
+          @if ($logoUrl)
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="brLogoRemove"><i class="bx bx-trash me-1"></i>Remove</button>
+          @endif
+        </form>
+        <span class="br-file-name d-none" id="brLogoName"></span>
+        @error('logo')<div class="text-danger small" role="alert">{{ $message }}</div>@enderror
+        <div class="text-danger small d-none" id="brLogoErr" role="alert"></div>
+        <small>A PNG with a clear background looks best. JPG and WebP work too, up to 2 MB. Report cards use it as well.</small>
+      </div>
+    </div>
+    @if ($logoUrl)
+      <form method="POST" action="{{ route('settings.branding.logo.remove') }}" id="brLogoRemoveForm" class="d-none">@csrf @method('DELETE')</form>
+    @endif
+
+    <p class="br-sub">Faded behind every page</p>
+    <form method="POST" action="{{ route('settings.branding.watermark') }}" id="brWmForm">
+      @csrf
+      @method('PUT')
+      <div class="br-seg" role="radiogroup" aria-label="Show the badge behind pages">
+        @foreach ($watermarks as $key => $label)
+          <input type="radio" name="logo_watermark" id="brWm-{{ $key }}" value="{{ $key }}" @checked($wm === $key) @disabled(!$logoUrl)>
+          <label for="brWm-{{ $key }}">{{ $label }}</label>
+        @endforeach
+      </div>
+      <small class="d-block mt-2 text-muted">{{ $logoUrl ? 'Everyone at the school sees it, in light and dark mode. It sits faintly over the page, never covers menus or buttons, and never prints.' : 'Upload a badge first.' }}</small>
+    </form>
+  </x-sp.box>
+
   <x-sp.box title="Pick a colour" id="brPickH">
     <form method="POST" action="{{ route('settings.branding.update') }}" id="brForm">
       @csrf
@@ -157,6 +229,7 @@
       @endif
     </p>
   </x-sp.box>
+ </div>
 
   <x-sp.box title="Preview" id="brPrevH">
     <div class="br-previews">
@@ -177,6 +250,7 @@
               <span><i class="bx bx-book"></i>Classes</span>
             </div>
             <div class="bp-main">
+              <div class="bp-wm" aria-hidden="true"></div>
               <div class="bp-card">
                 <div class="bp-tabs"><span class="on">Statement</span><span>Payments</span><span>Profile</span></div>
                 <div class="bp-row"><strong>Nakato Sarah</strong><span class="bp-badge">P5 Blue</span></div>
@@ -256,6 +330,55 @@
   hex.addEventListener('input', function () { choose(hex.value, 'hex'); });
   hex.addEventListener('blur', function () { var v = norm(hex.value); if (v) hex.value = v; });
   presets.forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.hex, 'preset'); }); });
+
+  // ---- Badge ----
+  var wmOpacity = { off: 0, faint: .05, soft: .085 };
+  var wmMain = document.querySelectorAll('.bp-wm');
+  var logoUrl = @json($logoUrl);
+  function paintWm() {
+    var picked = document.querySelector('input[name="logo_watermark"]:checked');
+    var level = picked ? picked.value : 'faint';
+    wmMain.forEach(function (el) {
+      el.style.setProperty('--bp-wm-img', logoUrl ? 'url("' + logoUrl + '")' : 'none');
+      el.style.setProperty('--bp-wm-o', logoUrl ? wmOpacity[level] : 0);
+    });
+  }
+  paintWm();
+
+  var file = document.getElementById('brLogoFile');
+  var tile = document.getElementById('brLogoTile');
+  var logoSave = document.getElementById('brLogoSave');
+  var logoName = document.getElementById('brLogoName');
+  var logoErr = document.getElementById('brLogoErr');
+  file.addEventListener('change', function () {
+    var f = file.files[0];
+    logoErr.classList.add('d-none');
+    if (!f) return;
+    var bad = !/^image\/(png|jpeg|webp)$/.test(f.type) ? 'Use a PNG, JPG or WebP image.' : (f.size > 2 * 1024 * 1024 ? 'That image is over 2 MB. Try a smaller copy.' : '');
+    if (bad) { logoErr.textContent = bad; logoErr.classList.remove('d-none'); file.value = ''; logoSave.classList.add('d-none'); return; }
+    logoUrl = URL.createObjectURL(f);
+    tile.classList.remove('is-empty');
+    tile.innerHTML = '';
+    var img = new Image(); img.src = logoUrl; img.alt = 'New badge'; tile.appendChild(img);
+    logoName.textContent = f.name; logoName.classList.remove('d-none');
+    logoSave.classList.remove('d-none');
+    paintWm();
+  });
+
+  document.querySelectorAll('input[name="logo_watermark"]').forEach(function (r) {
+    r.addEventListener('change', function () { paintWm(); document.getElementById('brWmForm').submit(); });
+  });
+
+  var logoRemove = document.getElementById('brLogoRemove');
+  if (logoRemove) {
+    logoRemove.addEventListener('click', function () {
+      var go = function () { document.getElementById('brLogoRemoveForm').submit(); };
+      if (window.spConfirm) {
+        window.spConfirm({ title: 'Remove the school badge?', message: 'It will disappear from the page backgrounds and report cards. You can upload it again any time.', confirmText: 'Remove badge', level: 'danger' })
+          .then(function (ok) { if (ok) go(); });
+      } else if (confirm('Remove the school badge?')) { go(); }
+    });
+  }
 
   var reset = document.getElementById('brReset');
   if (reset) {

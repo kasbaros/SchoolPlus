@@ -1327,3 +1327,27 @@ body[data-theme="dark"] .sp-auth-choice, body[data-theme="dark"] .sp-auth-close 
   .sp-auth-method:active { transform: none; }
 }
 
+
+/* ---------- School logo watermark ----------
+   A faded copy of the school's badge over the page content, like a watermark on paper
+   (Settings > School look). Cards cover the whole content area, so behind them it
+   would never show. z-index 1 keeps it above page content but under the sidebar,
+   navbar, dropdowns and modals; it never takes clicks.
+   Light: multiply drops a JPG's white box. Dark: the badge is inverted to a light
+   silhouette and screened, so dark badges still show and black boxes vanish. */
+.sp-wm {
+  position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 1;
+  pointer-events: none; user-select: none;
+  background: var(--sp-wm-img) center 55% / min(44vw, 30rem, 58vh) no-repeat;
+  mix-blend-mode: multiply;
+  opacity: var(--sp-wm-o, .035);
+}
+.sp-wm--faint { --sp-wm-o: .035; }
+.sp-wm--soft { --sp-wm-o: .06; }
+@media (min-width: 1200px) {
+  .layout-menu-fixed .sp-wm, .layout-menu-fixed-offcanvas .sp-wm { left: var(--sb-w, 0px); }
+}
+body[data-theme="dark"] .sp-wm { filter: grayscale(1) invert(1); mix-blend-mode: screen; }
+body[data-theme="dark"] .sp-wm--faint { --sp-wm-o: .045; }
+body[data-theme="dark"] .sp-wm--soft { --sp-wm-o: .075; }
+@media print { .sp-wm { display: none !important; } }

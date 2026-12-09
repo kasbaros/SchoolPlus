@@ -498,6 +498,9 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::get('/preview', [BrandingController::class, 'preview'])->name('.preview');
     Route::put('/', [BrandingController::class, 'update'])->name('.update');
     Route::delete('/', [BrandingController::class, 'reset'])->name('.reset');
+    Route::post('/logo', [BrandingController::class, 'uploadLogo'])->name('.logo');
+    Route::delete('/logo', [BrandingController::class, 'removeLogo'])->name('.logo.remove');
+    Route::put('/watermark', [BrandingController::class, 'watermark'])->name('.watermark');
   });
 
   // ==================================================================

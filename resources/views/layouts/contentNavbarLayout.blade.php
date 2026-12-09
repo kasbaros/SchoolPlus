@@ -16,6 +16,10 @@
 @section('layoutContent')
   @include('components.read-only-banner')
   <div class="layout-wrapper layout-content-navbar {{ $isMenu ? '' : 'layout-without-menu' }}">
+    @php $wmSchool = auth()->user()?->school; @endphp
+    @if ($wmSchool?->logo && ($wmSchool->logo_watermark ?? 'faint') !== 'off')
+      <div class="sp-wm sp-wm--{{ $wmSchool->logo_watermark }}" aria-hidden="true" style="--sp-wm-img: url('{{ $wmSchool->logo_url }}')"></div>
+    @endif
     <div class="layout-container">
       @if ($isMenu)
         @include('layouts/sections/menu/verticalMenu')

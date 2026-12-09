@@ -560,7 +560,11 @@
       <!-- School Header -->
       <div class="rcp-school-header">
         <div class="rcp-school-logo">
-          {{ strtoupper(substr($school->name ?? 'S', 0, 2)) }}
+          @if (!empty($school->logo))
+            <img src="{{ asset('storage/' . $school->logo) }}" alt="{{ $school->name }} badge" style="width: 100%; height: 100%; object-fit: contain;">
+          @else
+            {{ strtoupper(substr($school->name ?? 'S', 0, 2)) }}
+          @endif
         </div>
         <h1 class="rcp-school-name">{{ $school->name ?? 'School Name' }}</h1>
         <p class="rcp-school-motto">{{ $school->motto ?? 'Excellence in Education' }}</p>
