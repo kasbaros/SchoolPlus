@@ -29,6 +29,11 @@
       'since' => $tEnd->diffInDays($tNow),
       'toStart' => $tNow->diffInDays($tStart),
     ];
+    // What comes after this term, for the chip's panel
+    $tcNext = Term::where('school_id', $user->school_id)
+      ->where('start_date', '>', $currentTerm->getRawOriginal('start_date'))
+      ->orderBy('start_date')
+      ->first();
   }
 @endphp
 
@@ -248,6 +253,20 @@
   .term-chip { display:flex; align-items:center; gap:.75rem; padding:.375rem .875rem .375rem .625rem; margin-right:.75rem; border:1px solid #e5e7eb; border-radius:10px; background:#fff; color:#1e293b; text-decoration:none; white-space:nowrap; transition: border-color 150ms ease, transform 160ms cubic-bezier(0.23,1,0.32,1); }
   .term-chip:hover { border-color:#c7d2fe; color:#1e293b; }
   .term-chip:active { transform: scale(0.97); }
+  button.term-chip { font: inherit; text-align: left; cursor: pointer; }
+  .term-chip .tc-caret { font-size: 1rem; color: #94a3b8; margin-left: -.25rem; transition: transform 160ms cubic-bezier(0.23,1,0.32,1); }
+  .term-chip[aria-expanded="true"] .tc-caret { transform: rotate(180deg); }
+  .term-chip-wrap .term-pop { width: 300px; max-width: calc(100vw - 32px); padding: .25rem 0 .375rem; }
+  .term-pop .tp-head { display: grid; gap: 2px; padding: .625rem 1rem .5rem; }
+  .term-pop .tp-label { font-size: .6875rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+  .term-pop .tp-name { font-size: .9375rem; }
+  .term-pop .tp-range, .term-pop .tp-status { font-size: .8125rem; opacity: .75; font-variant-numeric: tabular-nums; }
+  .term-pop .tp-bar { height: 6px; border-radius: 999px; background: rgba(99,102,241,.16); overflow: hidden; margin: .375rem 0 .125rem; }
+  .term-pop .tp-bar span { display: block; height: 100%; border-radius: inherit; background: #6366f1; }
+  .term-pop .tp-next { display: flex; gap: .5rem; align-items: flex-start; padding: .375rem 1rem; font-size: .8125rem; line-height: 1.4; }
+  .term-pop .tp-next i { font-size: 1.05rem; color: #6366f1; margin-top: 1px; }
+  .term-pop .tp-flag { display: inline-block; font-style: normal; font-size: .6875rem; font-weight: 600; color: #b45309; background: rgba(245,158,11,.14); border-radius: 999px; padding: 0 .5rem; margin-left: .25rem; }
+  @media (max-width: 991.98px) { .term-chip .tc-caret { display: none; } }
   .term-chip .tc-ring { --p:0; width:30px; height:30px; border-radius:50%; flex-shrink:0; background: conic-gradient(#6366f1 calc(var(--p)*1%), #e0e7ff 0); display:grid; place-items:center; }
   .term-chip .tc-ring::after { content:''; width:22px; height:22px; border-radius:50%; background:#fff; }
   .term-chip.is-ended .tc-ring { background: conic-gradient(#94a3b8 100%, #e2e8f0 0); }
@@ -588,8 +607,10 @@
             </div>
             <!-- /Search -->
             @if($tc)
-              <a href="{{ url('/partials/school-partials') }}" class="term-chip {{ $tc['state'] === 'ended' ? 'is-ended' : '' }}"
-                 title="{{ $tc['name'] }} · {{ $tc['range'] }}">
+              <div class="dropdown term-chip-wrap">
+              <button type="button" class="term-chip {{ $tc['state'] === 'ended' ? 'is-ended' : '' }}"
+                 data-bs-toggle="dropdown" data-bs-offset="0,8" aria-expanded="false" aria-haspopup="true"
+                 aria-label="{{ $tc['name'] }}: term details">
                 <span class="tc-ring" style="--p: {{ $tc['pct'] }}" aria-hidden="true"></span>
                 <span class="tc-text d-flex flex-column">
                   <span class="tc-name">{{ $tc['name'] }}</span>
@@ -599,11 +620,52 @@
                     @elseif($tc['state'] === 'upcoming')
                       Starts in {{ $tc['toStart'] }} {{ Str::plural('day', $tc['toStart']) }}
                     @else
-                      <b>Ended {{ $tc['since'] }} {{ Str::plural('day', $tc['since']) }} ago</b> · no next term
+                      <b>Ended {{ $tc['since'] }} {{ Str::plural('day', $tc['since']) }} ago</b> · {{ $tcNext ? 'next term not started' : 'no next term' }}
                     @endif
                   </span>
                 </span>
-              </a>
+                <i class="bx bx-chevron-down tc-caret" aria-hidden="true"></i>
+              </button>
+              <div class="dropdown-menu term-pop">
+                <div class="tp-head">
+                  <span class="tp-label">Current term</span>
+                  <strong class="tp-name">{{ $tc['name'] }}</strong>
+                  <span class="tp-range">{{ $tc['range'] }}</span>
+                  <div class="tp-bar" role="img" aria-label="{{ $tc['pct'] }}% of the term done"><span style="width: {{ $tc['pct'] }}%"></span></div>
+                  <span class="tp-status">
+                    @if($tc['state'] === 'live')
+                      {{ $tc['pct'] }}% done · week {{ $tc['week'] }} of {{ $tc['weeks'] }} · {{ $tc['left'] }} {{ Str::plural('day', $tc['left']) }} left
+                    @elseif($tc['state'] === 'upcoming')
+                      Starts in {{ $tc['toStart'] }} {{ Str::plural('day', $tc['toStart']) }}
+                    @else
+                      Ended {{ $tc['since'] }} {{ Str::plural('day', $tc['since']) }} ago
+                    @endif
+                  </span>
+                </div>
+                <div class="tp-next">
+                  <i class="bx bx-right-arrow-circle" aria-hidden="true"></i>
+                  @if($tcNext)
+                    <span>
+                      Next: <strong>{{ $tcNext->type }} {{ $tcNext->academic_year }}</strong>,
+                      starts {{ \Carbon\Carbon::parse($tcNext->getRawOriginal('start_date'))->format('j M Y') }}
+                      @if($tcNext->is_provisional)<em class="tp-flag">dates not confirmed</em>@endif
+                    </span>
+                  @else
+                    <span>No next term is set up yet.</span>
+                  @endif
+                </div>
+                <div class="dropdown-divider"></div>
+                @can('view terms')
+                  <a class="dropdown-item" href="{{ route('terms.index') }}"><i class="bx bx-calendar me-2"></i>Terms</a>
+                @endcan
+                @can('manage academic year')
+                  <a class="dropdown-item" href="{{ route('academic-years.index') }}"><i class="bx bx-calendar-star me-2"></i>Academic years</a>
+                @endcan
+                @can('view fee structures')
+                  <a class="dropdown-item" href="{{ route('feesStructures.index') }}"><i class="bx bx-receipt me-2"></i>Fees for {{ $currentTerm->type }}</a>
+                @endcan
+              </div>
+              </div>
             @endif
             <ul class="navbar-nav flex-row align-items-center ms-auto">
 
