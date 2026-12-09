@@ -753,6 +753,12 @@ class FeesController extends Controller
       'payment_date' => 'required|date',
       'transaction_type' => 'required|string',
       'narration' => 'required|string|max:255',
+      // Bank and SACCO payments name the slip or transaction they came with.
+      'external_ref' => ['nullable', 'string', 'max:100', \Illuminate\Validation\Rule::requiredIf(fn () => in_array(strtoupper((string) $request->input('transaction_type')), ['BANK DEPOSITED', 'PAID AT SACCO'], true))],
+      'payer_name' => 'nullable|string|max:120',
+      'payer_phone' => 'nullable|string|max:30',
+    ], [
+      'external_ref.required' => 'Enter the bank slip or SACCO transaction number.',
     ]);
 
     try {
@@ -768,7 +774,14 @@ class FeesController extends Controller
           $request->input('transaction_type'),
           $request->input('narration'),
           $currentTerm,
-          $request->input('payment_date')
+          $request->input('payment_date'),
+          [
+            'channel' => 'desk',
+            'external_ref' => $request->input('external_ref'),
+            'payer_name' => $request->input('payer_name'),
+            'payer_phone' => $request->input('payer_phone'),
+            'received_by' => auth()->user(),
+          ]
         );
 
 
@@ -784,6 +797,12 @@ class FeesController extends Controller
             number_format($paymentResult['current_payment'], 2),
             number_format($paymentResult['new_balance'], 2)
           );
+
+        // Straight to the receipt, ready to print and hand over.
+        if (!empty($paymentResult['receipt'])) {
+          return redirect()->route('receipts.show', ['receipt' => $paymentResult['receipt']->id, 'print' => 1])
+            ->with('success', $message . ' Receipt ' . $paymentResult['receipt']->number . ' issued.');
+        }
 
         return redirect()->route('fees.index')->with('success', $message);
       }, 5);

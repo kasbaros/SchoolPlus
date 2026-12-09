@@ -56,6 +56,7 @@ use App\Http\Controllers\roles\SecurityOfficerController;
 use App\Http\Controllers\roles_and_permissions\{PermissionController, RolesController};
 use App\Http\Controllers\search\SearchController;
 use App\Http\Controllers\settings\BrandingController;
+use App\Http\Controllers\receipts\ReceiptController;
 use App\Http\Controllers\users\{InvitationController, UserController};
 use App\Http\Middleware\BlockDeveloperFromSchoolRoutes;
 use App\Http\Middleware\DeveloperAccess;
@@ -488,6 +489,20 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       // Optional: Dedicated AJAX endpoint for department details (if you want separate from show)
       // Route::get('/{department}/details', [DepartmentController::class, 'getDetails'])->name('details');
     });
+  });
+
+  // ==================================================================
+  // RECEIPTS
+  // ==================================================================
+  Route::prefix('receipts')->name('receipts.')->group(function () {
+    Route::get('/', [ReceiptController::class, 'index'])->middleware('can:view receipts')->name('index');
+    Route::middleware('can:print receipts')->group(function () {
+      Route::get('/statement/{statement}', [ReceiptController::class, 'forStatement'])->whereNumber('statement')->name('for-statement');
+      Route::get('/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('show');
+      Route::get('/{receipt}/print', [ReceiptController::class, 'printView'])->whereNumber('receipt')->name('print');
+      Route::get('/{receipt}/pdf', [ReceiptController::class, 'pdf'])->whereNumber('receipt')->name('pdf');
+    });
+    Route::post('/{receipt}/cancel', [ReceiptController::class, 'cancel'])->whereNumber('receipt')->middleware('can:cancel receipts')->name('cancel');
   });
 
   // ==================================================================

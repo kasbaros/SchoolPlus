@@ -1444,6 +1444,23 @@
                       </select>
                     </div>
 
+                    <div class="sp-form-group" data-pay-ref hidden>
+                      <label class="sp-form-label"><span data-pay-ref-label>Slip / transaction no.</span> <span class="required">*</span></label>
+                      <input type="text" name="external_ref" class="sp-form-control" maxlength="100" autocomplete="off"
+                             placeholder="As printed on the slip">
+                    </div>
+
+                    <div class="sp-form-group">
+                      <label class="sp-form-label">Paid by <span class="text-muted fw-normal">(shown on the receipt)</span></label>
+                      <input type="text" name="payer_name" class="sp-form-control" maxlength="120" autocomplete="off"
+                             placeholder="{{ $data['student']->parent_guardian ?: 'Parent or guardian name' }}">
+                    </div>
+
+                    <div class="sp-form-group">
+                      <label class="sp-form-label">Payer phone <span class="text-muted fw-normal">(optional)</span></label>
+                      <input type="tel" name="payer_phone" class="sp-form-control" maxlength="30" autocomplete="off" placeholder="07XX XXX XXX">
+                    </div>
+
                     <div class="sp-form-group">
                       <label class="sp-form-label">Narration <span class="required">*</span></label>
                       <textarea name="narration" class="sp-form-control sp-form-textarea" required
@@ -2291,5 +2308,20 @@
       });
     }
 })();
+
+  // Pay form: bank and SACCO payments need the slip or transaction number for the receipt.
+  document.addEventListener('change', function (e) {
+    const sel = e.target.closest('select[name="transaction_type"]');
+    if (!sel) return;
+    const box = sel.form && sel.form.querySelector('[data-pay-ref]');
+    if (!box) return;
+    const v = sel.value.toUpperCase();
+    const need = v === 'BANK DEPOSITED' || v === 'PAID AT SACCO';
+    box.hidden = !need;
+    const input = box.querySelector('input');
+    input.required = need;
+    if (!need) input.value = '';
+    box.querySelector('[data-pay-ref-label]').textContent = v === 'BANK DEPOSITED' ? 'Bank slip no.' : 'SACCO transaction no.';
+  });
   </script>
 @endsection

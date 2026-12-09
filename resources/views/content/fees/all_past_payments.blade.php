@@ -662,7 +662,10 @@
       .pay-hub .sp-head-actions > .sp-button { width: auto; flex: 1 1 auto; }
     }
 
-  </style>
+    .pay-receipt { display: inline-flex; align-items: center; gap: .25rem; margin-left: .5rem; font-size: .75rem; font-weight: 600; color: var(--brand-text); text-decoration: none; white-space: nowrap; }
+  .pay-receipt:hover { text-decoration: underline; }
+  @media print { .pay-receipt { display: none; } }
+</style>
 @endsection
 
 @section('content')
@@ -809,6 +812,7 @@
               </tr>
               </thead>
               <tbody>
+              @php $canPrintReceipts = auth()->user()?->can('print receipts') && \App\Services\receipts\ReceiptService::enabled(); @endphp
               @foreach($payments as $payment)
                 <tr>
                   <td>
@@ -827,6 +831,9 @@
                   </td>
                   <td>
                     <span class="pay-reference">{{ $payment['reference'] }}</span>
+                    @if ($canPrintReceipts && \App\Services\receipts\ReceiptService::looksLikePayment((string) $payment['reference']))
+                      <a class="pay-receipt" href="{{ route('receipts.for-statement', $payment['id']) }}"><i class="bx bx-receipt" aria-hidden="true"></i>Receipt</a>
+                    @endif
                   </td>
                   <td>
                     <span class="pay-date">{{ date('M d, Y', strtotime($payment['date'])) }}</span>

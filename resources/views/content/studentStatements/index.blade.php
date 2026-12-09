@@ -105,6 +105,19 @@
   $totals = ['charged' => 0.0, 'paid' => 0.0, 'credited' => 0.0];
   $lastPayment = null;
 
+  // Receipts for the payment lines shown (a payment's _EXCESS split shares its receipt).
+  $receiptFor = [];
+  if (\App\Services\receipts\ReceiptService::enabled() && auth()->user()?->can('print receipts')) {
+      $lineIds = collect($ledgerRows)->pluck('id')->filter()->all();
+      foreach (\App\Models\Receipt::whereIn('statement_id', $lineIds)->orWhereIn('excess_statement_id', $lineIds)->get(['id', 'number', 'status', 'statement_id', 'excess_statement_id']) as $rc) {
+          $receiptFor[$rc->statement_id] = $rc;
+          if ($rc->excess_statement_id) {
+              $receiptFor[$rc->excess_statement_id] = $rc;
+          }
+      }
+  }
+  $canPrintReceipts = auth()->user()?->can('print receipts') && \App\Services\receipts\ReceiptService::enabled();
+
   foreach ($ledgerRows as $row) {
       $kind = $classify($row);
       $key = $row->term_id ?: 'none';
@@ -580,6 +593,9 @@
     .stm-desc-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
     .stm-desc-sub { font-size: .75rem; color: var(--stm-text-muted); margin-top: 2px; overflow-wrap: anywhere; }
     .stm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .6875rem; color: var(--stm-text-muted); }
+    .stm-receipt { display: inline-flex; align-items: center; gap: .25rem; margin-top: .2rem; font-size: .75rem; font-weight: 600; color: var(--brand-text); text-decoration: none; }
+    .stm-receipt:hover { text-decoration: underline; }
+    @media print { .stm-receipt { display: none; } }
 
     .stm-tag { display: inline-flex; align-items: center; gap: 3px; font-size: .6875rem; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--stm-surface-3); color: var(--stm-text-2); }
     .stm-tag.pay { background: var(--stm-paid-soft); color: var(--stm-paid); }
@@ -1065,6 +1081,12 @@
                   @endif
                   @if($m->reference)
                     <div class="stm-code">{{ $m->reference }}</div>
+                  @endif
+                  @if($canPrintReceipts && $r['kind'] === 'payment' && $r['isCredit'])
+                    @php $rc = $receiptFor[$m->id] ?? null; @endphp
+                    <a class="stm-receipt" href="{{ $rc ? route('receipts.show', $rc->id) : route('receipts.for-statement', $m->id) }}">
+                      <i class="bx bx-receipt" aria-hidden="true"></i>{{ $rc ? 'Receipt ' . $rc->number . ($rc->status === 'cancelled' ? ' (cancelled)' : '') : 'Print receipt' }}
+                    </a>
                   @endif
                 </td>
                 @if(!$r['isCredit'])

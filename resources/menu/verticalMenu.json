@@ -112,9 +112,10 @@
     {
       "name": "Fees Collections",
       "icon": "menu-icon tf-icons bx bx-money-withdraw",
-      "slug": ["fees.index", "bulk-fee-adjustments", "payments.plan", "payments.plans.index"],
+      "slug": ["fees.index", "bulk-fee-adjustments", "payments.plan", "payments.plans.index", "receipts"],
       "submenu": [
         { "url": "/fees", "name": "Allocations", "slug": "fees.index", "permission": "view reports" },
+        { "url": "/receipts", "name": "Receipts", "slug": "receipts", "permission": "view receipts" },
         { "url": "/bulk-fee-adjustments", "name": "Bulk Adjustments", "slug": "bulk-fee-adjustments", "permission": "manage fee adjustments" },
         { "url": "/payments/plans", "name": "Payment Plans", "slug": "payments.plans.index", "permission": "view payment plans" }
       ]

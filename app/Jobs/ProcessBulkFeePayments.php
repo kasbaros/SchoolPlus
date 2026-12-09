@@ -250,7 +250,8 @@ class ProcessBulkFeePayments implements ShouldQueue
             $reference,
             $this->narration,
             null,
-            $this->paymentDate
+            $this->paymentDate,
+            ['channel' => 'bulk', 'method' => 'bulk', 'received_by' => $this->user]
           );
 
           $successCount++;

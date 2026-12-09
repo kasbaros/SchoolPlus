@@ -821,7 +821,8 @@ class StudentController extends Controller
           $validated['reference'],
           $validated['narration'],
           $currentTerm,
-          $paymentDate
+          $paymentDate,
+          ['channel' => 'api', 'method' => 'msacco', 'external_ref' => $validated['reference'], 'received_by_label' => 'MSACCO']
         );
 
         if (isset($feesResult['statement'])) {

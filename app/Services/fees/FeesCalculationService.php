@@ -1411,7 +1411,8 @@ class FeesCalculationService
     string  $reference,
     string  $narration,
     ?Term   $term = null,
-    string  $transactionDate
+    string  $transactionDate,
+    array   $receiptContext = []
   ): array
   {
     try {
@@ -1507,8 +1508,9 @@ class FeesCalculationService
       }
 
       // Handle excess amount separately
+      $excessStatement = null;
       if ($excessAmount > 0) {
-        StudentStatement::create([
+        $excessStatement = StudentStatement::create([
           'school_id' => $student->school_id,
           'student_id' => $student->id,
           'term_id' => $term->id,
@@ -1521,6 +1523,12 @@ class FeesCalculationService
           'narration' => $narration,
         ]);
       }
+
+      // Every payment gets a numbered receipt, in this same transaction: desk, MSACCO
+      // API and bulk uploads alike. A duplicate (no new statement) gets none.
+      $receipt = $statement && \App\Services\receipts\ReceiptService::enabled()
+        ? app(\App\Services\receipts\ReceiptService::class)->issueForPayment($student, $term, $statement, $excessStatement, $receiptContext)
+        : null;
 
       // ✅ FIX: Recalculate fees from statements and update fees table
       // This ensures fees table is always in sync with statements after payment
@@ -1545,6 +1553,7 @@ class FeesCalculationService
         'excess_amount' => $totalExcess,
         'adjustments' => $updatedTermFees['adjustments'],
         'statement' => $statement,
+        'receipt' => $receipt,
       ];
     } catch (Exception $e) {
       Log::error('Payment processing failed', [
@@ -1687,6 +1696,10 @@ class FeesCalculationService
       }
     }
 
+    // A cancelled receipt reverses its payment lines (REVERSAL_<id>_PAYMENT); those
+    // payments and their _EXCESS splits no longer count as paid.
+    $reversedIds = array_map('intval', array_keys($reversedStatementIds));
+
     $netAdjustments = 0;
     foreach ($regularAdjustments as $adjustment) {
       if (!isset($reversedStatementIds[$adjustment->id])) {
@@ -1712,6 +1725,7 @@ class FeesCalculationService
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
       ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
       ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
+      ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
     $preTermPayments = StudentStatement::where('student_id', $student->id)
@@ -1726,6 +1740,7 @@ class FeesCalculationService
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
       ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
       ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
+      ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
     $excessUsed = StudentStatement::where('student_id', $student->id)
@@ -1747,6 +1762,7 @@ class FeesCalculationService
       ->where('term_id', $term->id)
       ->where('transaction_type', 'credit')
       ->where('reference', 'like', '%_EXCESS')
+      ->whereNotIn('id', $reversedIds)
       ->sum('amount');
     $excessCarriedForward = max($excessAmount - $excessUsed, 0.0);
 
