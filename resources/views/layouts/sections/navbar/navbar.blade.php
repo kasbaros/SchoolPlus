@@ -40,84 +40,6 @@
 
 <style>
 
-  .search-results-dropdown {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    left: 0;
-    right: 0;
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    max-height: 400px;
-    overflow-y: auto;
-    z-index: 1050;
-    opacity: 0;
-    transform: translateY(-10px);
-    visibility: hidden;
-    transition: all 0.2s;
-  }
-
-  .search-results-dropdown.active {
-    opacity: 1;
-    transform: translateY(0);
-    visibility: visible;
-  }
-
-  .search-category {
-    padding: 1rem;
-  }
-
-  .search-category:not(:last-child) {
-    border-bottom: 1px solid #e2e8f0;
-  }
-
-  .category-title {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
-    margin-bottom: 0.5rem;
-  }
-
-  .search-item {
-    display: flex;
-    align-items: center;
-    padding: 0.5rem;
-    border-radius: 0.375rem;
-    cursor: pointer;
-    transition: background-color 0.2s;
-  }
-
-  .search-item:hover {
-    background-color: #f8fafc;
-  }
-
-  .search-item-icon {
-    width: 2rem;
-    height: 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #f1f5f9;
-    border-radius: 0.375rem;
-    margin-right: 0.75rem;
-  }
-
-  .search-item-content {
-    flex: 1;
-  }
-
-  .search-item-title {
-    font-weight: 500;
-    color: #1e293b;
-  }
-
-  .search-item-subtitle {
-    font-size: 0.875rem;
-    color: #64748b;
-  }
-
-
   .search-container {
     max-width: 500px;
     width: 100%;
@@ -180,74 +102,78 @@
   }
 
 
-  .search-results-dropdown {
-    position: absolute;
-    top: calc(100% + 0.5rem);
-    left: 0;
-    right: 0;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    max-height: 400px;
-    overflow-y: auto;
-    z-index: 1000;
-    opacity: 0;
-    transform: translateY(-10px);
-    visibility: hidden;
-    transition: all 0.3s ease;
+  /* ---------- Universal search results ----------
+     Scoped by id so the older generic rules in glass.css / dark-modules.css
+     don't reach it. The navbar is a backdrop root, so the panel is near-solid. */
+  #search-results.search-results-dropdown {
+    position: absolute; top: calc(100% + 8px); left: 0; right: auto;
+    width: min(540px, calc(100vw - 32px)); max-height: min(70vh, 540px);
+    overflow-y: auto; overscroll-behavior: contain; z-index: 1060;
+    padding: 6px; border-radius: 16px;
+    opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.99); transform-origin: top left;
+    transition: opacity 140ms ease-out, transform 180ms cubic-bezier(.23,1,.32,1), visibility 0s linear 180ms;
   }
-
-  .search-results-dropdown.active {
-    opacity: 1;
-    transform: translateY(0);
-    visibility: visible;
-  }
-
-
-  .search-item {
-    display: flex;
-    align-items: center;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid #f1f5f9;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-  }
-
-  .search-item:hover {
-    background-color: #f8fafc;
-  }
-
-  .search-item-icon {
-    width: 2rem;
-    height: 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #f1f5f9;
-    border-radius: 6px;
-    margin-right: 0.75rem;
-  }
-
-  .search-item-content {
-    flex: 1;
-  }
-
-  .search-item-title {
-    font-weight: 500;
+  #search-results.search-results-dropdown.active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  html body #layout-navbar #search-results {
+    background-color: rgba(255, 255, 255, .98) !important;
+    border: 1px solid rgba(15, 23, 42, .08) !important;
+    box-shadow: 0 24px 48px -20px rgba(30, 41, 99, .38), 0 2px 6px -2px rgba(15, 23, 42, .08) !important;
     color: #1e293b;
   }
+  #search-results .ns-head { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px 4px; font-size: 12px; color: #64748b; }
+  #search-results .ns-head strong { color: #334155; font-weight: 600; }
+  #search-results .ns-group + .ns-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(15, 23, 42, .06); }
+  #search-results .ns-label { display: flex; align-items: center; gap: 6px; padding: 8px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+  #search-results .ns-label .ns-count { letter-spacing: 0; font-size: 11px; background: rgba(100, 116, 139, .12); border-radius: 999px; padding: 0 6px; }
+  #search-results .ns-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; color: inherit; text-decoration: none; scroll-margin: 6px; }
+  #search-results .ns-item:hover { background: rgba(99, 102, 241, .07); color: inherit; }
+  #search-results .ns-item.is-active { background: rgba(99, 102, 241, .11); box-shadow: inset 0 0 0 1px rgba(99, 102, 241, .28); }
+  #search-results .ns-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; }
+  #search-results .ns-icon.is-student { background: #eef2ff; color: #4338ca; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; }
+  #search-results .ns-icon.is-class { background: #ecfdf5; color: #047857; }
+  #search-results .ns-icon.is-term { background: #fff7ed; color: #c2410c; }
+  #search-results .ns-icon.is-fee { background: #f0f9ff; color: #0369a1; }
+  #search-results .ns-body { flex: 1; min-width: 0; }
+  #search-results .ns-title { font-size: 14px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #search-results .ns-meta { font-size: 12.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #search-results .ns-meta .ns-sep { margin: 0 5px; opacity: .6; }
+  #search-results .ns-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  #search-results .ns-side { flex: none; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  #search-results .ns-side small { display: block; font-size: 11px; color: #94a3b8; }
+  #search-results .ns-owes { font-weight: 600; color: #b42318; }
+  #search-results .ns-clear { font-weight: 600; color: #047857; }
+  #search-results .ns-pill { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: rgba(100, 116, 139, .14); color: #475569; }
+  #search-results .ns-pill.is-current { background: rgba(16, 185, 129, .14); color: #047857; }
+  #search-results mark { background: rgba(250, 204, 21, .38); color: inherit; padding: 0 1px; border-radius: 3px; }
+  #search-results .ns-foot { display: flex; gap: 14px; margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid rgba(15, 23, 42, .06); font-size: 11.5px; color: #94a3b8; }
+  #search-results kbd { font: inherit; font-size: 11px; color: #64748b; background: transparent; border: 1px solid rgba(15, 23, 42, .14); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; box-shadow: none; }
+  #search-results .ns-empty { padding: 28px 16px 24px; text-align: center; color: #64748b; font-size: 13.5px; }
+  #search-results .ns-empty i { display: block; font-size: 28px; color: #94a3b8; margin-bottom: 6px; }
+  #search-results .ns-empty small { display: block; margin-top: 4px; color: #94a3b8; }
+  #search-results .ns-skel { display: flex; align-items: center; gap: 12px; padding: 8px 10px; }
+  #search-results .ns-skel i, #search-results .ns-skel b { display: block; border-radius: 8px; background: linear-gradient(90deg, rgba(148,163,184,.14), rgba(148,163,184,.26), rgba(148,163,184,.14)); background-size: 200% 100%; animation: ns-shimmer 1.2s linear infinite; }
+  #search-results .ns-skel i { width: 36px; height: 36px; border-radius: 10px; flex: none; }
+  #search-results .ns-skel b { height: 10px; margin: 5px 0; }
+  @keyframes ns-shimmer { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { #search-results .ns-skel :is(i, b) { animation: none; } #search-results.search-results-dropdown { transition: none; } }
+  @media (max-width: 575.98px) { #search-results .ns-foot { display: none; } #search-results .ns-side small { display: none; } }
 
-  .search-item-subtitle {
-    font-size: 0.875rem;
-    color: #64748b;
-  }
-
-
-  .no-results {
-    padding: 1.5rem;
-    text-align: center;
-    color: #64748b;
-  }
+  html body[data-theme="dark"] #layout-navbar #search-results { background-color: rgba(15, 23, 42, .97) !important; border-color: rgba(148, 163, 184, .18) !important; box-shadow: 0 24px 48px -20px rgba(0, 0, 0, .7) !important; color: #cbd5e1; }
+  html body[data-theme="dark"] #search-results :is(.ns-title, .ns-head strong) { color: #f1f5f9; }
+  html body[data-theme="dark"] #search-results :is(.ns-meta, .ns-label, .ns-head, .ns-empty) { color: #94a3b8; }
+  html body[data-theme="dark"] #search-results :is(.ns-group + .ns-group, .ns-foot) { border-top-color: rgba(148, 163, 184, .12); }
+  html body[data-theme="dark"] #search-results .ns-item:hover { background: rgba(129, 140, 248, .12); }
+  html body[data-theme="dark"] #search-results .ns-item.is-active { background: rgba(129, 140, 248, .18); box-shadow: inset 0 0 0 1px rgba(129, 140, 248, .4); }
+  html body[data-theme="dark"] #search-results .ns-icon.is-student { background: rgba(129, 140, 248, .18); color: #c7d2fe; }
+  html body[data-theme="dark"] #search-results .ns-icon.is-class { background: rgba(52, 211, 153, .15); color: #6ee7b7; }
+  html body[data-theme="dark"] #search-results .ns-icon.is-term { background: rgba(251, 146, 60, .15); color: #fdba74; }
+  html body[data-theme="dark"] #search-results .ns-icon.is-fee { background: rgba(56, 189, 248, .15); color: #7dd3fc; }
+  html body[data-theme="dark"] #search-results .ns-owes { color: #fca5a5; }
+  html body[data-theme="dark"] #search-results .ns-clear { color: #6ee7b7; }
+  html body[data-theme="dark"] #search-results .ns-pill { background: rgba(148, 163, 184, .16); color: #cbd5e1; }
+  html body[data-theme="dark"] #search-results .ns-pill.is-current { background: rgba(52, 211, 153, .16); color: #6ee7b7; }
+  html body[data-theme="dark"] #search-results mark { background: rgba(250, 204, 21, .28); }
+  html body[data-theme="dark"] #search-results kbd { color: #94a3b8; border-color: rgba(148, 163, 184, .3); }
 
   /* Term chip */
   .term-chip { display:flex; align-items:center; gap:.75rem; padding:.375rem .875rem .375rem .625rem; margin-right:.75rem; border:1px solid #e5e7eb; border-radius:10px; background:#fff; color:#1e293b; text-decoration:none; white-space:nowrap; transition: border-color 150ms ease, transform 160ms cubic-bezier(0.23,1,0.32,1); }
@@ -603,7 +529,7 @@
                 />
                 <div class="loader position-absolute" id="search-loader"></div>
               </div>
-              <div class="search-results-dropdown shadow-sm" id="search-results"></div>
+              <div class="search-results-dropdown" id="search-results" role="listbox" aria-label="Search results"></div>
             </div>
             <!-- /Search -->
             @if($tc)
@@ -875,129 +801,130 @@
       <!-- / Navbar -->
 
       <script>
-        let searchTimeout;
-        const searchInput = document.getElementById('search-input');
-        const searchResults = document.getElementById('search-results');
-        const searchLoader = document.getElementById('search-loader');
+        (function () {
+          const input = document.getElementById('search-input');
+          const panel = document.getElementById('search-results');
+          const loader = document.getElementById('search-loader');
+          if (!input || !panel) return;
 
-        function getIconForCategory(category) {
-          const icons = { students: 'bx bx-user', classes: 'bx bx-book', terms: 'bx bx-calendar', fees: 'bx bx-money' };
-          return icons[category] || 'bx bx-file';
-        }
+          const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          const ugx = n => Math.round(Math.abs(n)).toLocaleString('en-US');
+          // Escape first, then wrap each typed word in <mark> (case-insensitive)
+          const hl = (text, q) => {
+            let out = esc(text);
+            q.split(/\s+/).filter(w => w.length > 1).forEach(w => {
+              const re = new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+              out = out.replace(re, '<mark>$1</mark>');
+            });
+            return out;
+          };
+          const initials = name => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+          const sep = '<span class="ns-sep">·</span>';
 
-        function formatMoney(amount) {
-          return new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX' }).format(amount);
-        }
+          const groups = [
+            { key: 'students', label: 'Students', row: (r, q) => {
+              let side = '';
+              if (r.status) side = `<span class="ns-pill">${esc(r.status)}</span>`;
+              else if (r.balance > 0.5) side = `<span class="ns-owes">${ugx(r.balance)}</span><small>owes</small>`;
+              else if (r.balance < -0.5) side = `<span class="ns-clear">${ugx(r.balance)}</span><small>in credit</small>`;
+              else if (r.balance !== null) side = `<span class="ns-clear">Cleared</span>`;
+              return { icon: `<span class="ns-icon is-student">${esc(initials(r.title))}</span>`,
+                title: hl(r.title, q),
+                meta: [r.code ? `<span class="ns-code">${hl(r.code, q)}</span>` : '', r.meta ? esc(r.meta) : ''].filter(Boolean).join(sep),
+                side };
+            } },
+            { key: 'classes', label: 'Classes', row: (r, q) => ({ icon: '<span class="ns-icon is-class"><i class="bx bx-chalkboard"></i></span>', title: hl(r.title, q), meta: esc(r.meta), side: '' }) },
+            { key: 'terms', label: 'Terms', row: (r, q) => ({ icon: '<span class="ns-icon is-term"><i class="bx bx-calendar"></i></span>', title: hl(r.title, q), meta: esc(r.meta || ''),
+              side: r.status ? `<span class="ns-pill is-current">${esc(r.status)}</span>` : '' }) },
+            { key: 'fees', label: 'Fee records', row: (r, q) => ({ icon: '<span class="ns-icon is-fee"><i class="bx bx-receipt"></i></span>', title: esc(r.title),
+              meta: [r.code ? `<span class="ns-code">${esc(r.code)}</span>` : '', esc(r.meta)].filter(Boolean).join(sep),
+              side: `<span>${ugx(r.paid)}</span><small>paid of ${ugx(r.due)}</small>` }) },
+          ];
 
-        searchInput.addEventListener('input', function() {
-          const query = this.value;
-          clearTimeout(searchTimeout);
+          let timer, controller, active = -1;
+          const items = () => [...panel.querySelectorAll('.ns-item')];
+          const setActive = i => {
+            const list = items();
+            if (!list.length) { active = -1; return; }
+            active = (i + list.length) % list.length;
+            list.forEach((el, n) => { el.classList.toggle('is-active', n === active); el.setAttribute('aria-selected', n === active ? 'true' : 'false'); });
+            list[active].scrollIntoView({ block: 'nearest' });
+          };
 
-          if (query.length > 2) {
-            searchLoader.style.display = 'block';
-            searchResults.classList.add('active');
+          // On phones the box sits mid-bar: line the panel up with the screen edges instead.
+          const place = () => {
+            panel.style.left = ''; panel.style.width = '';
+            if (window.innerWidth < 576) {
+              const box = panel.parentElement.getBoundingClientRect();
+              panel.style.left = (16 - box.left) + 'px';
+              panel.style.width = (window.innerWidth - 32) + 'px';
+            }
+          };
+          const open = () => { place(); panel.classList.add('active'); input.setAttribute('aria-expanded', 'true'); };
+          const close = () => { panel.classList.remove('active'); input.setAttribute('aria-expanded', 'false'); active = -1; };
 
-            searchTimeout = setTimeout(() => {
-              fetch(`/search?query=${encodeURIComponent(query)}`)
-                .then(response => response.json())
-                .then(data => {
-                  let resultHtml = '';
-                  const hasResults = Object.values(data).some(arr => arr.length > 0);
+          const show = html => { panel.innerHTML = html; active = -1; open(); };
+          const skeleton = () => show(Array.from({ length: 3 }, () => '<div class="ns-skel"><i></i><div style="flex:1"><b style="width:55%"></b><b style="width:35%"></b></div></div>').join(''));
 
-                  if (!hasResults) {
-                    resultHtml = `
-                <div class="no-results">
-                  <i class='bx bx-search-alt' style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
-                  <p>No results found for "${query}"</p>
-                </div>
-              `;
-                  } else {
-                    if (data.students.length > 0) {
-                      resultHtml += `
-                  <div class="search-category">
-                    <div class="category-title">Students</div>
-                    ${data.students.map(student => `
-                      <a href="/students/${student.id}" class="search-item">
-                        <div class="search-item-icon"><i class="bx bx-user"></i></div>
-                        <div class="search-item-content">
-                          <div class="search-item-title">${student.first_name} ${student.surname}</div>
-                          <div class="search-item-subtitle">Student Code: ${student.student_code}</div>
-                        </div>
-                      </a>
-                    `).join('')}
-                  </div>
-                `;
-                    }
-                    if (data.classes.length > 0) {
-                      resultHtml += `
-                  <div class="search-category">
-                    <div class="category-title">Classes</div>
-                    ${data.classes.map(classItem => `
-                      <a href="/classes/${classItem.id}" class="search-item">
-                        <div class="search-item-icon"><i class="bx bx-book"></i></div>
-                        <div class="search-item-content">
-                          <div class="search-item-title">${classItem.name}</div>
-                        </div>
-                      </a>
-                    `).join('')}
-                  </div>
-                `;
-                    }
-                    if (data.terms.length > 0) {
-                      resultHtml += `
-                  <div class="search-category">
-                    <div class="category-title">Terms</div>
-                    ${data.terms.map(term => `
-                      <a href="/terms/${term.id}" class="search-item">
-                        <div class="search-item-icon"><i class="bx bx-calendar"></i></div>
-                        <div class="search-item-content"><div class="search-item-title">${term.type}</div></div>
-                      </a>
-                    `).join('')}
-                  </div>
-                `;
-                    }
-                    if (data.fees.length > 0) {
-                      resultHtml += `
-                  <div class="search-category">
-                    <div class="category-title">Fees</div>
-                    ${data.fees.map(fee => `
-                      <a href="/fees/${fee.id}" class="search-item">
-                        <div class="search-item-icon"><i class="bx bx-money"></i></div>
-                        <div class="search-item-content"><div class="search-item-title">${formatMoney(fee.amount_paid)}</div></div>
-                      </a>
-                    `).join('')}
-                  </div>
-                `;
-                    }
-                  }
-                  searchResults.innerHTML = resultHtml;
-                  searchLoader.style.display = 'none';
-                })
-                .catch(error => {
-                  searchResults.innerHTML = `
-              <div class="no-results">
-                <i class='bx bx-error-circle' style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
-                <p>An error occurred while searching</p>
-              </div>
-            `;
-                  searchLoader.style.display = 'none';
-                });
-            }, 300);
-          } else {
-            searchResults.classList.remove('active');
-            searchLoader.style.display = 'none';
+          function render(data, q) {
+            const filled = groups.filter(g => (data[g.key] || []).length);
+            if (!filled.length) {
+              show(`<div class="ns-empty"><i class="bx bx-search-alt"></i>Nothing matches “${esc(q)}”<small>Try a surname, a student code, a class like “P5”, or a term like “2nd Term 2027”.</small></div>`);
+              return;
+            }
+            const total = filled.reduce((n, g) => n + data[g.key].length, 0);
+            let html = `<div class="ns-head"><span>Results for <strong>“${esc(q)}”</strong></span><span>${total} found</span></div>`;
+            filled.forEach(g => {
+              html += `<div class="ns-group" role="group" aria-label="${g.label}"><div class="ns-label">${g.label}<span class="ns-count">${data[g.key].length}</span></div>`;
+              data[g.key].forEach(r => {
+                const v = g.row(r, q);
+                html += `<a class="ns-item" role="option" aria-selected="false" href="${esc(r.url)}">${v.icon}<span class="ns-body"><span class="ns-title d-block">${v.title}</span>${v.meta ? `<span class="ns-meta d-block">${v.meta}</span>` : ''}</span>${v.side ? `<span class="ns-side">${v.side}</span>` : ''}</a>`;
+              });
+              html += '</div>';
+            });
+            html += '<div class="ns-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>';
+            show(html);
+            setActive(0);
           }
-        });
 
-        document.addEventListener('click', function(event) {
-          if (!event.target.closest('.search-container')) {
-            searchResults.classList.remove('active');
+          function run(q) {
+            controller?.abort();
+            controller = new AbortController();
+            if (loader) loader.style.display = 'block';
+            fetch(`/search?query=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' }, signal: controller.signal })
+              .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+              .then(data => { if (input.value.trim() === q) render(data, q); })
+              .catch(e => { if (e.name !== 'AbortError') show('<div class="ns-empty"><i class="bx bx-error-circle"></i>Search isn’t working right now<small>Try again in a moment.</small></div>'); })
+              .finally(() => { if (loader) loader.style.display = 'none'; });
           }
-        });
 
-        searchResults.addEventListener('click', function(event) {
-          event.stopPropagation();
-        });
+          input.setAttribute('role', 'combobox');
+          input.setAttribute('aria-controls', 'search-results');
+          input.setAttribute('aria-expanded', 'false');
+          input.setAttribute('autocomplete', 'off');
+
+          input.addEventListener('input', () => {
+            const q = input.value.trim();
+            clearTimeout(timer);
+            if (q.length < 2) { controller?.abort(); close(); if (loader) loader.style.display = 'none'; return; }
+            if (!panel.classList.contains('active') || !items().length) skeleton();
+            timer = setTimeout(() => run(q), 250);
+          });
+          input.addEventListener('focus', () => { if (input.value.trim().length >= 2 && panel.innerHTML) open(); });
+          input.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { close(); input.blur(); return; }
+            if (!panel.classList.contains('active')) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+            else if (e.key === 'Enter') {
+              const el = items()[active] || items()[0];
+              if (el) { e.preventDefault(); window.location.href = el.href; }
+            }
+          });
+          panel.addEventListener('mousemove', e => { const el = e.target.closest('.ns-item'); if (el) { const i = items().indexOf(el); if (i !== active) setActive(i); } });
+          document.addEventListener('click', e => { if (!e.target.closest('.search-container')) close(); });
+          window.addEventListener('resize', () => { if (panel.classList.contains('active')) place(); });
+        })();
 
         const darkToggle = document.getElementById('dark-mode-toggle');
         const lightToggle = document.getElementById('light-mode-toggle');
