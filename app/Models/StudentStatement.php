@@ -22,6 +22,55 @@ class StudentStatement extends Model
   /**
    * Transaction categories for classification
    */
+  /**
+   * Reference prefixes of fee adjustments: a debit raises what the term owes, a credit
+   * reduces it. They are never money received. This is the one list the fee
+   * calculation, the ledger posting and receipts all read, so a new kind of
+   * adjustment only has to be added here. fees:check-drift reports any debit whose
+   * reference the fee calculation does not recognise.
+   */
+  public const ADJUSTMENT_PREFIXES = [
+    'FEES_ADJUSTMENT_',
+    'BULK_FEES_ADJUSTMENT_',
+    'BULK_ADJUSTMENT_CUSTOM',
+    'CUSTOM_ADJUSTMENT_',
+    'FEES_STRUCTURE_ADJUSTMENT_',
+  ];
+
+  /** Debit references the fee calculation counts: billing, carry-over, adjustments, aid reversals. */
+  public const COUNTED_DEBIT_PREFIXES = [
+    'TERM_FEES_', 'TERM_TRANSITION_', 'BULK_UPLOAD_FEES', 'REV-AID-', 'REVERSAL_',
+  ];
+
+  public static function isAdjustment(?string $reference): bool
+  {
+    foreach (self::ADJUSTMENT_PREFIXES as $p) {
+      if (str_starts_with(strtoupper((string) $reference), $p)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Limit a query to adjustment rows. */
+  public static function whereAdjustment($query)
+  {
+    return $query->where(function ($q) {
+      foreach (self::ADJUSTMENT_PREFIXES as $p) {
+        $q->orWhere('reference', 'like', $p . '%');
+      }
+    });
+  }
+
+  /** Leave adjustment rows out of a query. */
+  public static function whereNotAdjustment($query)
+  {
+    foreach (self::ADJUSTMENT_PREFIXES as $p) {
+      $query->where('reference', 'not like', $p . '%');
+    }
+    return $query;
+  }
+
   public const CATEGORIES = [
     'fee_charge' => 'Fee Charge',
     'payment' => 'Payment',

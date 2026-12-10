@@ -153,8 +153,7 @@ class GlPostingService
         str_starts_with($ref, 'TERM_FEES_'), str_starts_with($ref, 'TERM_INITIAL'), str_starts_with($ref, 'BULK_UPLOAD_FEES'),
         str_starts_with($ref, 'FEES RECORDED AFTER'), str_starts_with($ref, 'FEES_STRUCTURE_ADJUSTMENT'),
         (bool) preg_match('#^TERM_?[^/]*/FEES/#', $ref) => ['billing', null],
-        str_starts_with($ref, 'BULK_FEES_ADJUSTMENT'), str_starts_with($ref, 'BULK_ADJUSTMENT_CUSTOM'),
-        str_starts_with($ref, 'CUSTOM_ADJUSTMENT_'), str_starts_with($ref, 'FEES_ADJUSTMENT_'),
+        StudentStatement::isAdjustment($ref),
         $ref === '' && in_array($category, ['fee_charge', 'adjustment', 'other', ''], true) => ['charge', null],
         default => ['review', null],
       };
@@ -167,10 +166,8 @@ class GlPostingService
     if (str_starts_with($ref, 'FEES_STRUCTURE_ADJUSTMENT')) {
       return ['fee_reduction', null];
     }
-    foreach (['BULK_FEES_ADJUSTMENT', 'BULK_ADJUSTMENT_CUSTOM', 'CUSTOM_ADJUSTMENT_', 'FEES_ADJUSTMENT_'] as $p) {
-      if (str_starts_with($ref, $p)) {
-        return ['waiver', null];
-      }
+    if (StudentStatement::isAdjustment($ref)) {
+      return ['waiver', null];
     }
     if ($ref === '' && str_contains($desc, 'reduction')) {
       return ['waiver', null];

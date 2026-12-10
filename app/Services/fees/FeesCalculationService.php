@@ -1672,12 +1672,7 @@ class FeesCalculationService
     // the billed amount (not today's structure) is the base.
     $regularAdjustments = StudentStatement::where('student_id', $student->id)
       ->where('term_id', $term->id)
-      ->where(function ($query) {
-        $query->where('reference', 'like', 'FEES_ADJUSTMENT_%')
-          ->orWhere('reference', 'like', 'BULK_FEES_ADJUSTMENT_%')
-          ->orWhere('reference', 'like', 'CUSTOM_ADJUSTMENT_%')
-          ->orWhere('reference', 'like', 'FEES_STRUCTURE_ADJUSTMENT_%');
-      })
+      ->where(fn ($q) => StudentStatement::whereAdjustment($q))
       ->get();
 
     $reversalStatements = StudentStatement::where('student_id', $student->id)
@@ -1720,11 +1715,8 @@ class FeesCalculationService
       ->where('transaction_type', 'credit')
       ->where('reference', 'not like', '%_EXCESS')
       ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', 'FEES_ADJUSTMENT_%')
-      ->where('reference', 'not like', 'BULK_FEES_ADJUSTMENT_%')
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
-      ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
-      ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
+      ->where(fn ($q) => StudentStatement::whereNotAdjustment($q))
       ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
@@ -1735,11 +1727,8 @@ class FeesCalculationService
       ->where('transaction_date', '>=', $paymentStartDate)
       ->where('reference', 'not like', '%_EXCESS')
       ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', 'FEES_ADJUSTMENT_%')
-      ->where('reference', 'not like', 'BULK_FEES_ADJUSTMENT_%')
       ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
-      ->where('reference', 'not like', 'CUSTOM_ADJUSTMENT_%')
-      ->where('reference', 'not like', 'FEES_STRUCTURE_ADJUSTMENT_%')
+      ->where(fn ($q) => StudentStatement::whereNotAdjustment($q))
       ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
@@ -1757,7 +1746,9 @@ class FeesCalculationService
       ->where('reference', 'like', 'REV-AID-%')
       ->sum('amount');
 
-    $totalPaid = $termPayments + $preTermPayments + $excessUsed - $aidReversed;
+    // Pre-term payments carry this term's id, so they are already inside $termPayments
+    // (kept separately only for reporting); adding them again counted them twice.
+    $totalPaid = $termPayments + $excessUsed - $aidReversed;
 
     // Calculate Total Billed: Previous Balance + Current Term Fees + Adjustments.
     $staticTotalAmount = $carriedForward + $baseTermFees + $netAdjustments;

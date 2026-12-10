@@ -85,6 +85,10 @@ class Kernel extends ConsoleKernel
     // General ledger catch-up: posts any fee line the automatic posting missed.
     $schedule->command('gl:post-fees')->dailyAt('02:30')->withoutOverlapping()->runInBackground();
 
+    // Early warning: saved balances that differ from a fresh calculation, and charges the
+    // calculation ignores. Read-only; writes storage/app/reports/fees-drift-latest.json.
+    $schedule->command('fees:check-drift')->dailyAt('03:00')->withoutOverlapping()->runInBackground();
+
     // =====================================================================
     // TERM MANAGEMENT SCHEDULER - PRIMARY (1:00 AM Daily)
     // =====================================================================

@@ -141,8 +141,10 @@ class ReceiptService
   public static function looksLikePayment(string $reference): bool
   {
     $ref = strtoupper(trim($reference));
-    foreach (['FEES_ADJUSTMENT_', 'BULK_FEES_ADJUSTMENT_', 'BULK_ADJUSTMENT_CUSTOM', 'CUSTOM_ADJUSTMENT_', 'FEES_STRUCTURE_ADJUSTMENT_',
-               'EXCESS_APPLICATION', 'EXCESS_USED_', 'PRE_TERM_PAYMENTS_', 'REVERSAL_', 'TERM_', 'SCHOLARSHIP', 'AID-', 'AID_'] as $not) {
+    if (StudentStatement::isAdjustment($ref)) {
+      return false;
+    }
+    foreach (['EXCESS_APPLICATION', 'EXCESS_USED_', 'PRE_TERM_PAYMENTS_', 'REVERSAL_', 'TERM_', 'SCHOLARSHIP', 'AID-', 'AID_'] as $not) {
       if (str_starts_with($ref, $not)) {
         return false;
       }

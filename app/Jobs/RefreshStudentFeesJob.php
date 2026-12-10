@@ -178,6 +178,34 @@ class RefreshStudentFeesJob implements ShouldQueue
   }
 
   /**
+   * Running balance of the last statement dated before $term starts, minus the net of
+   * this term's own rows (other than TERM_INITIAL) that the running balance absorbed.
+   */
+  private function balanceBroughtForward(int $studentId, Term $term): float
+  {
+    $last = StudentStatement::withoutGlobalScopes()->where('student_id', $studentId)
+      ->where('transaction_date', '<', $term->start_date)
+      ->orderBy('transaction_date', 'desc')
+      ->orderBy('id', 'desc')
+      ->first();
+    if (!$last) {
+      return 0.0;
+    }
+
+    $ownRows = (float) StudentStatement::withoutGlobalScopes()->where('student_id', $studentId)
+      ->where('term_id', $term->id)
+      ->where('reference', 'not like', 'TERM_INITIAL%')
+      ->where(function ($q) use ($last) {
+        $q->where('transaction_date', '<', $last->transaction_date)
+          ->orWhere(fn ($q) => $q->where('transaction_date', $last->transaction_date)->where('id', '<=', $last->id));
+      })
+      ->selectRaw("COALESCE(SUM(CASE WHEN transaction_type = 'debit' THEN amount ELSE -amount END), 0) AS net")
+      ->value('net');
+
+    return (float) $last->balance - $ownRows;
+  }
+
+  /**
    * Verify all expected statement types exist for a term
    */
   private function verifyTermStatements(Student $student, Term $term): array
@@ -232,12 +260,12 @@ class RefreshStudentFeesJob implements ShouldQueue
       ]);
     }
 
-    // Get the ACTUAL latest balance from ANY previous statement (before this term)
-    $latestBalance = StudentStatement::where('student_id', $student->id)
-      ->where('transaction_date', '<', $term->start_date)
-      ->latest('transaction_date')
-      ->latest('id')
-      ->first()?->balance ?? 0.0;
+    // The balance brought in from before this (first) term. Rows already tagged to this
+    // term, such as early payments, their excess lines and adjustments, are counted by
+    // calculateTermFees in their own right, so they are taken back out of the running
+    // balance here; otherwise a school that collects before the term opens would see
+    // every early payment counted twice. The onboarding opening balance stays in.
+    $latestBalance = $this->balanceBroughtForward($student->id, $term);
 
     // This is the carried forward balance (outstanding from previous terms)
     $carriedForwardBalance = $latestBalance;
