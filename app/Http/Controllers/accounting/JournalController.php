@@ -49,7 +49,7 @@ class JournalController extends Controller
       'summary' => $this->journal->summary($schoolId, $filters),
       'accounts' => $this->journal->postableAccounts($schoolId),
       'hasAccounts' => Account::forSchool($schoolId)->exists(),
-      'canManage' => auth()->user()->can('manage fee structures'),
+      'canManage' => auth()->user()->can('manage accounting'),
     ]);
   }
 
@@ -61,7 +61,7 @@ class JournalController extends Controller
     return view('content.accounting.journal-entry', [
       'entry' => $entry,
       'termLabel' => JournalService::termLabel($entry->term),
-      'canManage' => auth()->user()->can('manage fee structures'),
+      'canManage' => auth()->user()->can('manage accounting'),
     ]);
   }
 

@@ -245,6 +245,9 @@ class RolesAndPermissionsSeeder extends Seeder
     $this->createTeacherRole();
     $this->createAccountantRole();
     $this->createHeadTeacherRole();
+
+    // Module permissions the routes and menu check (subjects, exams, accounting, financial aid, ...)
+    $this->call(ModulePermissionsSeeder::class);
   }
 
   private function createSuperAdminRole()

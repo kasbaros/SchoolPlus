@@ -223,7 +223,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     });
 
     // Quick view route (within students prefix)
-    Route::get('/{id}/quick-view', [StudentController::class, 'quickView'])->name('quick-view');
+    Route::get('/{id}/quick-view', [StudentController::class, 'quickView'])->name('quick-view')->middleware('can:view students');
 
     Route::middleware('can:edit students')->group(function () {
       Route::get('/bulk-edit', [StudentController::class, 'showBulkEdit'])->name('bulk-edit');
@@ -351,8 +351,10 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::post('promotions/run', [PromotionController::class, 'run'])->name('promotions.run');
     Route::get('promotions/runs/{run}', [PromotionController::class, 'show'])->whereNumber('run')->name('promotions.runs.show');
     Route::post('promotions/runs/{run}/undo', [PromotionController::class, 'undo'])->whereNumber('run')->name('promotions.runs.undo');
+  });
 
-    // Moving students between streams of the same level
+  // Moving students between streams of the same level
+  Route::middleware('can:manage stream moves')->group(function () {
     Route::get('streams', [StreamMoveController::class, 'index'])->name('streams.index');
     Route::post('streams/check', [StreamMoveController::class, 'check'])->name('streams.check');
     Route::post('streams/move', [StreamMoveController::class, 'move'])->name('streams.move');
@@ -392,7 +394,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   });
 
   // Teacher API Routes
-  Route::get('/get-teachers', [TeacherController::class, 'getTeachers'])->name('teachers.get');
+  Route::get('/get-teachers', [TeacherController::class, 'getTeachers'])->name('teachers.get')->middleware('can:view teachers');
 
   // ==================================================================
   // CLASSES MODULE
@@ -416,21 +418,21 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
     // AJAX endpoint for class details (NEW)
     Route::get('/{id}/details', [App\Http\Controllers\others\ClassController::class, 'getClassDetails'])
-      ->name('classes.details');
+      ->name('classes.details')->middleware('can:view classes');
 
     // AJAX endpoint for searching classes (NEW)
     Route::get('/search', [App\Http\Controllers\others\ClassController::class, 'searchClasses'])
-      ->name('classes.search');
+      ->name('classes.search')->middleware('can:view classes');
 
     // API endpoints for Classes Hub (students list and reports)
     Route::get('/{classId}/students', [App\Http\Controllers\others\ClassController::class, 'apiGetStudents'])
-      ->name('api.students');
+      ->name('api.students')->middleware('can:view classes');
     Route::get('/{classId}/reports', [App\Http\Controllers\others\ClassController::class, 'apiGetReports'])
-      ->name('api.reports');
+      ->name('api.reports')->middleware('can:view classes');
     Route::get('/{classId}/metrics', [App\Http\Controllers\others\ClassController::class, 'apiGetClassMetrics'])
-      ->name('api.metrics');
+      ->name('api.metrics')->middleware('can:view classes');
     Route::get('/{classId}/marks', [App\Http\Controllers\others\ClassController::class, 'apiGetMarks'])
-      ->name('api.marks');
+      ->name('api.marks')->middleware('can:view classes');
 
     // Static paths must come before the /{class} wildcard
     Route::middleware('can:create classes')->group(function () {
@@ -457,7 +459,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 // ==================================================================
 // DEPARTMENTS MODULE (with AJAX support for modals)
 // ==================================================================
-  Route::middleware('can:manage departments')->group(function () {
+  Route::middleware('can:view departments')->group(function () {
     Route::prefix('departments')->name('departments.')->group(function () {
 
       // Search route FIRST (before wildcard)
@@ -465,32 +467,32 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
       // Main CRUD routes (support both page load and AJAX)
       Route::get('/', [DepartmentController::class, 'index'])->name('index');
-      Route::get('/create', [DepartmentController::class, 'create'])->name('create');
-      Route::post('/', [DepartmentController::class, 'store'])->name('store');
+      Route::get('/create', [DepartmentController::class, 'create'])->name('create')->middleware('can:manage departments');
+      Route::post('/', [DepartmentController::class, 'store'])->name('store')->middleware('can:manage departments');
 
       // Show route - returns JSON with HTML partial for AJAX, full page otherwise
       Route::get('/{department}', [DepartmentController::class, 'show'])->name('show');
 
       // Edit route - returns JSON with HTML partial for AJAX, full page otherwise
-      Route::get('/{department}/edit', [DepartmentController::class, 'edit'])->name('edit');
+      Route::get('/{department}/edit', [DepartmentController::class, 'edit'])->name('edit')->middleware('can:manage departments');
 
       // Update and Delete
-      Route::put('/{department}', [DepartmentController::class, 'update'])->name('update');
-      Route::delete('/{department}', [DepartmentController::class, 'destroy'])->name('destroy');
+      Route::put('/{department}', [DepartmentController::class, 'update'])->name('update')->middleware('can:manage departments');
+      Route::delete('/{department}', [DepartmentController::class, 'destroy'])->name('destroy')->middleware('can:manage departments');
 
       // Department-Teacher relationships (all support AJAX)
-      Route::post('/{department}/teachers', [DepartmentController::class, 'addTeachers'])->name('teachers.add');
-      Route::delete('/{department}/teachers/{teacher}', [DepartmentController::class, 'removeTeacher'])->name('teachers.remove');
-      Route::patch('/{department}/teachers/{teacher}', [DepartmentController::class, 'updateTeacherDetails'])->name('teachers.update');
+      Route::post('/{department}/teachers', [DepartmentController::class, 'addTeachers'])->name('teachers.add')->middleware('can:manage departments');
+      Route::delete('/{department}/teachers/{teacher}', [DepartmentController::class, 'removeTeacher'])->name('teachers.remove')->middleware('can:manage departments');
+      Route::patch('/{department}/teachers/{teacher}', [DepartmentController::class, 'updateTeacherDetails'])->name('teachers.update')->middleware('can:manage departments');
 
       // HOD management
-      Route::post('/{department}/hod', [DepartmentController::class, 'assignHod'])->name('hod.assign');
-      Route::get('/{department}/eligible-hods', [DepartmentController::class, 'getEligibleHods'])->name('hod.eligible');
+      Route::post('/{department}/hod', [DepartmentController::class, 'assignHod'])->name('hod.assign')->middleware('can:manage departments');
+      Route::get('/{department}/eligible-hods', [DepartmentController::class, 'getEligibleHods'])->name('hod.eligible')->middleware('can:manage departments');
 
       // Subject assignment
-      Route::post('/{department}/subjects', [DepartmentController::class, 'assignSubjects'])->name('subjects.assign');
-      Route::delete('/{department}/subjects/{subject}', [DepartmentController::class, 'removeSubject'])->name('subjects.remove');
-      Route::get('/{department}/assignable-subjects', [DepartmentController::class, 'getAssignableSubjects'])->name('subjects.assignable');
+      Route::post('/{department}/subjects', [DepartmentController::class, 'assignSubjects'])->name('subjects.assign')->middleware('can:manage departments');
+      Route::delete('/{department}/subjects/{subject}', [DepartmentController::class, 'removeSubject'])->name('subjects.remove')->middleware('can:manage departments');
+      Route::get('/{department}/assignable-subjects', [DepartmentController::class, 'getAssignableSubjects'])->name('subjects.assignable')->middleware('can:manage departments');
 
       // Optional: Dedicated AJAX endpoint for department details (if you want separate from show)
       // Route::get('/{department}/details', [DepartmentController::class, 'getDetails'])->name('details');
@@ -565,151 +567,151 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       Route::post('/full-sync', [TermController::class, 'fullSync'])
         ->name('full-sync');
 
-      // Re-onboarding a school that missed a whole term or more
-      Route::get('/reonboarding', [ReonboardingController::class, 'show'])->name('reonboarding.show');
-      Route::post('/reonboarding/class-list', [ReonboardingController::class, 'roster'])->name('reonboarding.roster');
-      Route::post('/reonboarding/preview', [ReonboardingController::class, 'preview'])->name('reonboarding.preview');
-      Route::post('/reonboarding/discard', [ReonboardingController::class, 'discard'])->name('reonboarding.discard');
-      Route::post('/reonboarding/apply', [ReonboardingController::class, 'apply'])->name('reonboarding.apply');
     });
 
+    // Re-onboarding a school that missed a whole term or more
+    Route::get('/reonboarding', [ReonboardingController::class, 'show'])->name('reonboarding.show')->middleware('can:reonboard school');
+    Route::post('/reonboarding/class-list', [ReonboardingController::class, 'roster'])->name('reonboarding.roster')->middleware('can:reonboard school');
+    Route::post('/reonboarding/preview', [ReonboardingController::class, 'preview'])->name('reonboarding.preview')->middleware('can:reonboard school');
+    Route::post('/reonboarding/discard', [ReonboardingController::class, 'discard'])->name('reonboarding.discard')->middleware('can:reonboard school');
+    Route::post('/reonboarding/apply', [ReonboardingController::class, 'apply'])->name('reonboarding.apply')->middleware('can:reonboard school');
   });
 
   // ==================================================================
   // ACADEMIC YEARS MODULE
   // ==================================================================
-  Route::middleware('can:manage academic year')->prefix('academic-years')->name('academic-years.')->group(function () {
+  Route::middleware('can:view academic years')->prefix('academic-years')->name('academic-years.')->group(function () {
     Route::get('/', [AcademicYearController::class, 'index'])->name('index');
     Route::get('/{year}', [AcademicYearController::class, 'show'])->name('show');
     Route::get('/{year}/closure-preview', [AcademicYearController::class, 'showClosurePreview'])->name('closure-preview');
     Route::get('/{year}/preview-json', [AcademicYearController::class, 'getClosurePreviewJson'])->name('preview-json');
-    Route::post('/{year}/close', [AcademicYearController::class, 'closeYear'])->name('close');
-    Route::post('/{year}/reopen', [AcademicYearController::class, 'reopenYear'])->name('reopen');
+    Route::post('/{year}/close', [AcademicYearController::class, 'closeYear'])->name('close')->middleware('can:close academic years');
+    Route::post('/{year}/reopen', [AcademicYearController::class, 'reopenYear'])->name('reopen')->middleware('can:close academic years');
   });
 
   // ==================================================================
   // SUBJECTS MODULE (Academic)
   // ==================================================================
   Route::prefix('subjects')->name('subjects.')->group(function () {
-    Route::get('/', [SubjectController::class, 'index'])->name('index');
-    Route::post('/', [SubjectController::class, 'store'])->name('store');
-    Route::get('/combinations', [SubjectCombinationController::class, 'index'])->name('combinations.index');
-    Route::post('/combinations', [SubjectCombinationController::class, 'store'])->name('combinations.store');
-    Route::put('/combinations/settings', [SubjectCombinationController::class, 'updateSettings'])->name('combinations.settings');
-    Route::put('/combinations/rules', [SubjectCombinationController::class, 'updateRules'])->name('combinations.rules');
-    Route::post('/combinations/rules/reset', [SubjectCombinationController::class, 'resetRules'])->name('combinations.rules.reset');
-    Route::put('/combinations/elective-rules', [SubjectCombinationController::class, 'updateElectiveRules'])->name('combinations.elective-rules');
-    Route::put('/combinations/{combination}', [SubjectCombinationController::class, 'update'])->whereNumber('combination')->name('combinations.update');
-    Route::delete('/combinations/{combination}', [SubjectCombinationController::class, 'destroy'])->whereNumber('combination')->name('combinations.destroy');
-    Route::patch('/combinations/{combination}/toggle', [SubjectCombinationController::class, 'toggle'])->whereNumber('combination')->name('combinations.toggle');
-    Route::get('/assign', [StudentSubjectController::class, 'assign'])->name('assign');
-    Route::post('/assign/{class}', [StudentSubjectController::class, 'bulkAssign'])->whereNumber('class')->name('assign.store');
-    Route::post('/students/{student}/electives', [StudentSubjectController::class, 'setElectives'])->whereNumber('student')->name('students.electives');
-    Route::post('/students/{student}/combination', [StudentSubjectController::class, 'setCombination'])->whereNumber('student')->name('students.combination');
-    Route::post('/students/{student}/requests', [StudentSubjectController::class, 'requestChange'])->whereNumber('student')->name('students.request');
-    Route::patch('/students/{student}/extra-elective', [StudentSubjectController::class, 'toggleExtraElective'])->whereNumber('student')->name('students.extra');
-    Route::get('/changes', [StudentSubjectController::class, 'changes'])->name('changes');
-    Route::post('/changes/{change}/approve', [StudentSubjectController::class, 'approve'])->whereNumber('change')->name('changes.approve');
-    Route::post('/changes/{change}/reject', [StudentSubjectController::class, 'reject'])->whereNumber('change')->name('changes.reject');
-    Route::post('/changes/{change}/cancel', [StudentSubjectController::class, 'cancel'])->whereNumber('change')->name('changes.cancel');
-    Route::get('/{subject}', [SubjectController::class, 'show'])->name('show');
-    Route::put('/{subject}', [SubjectController::class, 'update'])->name('update');
-    Route::delete('/{subject}', [SubjectController::class, 'destroy'])->name('destroy');
-    Route::patch('/{subject}/toggle-status', [SubjectController::class, 'toggleStatus'])->name('toggle-status');
-    Route::post('/seed-defaults', [SubjectController::class, 'seedDefaults'])->name('seed-defaults');
-    Route::post('/reorder', [SubjectController::class, 'reorder'])->name('reorder');
-    Route::get('/api/for-class', [SubjectController::class, 'forClass'])->name('for-class');
-    Route::get('/api/for-class-grouped', [SubjectController::class, 'forClassGrouped'])->name('for-class-grouped');
+    Route::get('/', [SubjectController::class, 'index'])->name('index')->middleware('can:view subjects');
+    Route::post('/', [SubjectController::class, 'store'])->name('store')->middleware('can:create subjects');
+    Route::get('/combinations', [SubjectCombinationController::class, 'index'])->name('combinations.index')->middleware('can:view subjects');
+    Route::post('/combinations', [SubjectCombinationController::class, 'store'])->name('combinations.store')->middleware('can:manage subject combinations');
+    Route::put('/combinations/settings', [SubjectCombinationController::class, 'updateSettings'])->name('combinations.settings')->middleware('can:manage subject combinations');
+    Route::put('/combinations/rules', [SubjectCombinationController::class, 'updateRules'])->name('combinations.rules')->middleware('can:manage subject combinations');
+    Route::post('/combinations/rules/reset', [SubjectCombinationController::class, 'resetRules'])->name('combinations.rules.reset')->middleware('can:manage subject combinations');
+    Route::put('/combinations/elective-rules', [SubjectCombinationController::class, 'updateElectiveRules'])->name('combinations.elective-rules')->middleware('can:manage subject combinations');
+    Route::put('/combinations/{combination}', [SubjectCombinationController::class, 'update'])->whereNumber('combination')->name('combinations.update')->middleware('can:manage subject combinations');
+    Route::delete('/combinations/{combination}', [SubjectCombinationController::class, 'destroy'])->whereNumber('combination')->name('combinations.destroy')->middleware('can:manage subject combinations');
+    Route::patch('/combinations/{combination}/toggle', [SubjectCombinationController::class, 'toggle'])->whereNumber('combination')->name('combinations.toggle')->middleware('can:manage subject combinations');
+    Route::get('/assign', [StudentSubjectController::class, 'assign'])->name('assign')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/assign/{class}', [StudentSubjectController::class, 'bulkAssign'])->whereNumber('class')->name('assign.store')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/students/{student}/electives', [StudentSubjectController::class, 'setElectives'])->whereNumber('student')->name('students.electives')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/students/{student}/combination', [StudentSubjectController::class, 'setCombination'])->whereNumber('student')->name('students.combination')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/students/{student}/requests', [StudentSubjectController::class, 'requestChange'])->whereNumber('student')->name('students.request')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::patch('/students/{student}/extra-elective', [StudentSubjectController::class, 'toggleExtraElective'])->whereNumber('student')->name('students.extra')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::get('/changes', [StudentSubjectController::class, 'changes'])->name('changes')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/changes/{change}/approve', [StudentSubjectController::class, 'approve'])->whereNumber('change')->name('changes.approve')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/changes/{change}/reject', [StudentSubjectController::class, 'reject'])->whereNumber('change')->name('changes.reject')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::post('/changes/{change}/cancel', [StudentSubjectController::class, 'cancel'])->whereNumber('change')->name('changes.cancel')->middleware('permission:manage subject combinations|approve subject changes');
+    Route::get('/{subject}', [SubjectController::class, 'show'])->name('show')->middleware('can:view subjects');
+    Route::put('/{subject}', [SubjectController::class, 'update'])->name('update')->middleware('can:edit subjects');
+    Route::delete('/{subject}', [SubjectController::class, 'destroy'])->name('destroy')->middleware('can:delete subjects');
+    Route::patch('/{subject}/toggle-status', [SubjectController::class, 'toggleStatus'])->name('toggle-status')->middleware('can:edit subjects');
+    Route::post('/seed-defaults', [SubjectController::class, 'seedDefaults'])->name('seed-defaults')->middleware('can:create subjects');
+    Route::post('/reorder', [SubjectController::class, 'reorder'])->name('reorder')->middleware('can:edit subjects');
+    Route::get('/api/for-class', [SubjectController::class, 'forClass'])->name('for-class')->middleware('can:view subjects');
+    Route::get('/api/for-class-grouped', [SubjectController::class, 'forClassGrouped'])->name('for-class-grouped')->middleware('can:view subjects');
   });
 
   // ==================================================================
   // GRADING SCALES MODULE (Academic)
   // ==================================================================
   Route::prefix('grading-scales')->name('grading-scales.')->group(function () {
-    Route::get('/', [GradingScaleController::class, 'index'])->name('index');
-    Route::post('/', [GradingScaleController::class, 'store'])->name('store');
-    Route::get('/{gradingScale}', [GradingScaleController::class, 'show'])->name('show');
-    Route::put('/{gradingScale}', [GradingScaleController::class, 'update'])->name('update');
-    Route::delete('/{gradingScale}', [GradingScaleController::class, 'destroy'])->name('destroy');
-    Route::patch('/{gradingScale}/toggle-status', [GradingScaleController::class, 'toggleStatus'])->name('toggle-status');
-    Route::patch('/{gradingScale}/set-default', [GradingScaleController::class, 'setDefault'])->name('set-default');
-    Route::post('/seed-defaults', [GradingScaleController::class, 'seedDefaults'])->name('seed-defaults');
-    Route::post('/calculate-grade', [GradingScaleController::class, 'calculateGrade'])->name('calculate-grade');
-    Route::get('/api/for-level', [GradingScaleController::class, 'forEducationLevel'])->name('for-level');
+    Route::get('/', [GradingScaleController::class, 'index'])->name('index')->middleware('can:view grading-scales');
+    Route::post('/', [GradingScaleController::class, 'store'])->name('store')->middleware('can:create grading-scales');
+    Route::get('/{gradingScale}', [GradingScaleController::class, 'show'])->name('show')->middleware('can:view grading-scales');
+    Route::put('/{gradingScale}', [GradingScaleController::class, 'update'])->name('update')->middleware('can:edit grading-scales');
+    Route::delete('/{gradingScale}', [GradingScaleController::class, 'destroy'])->name('destroy')->middleware('can:delete grading-scales');
+    Route::patch('/{gradingScale}/toggle-status', [GradingScaleController::class, 'toggleStatus'])->name('toggle-status')->middleware('can:edit grading-scales');
+    Route::patch('/{gradingScale}/set-default', [GradingScaleController::class, 'setDefault'])->name('set-default')->middleware('can:edit grading-scales');
+    Route::post('/seed-defaults', [GradingScaleController::class, 'seedDefaults'])->name('seed-defaults')->middleware('can:create grading-scales');
+    Route::post('/calculate-grade', [GradingScaleController::class, 'calculateGrade'])->name('calculate-grade')->middleware('can:view grading-scales');
+    Route::get('/api/for-level', [GradingScaleController::class, 'forEducationLevel'])->name('for-level')->middleware('can:view grading-scales');
   });
 
   // ==================================================================
   // EXAMS MODULE (Academic)
   // ==================================================================
   Route::prefix('exams')->name('exams.')->group(function () {
-    Route::get('/', [ExamController::class, 'index'])->name('index');
-    Route::post('/', [ExamController::class, 'store'])->name('store');
-    Route::get('/{exam}', [ExamController::class, 'show'])->name('show');
-    Route::put('/{exam}', [ExamController::class, 'update'])->name('update');
-    Route::delete('/{exam}', [ExamController::class, 'destroy'])->name('destroy');
-    Route::patch('/{exam}/status', [ExamController::class, 'updateStatus'])->name('update-status');
-    Route::post('/{exam}/publish', [ExamController::class, 'publishResults'])->name('publish');
-    Route::post('/{exam}/unpublish', [ExamController::class, 'unpublishResults'])->name('unpublish');
-    Route::post('/{exam}/duplicate', [ExamController::class, 'duplicate'])->name('duplicate');
-    Route::put('/{exam}/timetable', [ExamController::class, 'updateTimetable'])->name('timetable');
-    Route::get('/api/for-term', [ExamController::class, 'forTerm'])->name('for-term');
+    Route::get('/', [ExamController::class, 'index'])->name('index')->middleware('can:view exams');
+    Route::post('/', [ExamController::class, 'store'])->name('store')->middleware('can:manage exams');
+    Route::get('/{exam}', [ExamController::class, 'show'])->name('show')->middleware('can:view exams');
+    Route::put('/{exam}', [ExamController::class, 'update'])->name('update')->middleware('can:manage exams');
+    Route::delete('/{exam}', [ExamController::class, 'destroy'])->name('destroy')->middleware('can:manage exams');
+    Route::patch('/{exam}/status', [ExamController::class, 'updateStatus'])->name('update-status')->middleware('can:manage exams');
+    Route::post('/{exam}/publish', [ExamController::class, 'publishResults'])->name('publish')->middleware('can:publish exam results');
+    Route::post('/{exam}/unpublish', [ExamController::class, 'unpublishResults'])->name('unpublish')->middleware('can:publish exam results');
+    Route::post('/{exam}/duplicate', [ExamController::class, 'duplicate'])->name('duplicate')->middleware('can:manage exams');
+    Route::put('/{exam}/timetable', [ExamController::class, 'updateTimetable'])->name('timetable')->middleware('can:manage exams');
+    Route::get('/api/for-term', [ExamController::class, 'forTerm'])->name('for-term')->middleware('can:view exams');
   });
 
   // ==================================================================
   // UCE SCHOOL-BASED ASSESSMENT (what goes to UNEB)
   Route::prefix('uneb-ca')->name('uneb-ca.')->group(function () {
-    Route::get('/', [UnebCaController::class, 'index'])->name('index');
-    Route::get('/{class}/download', [UnebCaController::class, 'download'])->name('download');
+    Route::get('/', [UnebCaController::class, 'index'])->name('index')->middleware('can:view results');
+    Route::get('/{class}/download', [UnebCaController::class, 'download'])->name('download')->middleware('can:view results');
   });
 
   // UCE PROJECTS (S3–S4 integrated project)
   Route::prefix('projects')->name('projects.')->group(function () {
-    Route::get('/', [ProjectController::class, 'index'])->name('index');
-    Route::post('/learner/{student}', [ProjectController::class, 'save'])->name('save');
-    Route::post('/class/{class}/theme', [ProjectController::class, 'setTheme'])->name('theme');
+    Route::get('/', [ProjectController::class, 'index'])->name('index')->middleware('can:view results');
+    Route::post('/learner/{student}', [ProjectController::class, 'save'])->name('save')->middleware('can:enter marks');
+    Route::post('/class/{class}/theme', [ProjectController::class, 'setTheme'])->name('theme')->middleware('can:enter marks');
   });
 
   // O-LEVEL TOPIC SCORES (competence-based continuous assessment)
   Route::prefix('topic-scores')->name('topic-scores.')->group(function () {
-    Route::get('/', [TopicScoreController::class, 'index'])->name('index');
-    Route::post('/topics', [TopicScoreController::class, 'storeTopics'])->name('topics.store');
-    Route::put('/topics/{topic}', [TopicScoreController::class, 'renameTopic'])->name('topics.rename');
-    Route::delete('/topics/{topic}', [TopicScoreController::class, 'destroyTopic'])->name('topics.destroy');
-    Route::post('/score', [TopicScoreController::class, 'saveScore'])->name('score');
+    Route::get('/', [TopicScoreController::class, 'index'])->name('index')->middleware('can:view results');
+    Route::post('/topics', [TopicScoreController::class, 'storeTopics'])->name('topics.store')->middleware('can:enter marks');
+    Route::put('/topics/{topic}', [TopicScoreController::class, 'renameTopic'])->name('topics.rename')->middleware('can:enter marks');
+    Route::delete('/topics/{topic}', [TopicScoreController::class, 'destroyTopic'])->name('topics.destroy')->middleware('can:enter marks');
+    Route::post('/score', [TopicScoreController::class, 'saveScore'])->name('score')->middleware('can:enter marks');
   });
 
   // RESULTS / MARKS ENTRY MODULE (Academic)
   // ==================================================================
   Route::prefix('results')->name('results.')->group(function () {
-    Route::get('/', [ResultController::class, 'index'])->name('index');
-    Route::get('/marks-entry', [ResultController::class, 'marksEntry'])->name('marks-entry');
-    Route::post('/save-marks', [ResultController::class, 'saveMarks'])->name('save-marks');
-    Route::post('/save-single-mark', [ResultController::class, 'saveSingleMark'])->name('save-single-mark');
-    Route::get('/class-summary', [ResultController::class, 'classSummary'])->name('class-summary');
-    Route::post('/recalculate', [ResultController::class, 'recalculate'])->name('recalculate');
+    Route::get('/', [ResultController::class, 'index'])->name('index')->middleware('can:view results');
+    Route::get('/marks-entry', [ResultController::class, 'marksEntry'])->name('marks-entry')->middleware('can:enter marks');
+    Route::post('/save-marks', [ResultController::class, 'saveMarks'])->name('save-marks')->middleware('can:enter marks');
+    Route::post('/save-single-mark', [ResultController::class, 'saveSingleMark'])->name('save-single-mark')->middleware('can:enter marks');
+    Route::get('/class-summary', [ResultController::class, 'classSummary'])->name('class-summary')->middleware('can:view results');
+    Route::post('/recalculate', [ResultController::class, 'recalculate'])->name('recalculate')->middleware('can:enter marks');
 
     // API endpoints
-    Route::get('/api/entry-status', [ResultController::class, 'apiGetEntryStatus'])->name('api.entry-status');
-    Route::get('/api/marks-data', [ResultController::class, 'apiGetMarksData'])->name('api.marks-data');
-    Route::get('/api/exam-subjects', [ResultController::class, 'getExamSubjects'])->name('api.exam-subjects');
-    Route::get('/api/exam-classes', [ResultController::class, 'getExamClasses'])->name('api.exam-classes');
+    Route::get('/api/entry-status', [ResultController::class, 'apiGetEntryStatus'])->name('api.entry-status')->middleware('can:view results');
+    Route::get('/api/marks-data', [ResultController::class, 'apiGetMarksData'])->name('api.marks-data')->middleware('can:view results');
+    Route::get('/api/exam-subjects', [ResultController::class, 'getExamSubjects'])->name('api.exam-subjects')->middleware('can:view results');
+    Route::get('/api/exam-classes', [ResultController::class, 'getExamClasses'])->name('api.exam-classes')->middleware('can:view results');
   });
 
   // ==================================================================
   // REPORT CARDS MODULE
   // ==================================================================
   Route::prefix('report-cards')->name('report-cards.')->group(function () {
-    Route::get('/', [ReportCardController::class, 'index'])->name('index');
-    Route::get('/preview', [ReportCardController::class, 'preview'])->name('preview');
-    Route::get('/download', [ReportCardController::class, 'generateSingle'])->name('download');
-    Route::get('/stream', [ReportCardController::class, 'stream'])->name('stream');
-    Route::get('/bulk', [ReportCardController::class, 'generateBulk'])->name('bulk');
-    Route::get('/status', [ReportCardController::class, 'classStatus'])->name('status');
-    Route::get('/term', [ReportCardController::class, 'termPreview'])->name('term.preview');
-    Route::get('/term/stream', [ReportCardController::class, 'termPdf'])->name('term.stream');
-    Route::get('/term/download', [ReportCardController::class, 'termPdf'])->name('term.download');
-    Route::get('/term/bulk', [ReportCardController::class, 'termBulk'])->name('term.bulk');
-    Route::get('/term/status', [ReportCardController::class, 'termStatus'])->name('term.status');
+    Route::get('/', [ReportCardController::class, 'index'])->name('index')->middleware('can:view report cards');
+    Route::get('/preview', [ReportCardController::class, 'preview'])->name('preview')->middleware('can:view report cards');
+    Route::get('/download', [ReportCardController::class, 'generateSingle'])->name('download')->middleware('can:view report cards');
+    Route::get('/stream', [ReportCardController::class, 'stream'])->name('stream')->middleware('can:view report cards');
+    Route::get('/bulk', [ReportCardController::class, 'generateBulk'])->name('bulk')->middleware('can:view report cards');
+    Route::get('/status', [ReportCardController::class, 'classStatus'])->name('status')->middleware('can:view report cards');
+    Route::get('/term', [ReportCardController::class, 'termPreview'])->name('term.preview')->middleware('can:view report cards');
+    Route::get('/term/stream', [ReportCardController::class, 'termPdf'])->name('term.stream')->middleware('can:view report cards');
+    Route::get('/term/download', [ReportCardController::class, 'termPdf'])->name('term.download')->middleware('can:view report cards');
+    Route::get('/term/bulk', [ReportCardController::class, 'termBulk'])->name('term.bulk')->middleware('can:view report cards');
+    Route::get('/term/status', [ReportCardController::class, 'termStatus'])->name('term.status')->middleware('can:view report cards');
   });
 
   // ==================================================================
@@ -877,7 +879,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   // ==================================================================
   // ACCOUNTING MODULE
   // ==================================================================
-  Route::prefix('accounting')->name('accounting.')->middleware('can:view fees')->group(function () {
+  Route::prefix('accounting')->name('accounting.')->middleware('can:view accounting')->group(function () {
     Route::get('/cash-receipts', [\App\Http\Controllers\accounting\CashReceiptsController::class, 'index'])->name('cash-receipts');
     Route::get('/cash-receipts/export', [\App\Http\Controllers\accounting\CashReceiptsController::class, 'export'])->name('cash-receipts.export');
     Route::get('/chart-of-accounts', [\App\Http\Controllers\accounting\ChartOfAccountsController::class, 'index'])->name('chart-of-accounts');
@@ -893,7 +895,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       Route::put('/setup/accounts', [\App\Http\Controllers\accounting\GlSetupController::class, 'updateAccounts'])->name('gl-setup.accounts');
       Route::post('/setup/post-now', [\App\Http\Controllers\accounting\GlSetupController::class, 'postNow'])->name('gl-setup.post-now');
     });
-    Route::middleware('can:manage fee structures')->group(function () {
+    Route::middleware('can:manage accounting')->group(function () {
       Route::get('/journal/create', [\App\Http\Controllers\accounting\JournalController::class, 'create'])->name('journal.create');
       Route::post('/journal', [\App\Http\Controllers\accounting\JournalController::class, 'store'])->name('journal.store');
       Route::get('/journal/{entry}/edit', [\App\Http\Controllers\accounting\JournalController::class, 'edit'])->whereNumber('entry')->name('journal.edit');
@@ -903,7 +905,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       Route::delete('/journal/{entry}', [\App\Http\Controllers\accounting\JournalController::class, 'destroy'])->whereNumber('entry')->name('journal.destroy');
     });
     Route::get('/journal/{entry}', [\App\Http\Controllers\accounting\JournalController::class, 'show'])->whereNumber('entry')->name('journal.show');
-    Route::middleware('can:manage fee structures')->group(function () {
+    Route::middleware('can:manage accounting')->group(function () {
       Route::post('/chart-of-accounts', [\App\Http\Controllers\accounting\ChartOfAccountsController::class, 'store'])->name('chart-of-accounts.store');
       Route::post('/chart-of-accounts/defaults', [\App\Http\Controllers\accounting\ChartOfAccountsController::class, 'installDefaults'])->name('chart-of-accounts.defaults');
       Route::put('/chart-of-accounts/{account}', [\App\Http\Controllers\accounting\ChartOfAccountsController::class, 'update'])->whereNumber('account')->name('chart-of-accounts.update');
@@ -944,28 +946,28 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   // ==================================================================
   Route::prefix('financial-aid')->name('financial-aid.')->group(function () {
     // Programs Management
-    Route::prefix('programs')->name('programs.')->middleware('can:manage fee structures')->group(function () {
+    Route::prefix('programs')->name('programs.')->middleware('can:view financial aid')->group(function () {
       Route::get('/', [FinancialAidController::class, 'programsIndex'])->name('index');
-      Route::post('/', [FinancialAidController::class, 'programsStore'])->name('store');
-      Route::get('/{id}/edit', [FinancialAidController::class, 'programsEdit'])->name('edit');
-      Route::put('/{id}', [FinancialAidController::class, 'programsUpdate'])->name('update');
-      Route::delete('/{id}', [FinancialAidController::class, 'programsDestroy'])->name('destroy');
+      Route::post('/', [FinancialAidController::class, 'programsStore'])->name('store')->middleware('can:manage financial aid');
+      Route::get('/{id}/edit', [FinancialAidController::class, 'programsEdit'])->name('edit')->middleware('can:manage financial aid');
+      Route::put('/{id}', [FinancialAidController::class, 'programsUpdate'])->name('update')->middleware('can:manage financial aid');
+      Route::delete('/{id}', [FinancialAidController::class, 'programsDestroy'])->name('destroy')->middleware('can:manage financial aid');
       Route::get('/{id}/details', [FinancialAidController::class, 'getProgramDetails'])->name('details');
       Route::get('/{id}/qualifying', [FinancialAidController::class, 'programsQualifying'])->name('qualifying');
-      Route::post('/{id}/bulk-award', [FinancialAidController::class, 'programsBulkAward'])->name('bulk-award');
+      Route::post('/{id}/bulk-award', [FinancialAidController::class, 'programsBulkAward'])->name('bulk-award')->middleware('can:manage financial aid');
     });
 
     // Student Awards Management
-    Route::get('/awards/draft-preview', [FinancialAidController::class, 'draftPreview'])->name('awards.draft-preview');
+    Route::get('/awards/draft-preview', [FinancialAidController::class, 'draftPreview'])->name('awards.draft-preview')->middleware('can:manage financial aid');
     Route::prefix('awards')->name('awards.')->group(function () {
-      Route::middleware('can:view fees')->group(function () {
+      Route::middleware('can:view financial aid')->group(function () {
         Route::get('/', [FinancialAidController::class, 'awardsIndex'])->name('index');
         Route::get('/create', [FinancialAidController::class, 'awardsCreate'])->name('create');
         Route::get('/{id}', [FinancialAidController::class, 'awardsShow'])->name('show');
         Route::get('/search/students', [FinancialAidController::class, 'searchStudents'])->name('search-students');
       });
 
-      Route::middleware('can:manage fee structures')->group(function () {
+      Route::middleware('can:manage financial aid')->group(function () {
         Route::post('/', [FinancialAidController::class, 'awardsStore'])->name('store');
         Route::post('/{id}/approve', [FinancialAidController::class, 'awardsApprove'])->name('approve');
         Route::post('/{id}/activate', [FinancialAidController::class, 'awardsActivate'])->name('activate');
@@ -975,29 +977,29 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     });
 
     // Disbursements
-    Route::middleware('can:collect payments')->group(function () {
+    Route::middleware('can:disburse financial aid')->group(function () {
       Route::post('/awards/{id}/disburse', [FinancialAidController::class, 'disburse'])->name('disburse');
       Route::post('/awards/{id}/apply-current-term', [FinancialAidController::class, 'applyToCurrentTerm'])->name('apply-current-term');
       Route::post('/disbursements/{id}/reverse', [FinancialAidController::class, 'reverseDisbursement'])->name('disbursements.reverse');
     });
 
-    Route::get('/awards/{id}/current-term-preview', [FinancialAidController::class, 'currentTermPreview'])->name('current-term-preview');
+    Route::get('/awards/{id}/current-term-preview', [FinancialAidController::class, 'currentTermPreview'])->name('current-term-preview')->middleware('can:view financial aid');
 
     // Student Summary API
     Route::get('/students/{id}/summary', [FinancialAidController::class, 'studentSummary'])
       ->name('student-summary')
-      ->middleware('can:view fees');
+      ->middleware('can:view financial aid');
 
     // Sponsors Management
     Route::prefix('sponsors')->name('sponsors.')->group(function () {
-      Route::middleware('can:view fees')->group(function () {
+      Route::middleware('can:view financial aid')->group(function () {
         Route::get('/', [FinancialAidController::class, 'sponsorsIndex'])->name('index');
         Route::get('/{id}', [FinancialAidController::class, 'sponsorsShow'])->name('show');
         Route::get('/{id}/edit', [FinancialAidController::class, 'sponsorsEdit'])->name('edit');
         Route::get('/{id}/contributions', [FinancialAidController::class, 'getContributionHistory'])->name('contributions');
       });
 
-      Route::middleware('can:manage fee structures')->group(function () {
+      Route::middleware('can:manage financial aid')->group(function () {
         Route::post('/', [FinancialAidController::class, 'sponsorsStore'])->name('store');
         Route::put('/{id}', [FinancialAidController::class, 'sponsorsUpdate'])->name('update');
         Route::delete('/{id}', [FinancialAidController::class, 'sponsorsDestroy'])->name('destroy');
@@ -1007,7 +1009,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     });
 
     // Reports
-    Route::prefix('reports')->name('reports.')->middleware('can:view fees')->group(function () {
+    Route::prefix('reports')->name('reports.')->middleware('can:view financial aid')->group(function () {
       Route::get('/sponsor-utilization', [FinancialAidController::class, 'sponsorUtilizationReport'])->name('sponsor-utilization');
     });
   });

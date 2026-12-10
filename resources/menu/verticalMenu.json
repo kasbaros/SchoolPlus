@@ -18,7 +18,7 @@
       "icon": "menu-icon tf-icons bx bxs-school",
       "slug": ["classes", "streams."],
       "submenu": [
-        { "url": "/classes", "name": "Classes", "slug": ["classes.index", "streams."] }
+        { "url": "/classes", "name": "Classes", "slug": ["classes.index", "streams."], "permission": "view classes" }
       ]
     },
     {
@@ -26,8 +26,8 @@
       "icon": "menu-icon tf-icons bx bx-book-open",
       "slug": "subjects",
       "submenu": [
-        { "url": "/subjects", "name": "Subjects", "slug": "subjects.index" },
-        { "url": "/subjects/combinations", "name": "Combinations", "slug": "subjects.combinations.index" }
+        { "url": "/subjects", "name": "Subjects", "slug": "subjects.index", "permission": "view subjects" },
+        { "url": "/subjects/combinations", "name": "Combinations", "slug": "subjects.combinations.index", "permission": "view subjects" }
       ]
     },
     {
@@ -35,7 +35,7 @@
       "icon": "menu-icon tf-icons bx bxs-user-badge",
       "slug": "teachers",
       "submenu": [
-        { "url": "/teachers", "name": "Teachers", "slug": "teachers.index" }
+        { "url": "/teachers", "name": "Teachers", "slug": "teachers.index", "permission": "view teachers" }
       ]
     },
     {
@@ -43,7 +43,7 @@
       "icon": "menu-icon tf-icons bx bxs-collection",
       "slug": "departments",
       "submenu": [
-        { "url": "/departments", "name": "Departments", "slug": "departments.index" }
+        { "url": "/departments", "name": "Departments", "slug": "departments.index", "permission": "view departments" }
       ]
     },
     {
@@ -55,8 +55,8 @@
       "icon": "menu-icon tf-icons bx bx-child",
       "slug": "students",
       "submenu": [
-        { "url": "/students", "name": "Students Hub", "slug": "students.index" },
-        { "url": "/students/bulk-edit", "name": "Mass Edit", "slug": "students.bulk-edit" }
+        { "url": "/students", "name": "Students Hub", "slug": "students.index", "permission": "view students" },
+        { "url": "/students/bulk-edit", "name": "Mass Edit", "slug": "students.bulk-edit", "permission": "edit students" }
       ]
     },
     {
@@ -64,7 +64,7 @@
       "icon": "menu-icon tf-icons bx bx-transfer",
       "slug": "promotions",
       "submenu": [
-        { "url": "/promotions", "name": "Promotions", "slug": "promotions.index" }
+        { "url": "/promotions", "name": "Promotions", "slug": "promotions.index", "permission": "promote students" }
       ]
     },
     {
@@ -86,7 +86,7 @@
       "icon": "menu-icon tf-icons bx bx-notepad",
       "slug": "exams",
       "submenu": [
-        { "url": "/exams", "name": "Exams", "slug": "exams.index", "permission": "view assessments" }
+        { "url": "/exams", "name": "Exams", "slug": "exams.index", "permission": "view exams" }
       ]
     },
     {
@@ -94,7 +94,7 @@
       "icon": "menu-icon tf-icons bx bx-bar-chart-alt-2",
       "slug": "results",
       "submenu": [
-        { "url": "/results", "name": "Results", "slug": "results.index", "permission": "view grades" }
+        { "url": "/results", "name": "Results", "slug": "results.index", "permission": "view results" }
       ]
     },
     {
@@ -102,7 +102,7 @@
       "icon": "menu-icon tf-icons bx bx-file",
       "slug": "report-cards",
       "submenu": [
-        { "url": "/report-cards", "name": "Report Cards", "slug": "report-cards.index", "permission": "view grades" }
+        { "url": "/report-cards", "name": "Report Cards", "slug": "report-cards.index", "permission": "view report cards" }
       ]
     },
     {
@@ -125,10 +125,10 @@
       "icon": "menu-icon tf-icons bx bx-book-bookmark",
       "slug": ["accounting.cash-receipts", "accounting.journal", "accounting.ledger", "accounting.trial-balance"],
       "submenu": [
-        { "url": "/accounting/cash-receipts", "name": "Cash Receipts Book", "slug": "accounting.cash-receipts", "permission": "view fees" },
-        { "url": "/accounting/journal", "name": "Journal", "slug": "accounting.journal", "permission": "view fees" },
-        { "url": "/accounting/ledger", "name": "General Ledger", "slug": "accounting.ledger", "permission": "view fees" },
-        { "url": "/accounting/trial-balance", "name": "Trial Balance", "slug": "accounting.trial-balance", "permission": "view fees" }
+        { "url": "/accounting/cash-receipts", "name": "Cash Receipts Book", "slug": "accounting.cash-receipts", "permission": "view accounting" },
+        { "url": "/accounting/journal", "name": "Journal", "slug": "accounting.journal", "permission": "view accounting" },
+        { "url": "/accounting/ledger", "name": "General Ledger", "slug": "accounting.ledger", "permission": "view accounting" },
+        { "url": "/accounting/trial-balance", "name": "Trial Balance", "slug": "accounting.trial-balance", "permission": "view accounting" }
       ]
     },
     {
@@ -147,9 +147,9 @@
       "icon": "menu-icon tf-icons bx bx-donate-heart",
       "slug": ["financial-aid.sponsors", "financial-aid.awards", "financial-aid.reports"],
       "submenu": [
-        { "url": "/financial-aid/sponsors", "name": "Sponsors", "slug": "financial-aid.sponsors", "permission": "view fees" },
-        { "url": "/financial-aid/awards", "name": "Awards", "slug": "financial-aid.awards", "permission": "view fees" },
-        { "url": "/financial-aid/reports/sponsor-utilization", "name": "Sponsor Reports", "slug": "financial-aid.reports", "permission": "view fees" }
+        { "url": "/financial-aid/sponsors", "name": "Sponsors", "slug": "financial-aid.sponsors", "permission": "view financial aid" },
+        { "url": "/financial-aid/awards", "name": "Awards", "slug": "financial-aid.awards", "permission": "view financial aid" },
+        { "url": "/financial-aid/reports/sponsor-utilization", "name": "Sponsor Reports", "slug": "financial-aid.reports", "permission": "view financial aid" }
       ]
     },
     {
@@ -163,9 +163,9 @@
       "slug": ["academic-years", "terms", "grading-scales", "attendance.plans"],
       "hint": "Years, terms, grading, attendance plans",
       "submenu": [
-        { "url": "/academic-years", "name": "Academic Years", "slug": "academic-years" },
-        { "url": "/terms", "name": "Terms", "slug": "terms" },
-        { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grades" },
+        { "url": "/academic-years", "name": "Academic Years", "slug": "academic-years", "permission": "view academic years" },
+        { "url": "/terms", "name": "Terms", "slug": "terms", "permission": "view terms" },
+        { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grading-scales" },
         { "url": "/attendance/plans", "name": "Attendance Plans", "slug": "attendance.plans", "permission": "view attendance plans" }
       ]
     },
@@ -175,9 +175,9 @@
       "slug": ["feesStructures", "fees.structure-sync", "financial-aid.programs"],
       "hint": "Structures, sync, aid programs",
       "submenu": [
-        { "url": "/feesStructures", "name": "Fee Structures", "slug": "feesStructures" },
+        { "url": "/feesStructures", "name": "Fee Structures", "slug": "feesStructures", "permission": "view fee structures" },
         { "url": "/fees/structure-sync", "name": "Sync Fees", "slug": "fees.structure-sync", "permission": "manage fees", "role": "admin|setup_assistant" },
-        { "url": "/financial-aid/programs", "name": "Aid Programs", "slug": "financial-aid.programs", "permission": "manage fee structures" }
+        { "url": "/financial-aid/programs", "name": "Aid Programs", "slug": "financial-aid.programs", "permission": "view financial aid" }
       ]
     },
     {
@@ -186,8 +186,8 @@
       "slug": ["accounting.chart-of-accounts", "accounting.gl-setup"],
       "hint": "Accounts, posting fees to the books",
       "submenu": [
-        { "url": "/accounting/chart-of-accounts", "name": "Chart of Accounts", "slug": "accounting.chart-of-accounts", "permission": "view fees" },
-        { "url": "/accounting/setup", "name": "Ledger Setup", "slug": "accounting.gl-setup", "permission": "view fees" }
+        { "url": "/accounting/chart-of-accounts", "name": "Chart of Accounts", "slug": "accounting.chart-of-accounts", "permission": "view accounting" },
+        { "url": "/accounting/setup", "name": "Ledger Setup", "slug": "accounting.gl-setup", "permission": "view accounting" }
       ]
     },
     {

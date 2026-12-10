@@ -314,7 +314,7 @@
             <button type="button" class="sp-button sp-quiet" data-coa-add><i class="bx bx-plus"></i> Start from scratch</button>
           </div>
         @else
-          <p class="mb-0" style="font-size:.85rem;color:var(--coa-text-3)">Someone with permission to manage fee structures needs to set this up.</p>
+          <p class="mb-0" style="font-size:.85rem;color:var(--coa-text-3)">Someone with permission to manage accounting needs to set this up.</p>
         @endif
       </div>
       <div class="coa-preview" aria-label="Preview of the standard chart">

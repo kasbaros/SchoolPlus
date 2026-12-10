@@ -64,7 +64,7 @@ class ChartOfAccountsController extends Controller
       'stats' => $stats,
       'types' => Account::TYPES,
       'filters' => $filters,
-      'canManage' => auth()->user()->can('manage fee structures'),
+      'canManage' => auth()->user()->can('manage accounting'),
     ]);
   }
 

@@ -586,7 +586,7 @@
                 @can('view terms')
                   <a class="dropdown-item" href="{{ route('terms.index') }}"><i class="bx bx-calendar me-2"></i>Terms</a>
                 @endcan
-                @can('manage academic year')
+                @can('view academic years')
                   <a class="dropdown-item" href="{{ route('academic-years.index') }}"><i class="bx bx-calendar-star me-2"></i>Academic years</a>
                 @endcan
                 @can('view fee structures')
