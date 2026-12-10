@@ -669,6 +669,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Payment history', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="sp-page pay-hub">
   <div class="container-xxl flex-grow-1 container-p-y">
 

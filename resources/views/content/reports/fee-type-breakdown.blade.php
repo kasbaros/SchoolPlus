@@ -528,6 +528,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Fee type breakdown', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
   <div class="sp-page ft-hub">
 
   @php $exportQuery = request()->only(['term_id', 'academic_year', 'class_level', 'scholar_type', 'component_type']); @endphp

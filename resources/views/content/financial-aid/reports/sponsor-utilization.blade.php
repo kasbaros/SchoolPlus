@@ -579,6 +579,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Sponsor utilization report', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="sp-page fa-hub">
   <x-sp.page-header eyebrow="Reports" title="Sponsor Utilization Report" lede="Track funding commitments, receipts, and disbursements by sponsor">
     <x-slot:actions>

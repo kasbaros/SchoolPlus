@@ -502,6 +502,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Collection summary', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
   <div class="sp-page rpt-hub">
 
   <x-sp.page-header eyebrow="Reports" title="Collection Summary"

@@ -53,6 +53,7 @@
     @page { margin: 28px 30px 40px; }
     body { font-family: 'DejaVu Sans', sans-serif; font-size: 9.5px; color: #1f2937; }
     .head { border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-bottom: 14px; }
+    .head-logo { float: right; }
     .school { font-size: 10px; color: #6b7280; text-transform: uppercase; letter-spacing: .06em; }
     h1 { font-size: 16px; margin: 2px 0 3px; color: #111827; }
     .meta { color: #6b7280; font-size: 9px; }
@@ -74,6 +75,7 @@
 
   <div class="head">
     @if(auth()->check() && auth()->user()->school)
+      <div class="head-logo">@include('_partials.school-logo', ['school' => auth()->user()->school, 'embed' => true, 'size' => 40])</div>
       <div class="school">{{ auth()->user()->school->name }}</div>
     @endif
     <h1>{{ $data['title'] ?? 'Report' }}</h1>

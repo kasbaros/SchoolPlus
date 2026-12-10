@@ -99,6 +99,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Journal', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="jnl sp-page jnl-hub">
   <x-sp.page-header eyebrow="Accounting" title="Journal" lede="Every entry in the general ledger. Each one balances: total debits equal total credits. Posted entries are locked; to correct one, reverse it.">
     @if (!$notReady && $canManage && $hasAccounts)

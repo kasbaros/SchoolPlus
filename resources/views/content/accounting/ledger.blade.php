@@ -46,6 +46,7 @@
 @php
   $glPeriod = fn() => array_filter(['term' => ($term ?? null)?->id, 'from' => ($term ?? null) ? null : ($from ?? null), 'to' => ($term ?? null) ? null : ($to ?? null)]);
 @endphp
+@include('_partials.print-school-header', ['title' => ($account ?? null) ? 'Ledger: ' . $account->code . ' ' . $account->name : 'General ledger', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="jnl sp-page jnl-hub">
   <x-sp.page-header eyebrow="Accounting" title="{{ ($account ?? null) ? 'Account ledger' : 'General ledger' }}" lede="{{ ($account ?? null) ? 'Every posted entry that touched one account, in date order, with the balance after each line.' : 'Every account with its opening balance, what moved through it and its closing balance. Open an account to see its entries.' }}">
     @if (!$notReady && ($account || ($all ?? false)))

@@ -337,6 +337,9 @@
       border-bottom: 2px solid #333;
     }
 
+    .school-logo { margin-bottom: 6px; }
+    .school-logo:empty { display: none; }
+
     .school-name {
       font-size: 20px;
       font-weight: bold;
@@ -496,6 +499,7 @@
 </head>
 <body>
 <div class="header">
+  <div class="school-logo">@include('_partials.school-logo', ['school' => $school, 'embed' => true, 'size' => 54])</div>
   <div class="school-name">{{ $school->name }}</div>
   <div class="report-title">Student Attendance Report</div>
 </div>

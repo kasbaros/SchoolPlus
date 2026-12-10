@@ -23,6 +23,7 @@
 @endphp
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Cash receipts book', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <style>
   .crb {
     --crb-primary: #0d9488;

@@ -212,6 +212,9 @@
     transition: transform 160ms var(--sb-ease);
   }
   #layout-menu .sbr-logo:active { transform: scale(.95); }
+  /* The school's own badge: on white so any colours in it read true */
+  #layout-menu .sbr-logo--badge { background: #fff; box-shadow: 0 4px 14px -4px rgba(0, 0, 0, .35); }
+  #layout-menu .sbr-logo--badge img { max-width: 32px !important; }
   #layout-menu .sbr-group { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; }
   #layout-menu .sbr-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
   #layout-menu .sbr-scroll::-webkit-scrollbar { display: none; }
@@ -448,6 +451,9 @@
     font-size: .75rem; font-weight: 700; letter-spacing: .02em; color: var(--brand-200);
     background: rgba(var(--brand-500-rgb), .16); border: 1px solid rgba(var(--brand-400-rgb), .22);
   }
+  /* A real badge sits on white, like the rail logo, so dark or transparent artwork stays legible. */
+  #layout-menu .sb-school-mark--logo { background: #fff; border-color: transparent; overflow: hidden; }
+  #layout-menu .sb-school-mark--logo img { max-width: 28px !important; max-height: 26px; }
   #layout-menu .sb-school-name {
     color: var(--sb-text-strong); font-size: .78125rem; font-weight: 600; line-height: 1.3; text-transform: capitalize;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -536,7 +542,11 @@
 
   {{-- ── Rail: one icon per section ── --}}
   <nav class="sbr" aria-label="Sections">
-    <a href="{{ url('/') }}" class="sbr-logo" title="SchoolPlus home" aria-label="SchoolPlus home"><i class="bx bxs-graduation" aria-hidden="true"></i></a>
+    @if ($authUser?->school?->logo)
+      <a href="{{ url('/') }}" class="sbr-logo sbr-logo--badge" title="{{ $authUser->school->name }}: home" aria-label="{{ $authUser->school->name }} home">@include('_partials.school-logo', ['school' => $authUser->school, 'size' => 32])</a>
+    @else
+      <a href="{{ url('/') }}" class="sbr-logo" title="SchoolPlus home" aria-label="SchoolPlus home"><i class="bx bxs-graduation" aria-hidden="true"></i></a>
+    @endif
 
     <div class="sbr-group sbr-scroll">
       @foreach ($mainNav as $i => $n)
@@ -676,7 +686,11 @@
     </div>
 
     <div class="sb-school" title="{{ $userSchool }}">
-      <span class="sb-school-mark" aria-hidden="true">{{ $schoolInitials ?: 'SP' }}</span>
+      @if ($authUser?->school?->logo)
+        <span class="sb-school-mark sb-school-mark--logo" aria-hidden="true">@include('_partials.school-logo', ['school' => $authUser->school, 'size' => 26, 'class' => ''])</span>
+      @else
+        <span class="sb-school-mark" aria-hidden="true">{{ $schoolInitials ?: 'SP' }}</span>
+      @endif
       <div style="min-width:0">
         <div class="sb-school-name">{{ Str::lower($userSchool) }}</div>
         @if ($schoolBadge)

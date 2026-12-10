@@ -542,6 +542,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Class summary: ' . $class->name, 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="sp-page cs-hub">
   <div class="container-xxl flex-grow-1 container-p-y">
 

@@ -553,6 +553,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Aged receivables', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
   <div class="sp-page ar-hub">
 
   @php $ct = $data['current_term'] ?? null; @endphp

@@ -233,6 +233,7 @@
       border-bottom: 2px solid var(--st-ink);
     }
     .st-school { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
+    .st-badge { flex: none; border-radius: 8px; }
     .st-monogram {
       flex: none;
       width: 48px; height: 48px;
@@ -436,7 +437,11 @@
   <article class="st-doc" aria-label="Fees statement">
     <header class="st-head">
       <div class="st-school">
-        <div class="st-monogram" aria-hidden="true">{{ $monogram }}</div>
+        @if ($school->logo)
+          @include('_partials.school-logo', ['school' => $school, 'size' => 52, 'class' => 'st-badge'])
+        @else
+          <div class="st-monogram" aria-hidden="true">{{ $monogram }}</div>
+        @endif
         <div>
           <p class="st-school-name">{{ $school->name }}</p>
           @foreach([$school->address, $school->email] as $meta)

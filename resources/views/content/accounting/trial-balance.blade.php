@@ -44,6 +44,7 @@
 @endsection
 
 @section('content')
+@include('_partials.print-school-header', ['title' => 'Trial balance', 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="jnl sp-page jnl-hub">
   <x-sp.page-header eyebrow="Accounting" title="Trial balance" lede="Every account's balance on one date, in two columns. If the books are in order, the debit and credit totals are equal.">
     @if (!$notReady)
