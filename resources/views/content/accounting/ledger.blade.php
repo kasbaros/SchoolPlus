@@ -69,7 +69,7 @@
   @include('content.accounting._help', [
     'id' => 'ledger',
     'title' => 'How to read a ledger',
-    'intro' => 'The general ledger lists every account; pick one to see its full history. A ledger is the full history of one account. Each line comes from a posted journal entry. A <b class="dr">debit</b> raises the balance of an asset or expense account and lowers the others; a <b class="cr">credit</b> does the opposite. The balance column is shown the way the account normally runs, so a minus sign means it has gone the unusual way, like an overdrawn bank account.',
+    'intro' => 'The general ledger lists every account; pick one to see its full history. A ledger is the full history of one account. Each line comes from a posted journal entry. A <b class="dr">debit</b> raises the balance of an asset or expense account and lowers the others; a <b class="cr">credit</b> does the opposite. The balance column is shown the way the account normally runs, so a minus sign means it has gone below zero, like an overdrawn bank account.',
     'terms' => [
       ['Opening balance', 'What the account held at the start of the chosen period, from everything posted before it.'],
       ['Movement', 'How much the balance changed during the period.'],
@@ -185,7 +185,7 @@
         <div class="jnl-card jnl-tile {{ $data['closing'] < 0 ? 'is-bad' : '' }}">
           <span class="jnl-tile-label"><i class="bx bx-log-out-circle" aria-hidden="true"></i> Closing balance</span>
           <span class="jnl-tile-value">{{ $bal($data['closing']) }}<small>UGX</small></span>
-          <span class="jnl-tile-meta">At {{ \Carbon\Carbon::parse($to)->format('d M Y') }}@if ($data['closing'] < 0), on the unusual side @endif</span>
+          <span class="jnl-tile-meta">At {{ \Carbon\Carbon::parse($to)->format('d M Y') }}@if ($data['closing'] < 0)@php [$bzLabel, $bzWhy] = \App\Models\Account::belowZero($account); @endphp · <b class="text-danger">{{ $bzLabel }}</b><span class="d-block">{{ $bzWhy }}</span>@endif</span>
         </div>
       </section>
 

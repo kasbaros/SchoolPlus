@@ -60,7 +60,7 @@
     'terms' => [
       ['As at', 'The date the balances are taken on. Everything posted on or before this date counts.'],
       ['Balanced', 'Total debits equal total credits. If they don’t, something was posted wrongly and needs looking into.'],
-      ['Unusual side', 'An account whose balance sits on the opposite side to normal, such as a bank account that is overdrawn. Worth a second look.'],
+      ['Overdrawn, overpaid, below zero', 'A balance that has gone the opposite way to normal, such as a bank account with more paid out than came in. Hover the label to see what it usually means. Worth a second look.'],
       ['Drafts', 'Not counted. Only posted entries appear here.'],
     ],
     'steps' => [
@@ -185,7 +185,7 @@
                       <span class="tb-name"><a href="{{ $url }}"><span class="jnl-code d-md-none">{{ $a->code }}</span> {{ $a->name }}</a></span>
                       @if ($r['contra'] || $a->deleted_at || !$a->is_active)
                         <span class="tb-flags">
-                          @if ($r['contra'])<span class="tb-flag is-contra" title="The balance is on the opposite side to what this kind of account normally holds">Unusual side</span>@endif
+                          @if ($r['contra'])@php [$bzLabel, $bzWhy] = \App\Models\Account::belowZero($a); @endphp<span class="tb-flag is-contra" title="{{ $bzWhy }}">{{ $bzLabel }}</span>@endif
                           @if ($a->deleted_at)<span class="tb-flag">Deleted</span>@elseif (!$a->is_active)<span class="tb-flag">Inactive</span>@endif
                         </span>
                       @endif

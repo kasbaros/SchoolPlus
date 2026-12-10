@@ -106,6 +106,7 @@
   .gl-name small { font-size: .74rem; color: var(--jnl-text-3); }
   .gl-name .ldg-pill { align-self: flex-start; margin-top: .15rem; }
   .gl-closing { font-weight: 700; color: var(--jnl-text); }
+  .gl-bz { display: block; font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
   .gl-num.is-dr { color: var(--jnl-debit); }
   .gl-num.is-cr { color: var(--jnl-credit); }
   .gl-num.is-neg, .gl-closing.is-neg { color: var(--jnl-danger); }
@@ -323,7 +324,7 @@
                   <span class="gl-num gl-c-open {{ $r['opening'] < 0 ? 'is-neg' : '' }} {{ abs($r['opening']) < 0.005 ? 'is-zero' : '' }}">{{ abs($r['opening']) < 0.005 ? '—' : $bal($r['opening']) }}</span>
                   <span class="gl-num gl-c-dr {{ $r['debits'] > 0 ? 'is-dr' : 'is-zero' }}">{{ $r['debits'] > 0 ? $fmt($r['debits']) : '—' }}</span>
                   <span class="gl-num gl-c-cr {{ $r['credits'] > 0 ? 'is-cr' : 'is-zero' }}">{{ $r['credits'] > 0 ? $fmt($r['credits']) : '—' }}</span>
-                  <span class="gl-num gl-closing {{ $r['closing'] < 0 ? 'is-neg' : '' }}">{{ $bal($r['closing']) }}</span>
+                  <span class="gl-num gl-closing {{ $r['closing'] < 0 ? 'is-neg' : '' }}" @if ($r['closing'] < 0) title="{{ implode(': ', \App\Models\Account::belowZero($a)) }}" @endif>{{ $bal($r['closing']) }}@if ($r['closing'] < 0)<small class="gl-bz">{{ \App\Models\Account::belowZero($a)[0] }}</small>@endif</span>
                 </div>
                 <div class="gl-family-kids" id="gl-fam-{{ $a->id }}">
               @php $inFamily = true; @endphp
@@ -342,7 +343,7 @@
                 <span class="gl-num gl-c-open {{ $r['opening'] < 0 ? 'is-neg' : '' }} {{ abs($r['opening']) < 0.005 ? 'is-zero' : '' }}">{{ abs($r['opening']) < 0.005 ? '—' : $bal($r['opening']) }}</span>
                 <span class="gl-num gl-c-dr {{ $r['debits'] > 0 ? 'is-dr' : 'is-zero' }}">{{ $r['debits'] > 0 ? $fmt($r['debits']) : '—' }}</span>
                 <span class="gl-num gl-c-cr {{ $r['credits'] > 0 ? 'is-cr' : 'is-zero' }}">{{ $r['credits'] > 0 ? $fmt($r['credits']) : '—' }}</span>
-                <span class="gl-num gl-closing {{ $r['closing'] < 0 ? 'is-neg' : '' }}">{{ $bal($r['closing']) }}</span>
+                <span class="gl-num gl-closing {{ $r['closing'] < 0 ? 'is-neg' : '' }}" @if ($r['closing'] < 0) title="{{ implode(': ', \App\Models\Account::belowZero($a)) }}" @endif>{{ $bal($r['closing']) }}@if ($r['closing'] < 0)<small class="gl-bz">{{ \App\Models\Account::belowZero($a)[0] }}</small>@endif</span>
               </div>
               <div class="gl-panel" id="{{ $panelId }}" role="region" aria-label="Entries in {{ $a->code }} {{ $a->name }}">
                 <div class="gl-panel-in">
@@ -404,7 +405,7 @@
     <div class="gl-check-line">
       <span class="gl-check {{ $tot['balanced'] ? 'is-ok' : 'is-bad' }}"><i class="bx {{ $tot['balanced'] ? 'bx-check-circle' : 'bx-error-circle' }}" aria-hidden="true"></i> {{ $tot['balanced'] ? 'Debits equal credits, and the closing columns match the trial balance.' : 'Debits and credits do not agree.' }}</span>
       <a href="{{ route('accounting.trial-balance', ['as_of' => $to]) }}">Trial balance at {{ $toDate }}</a>
-      <span>Balances run the way each account normally does; a minus sign means the unusual side.</span>
+      <span>Balances run the way each account normally does; a minus sign means the account has gone below zero (hover it to see why that matters).</span>
     </div>
   </div>
   @endif

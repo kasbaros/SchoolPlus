@@ -20,6 +20,28 @@ class Account extends Model
     'expense' => 'Expenses',
   ];
 
+  /**
+   * Plain words for a balance that has gone below zero (the opposite side to normal),
+   * by account type: a short label and what it usually means.
+   */
+  public const BELOW_ZERO = [
+    'asset' => ['Overdrawn', 'More has gone out of this account than came in. Check for a missing opening balance or an entry posted to the wrong account.'],
+    'liability' => ['Overpaid', 'More has been paid out than was owed. Check for a payment posted to the wrong account.'],
+    'equity' => ['In deficit', 'Losses are larger than the funds built up so far.'],
+    'income' => ['Below zero', 'More has been refunded or reduced than was earned in this period.'],
+    'expense' => ['Below zero', 'More has come back as refunds than was spent in this period.'],
+  ];
+
+  /** @return array{0: string, 1: string} label and explanation for a below-zero balance */
+  public static function belowZero(self $account): array
+  {
+    // A contra account (normal side set against its type) has no type-specific meaning.
+    if ($account->normal_balance && $account->normal_balance !== (self::NORMAL_BALANCE[$account->type] ?? null)) {
+      return ['Below zero', 'This account has gone the opposite way to how it normally runs.'];
+    }
+    return self::BELOW_ZERO[$account->type] ?? ['Below zero', 'This account has gone the opposite way to how it normally runs.'];
+  }
+
   /** The side that increases each type. */
   public const NORMAL_BALANCE = [
     'asset' => 'debit',
