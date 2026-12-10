@@ -110,10 +110,12 @@
     width: min(540px, calc(100vw - 32px)); max-height: min(70vh, 540px);
     overflow-y: auto; overscroll-behavior: contain; z-index: 1060;
     padding: 6px; border-radius: 16px;
-    opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.99); transform-origin: top left;
-    transition: opacity 140ms ease-out, transform 180ms cubic-bezier(.23,1,.32,1), visibility 0s linear 180ms;
+    /* display:none while closed: a hidden-but-laid-out panel still widens the page on phones */
+    display: none; opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.99); transform-origin: top left;
+    transition: opacity 140ms ease-out, transform 180ms cubic-bezier(.23,1,.32,1), visibility 0s linear 180ms, display 0s linear 180ms allow-discrete;
   }
-  #search-results.search-results-dropdown.active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  #search-results.search-results-dropdown.active { display: block; opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  @starting-style { #search-results.search-results-dropdown.active { opacity: 0; transform: translateY(-4px) scale(.99); } }
   html body #layout-navbar #search-results {
     background-color: rgba(255, 255, 255, .98) !important;
     border: 1px solid rgba(15, 23, 42, .08) !important;
