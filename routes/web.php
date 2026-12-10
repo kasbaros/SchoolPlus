@@ -57,7 +57,7 @@ use App\Http\Controllers\roles_and_permissions\{PermissionController, RolesContr
 use App\Http\Controllers\search\SearchController;
 use App\Http\Controllers\settings\BrandingController;
 use App\Http\Controllers\receipts\ReceiptController;
-use App\Http\Controllers\users\{InvitationController, UserController};
+use App\Http\Controllers\users\{AccountSetupController, UserController};
 use App\Http\Middleware\BlockDeveloperFromSchoolRoutes;
 use App\Http\Middleware\DeveloperAccess;
 use App\Models\User;
@@ -133,8 +133,11 @@ Route::post('/email/verification-notification', function (Request $request) {
 // ==================================================================
 Route::get('register/{token}', [RegistrationController::class, 'showRegistrationForm'])->name('register-form');
 Route::post('register', [RegistrationController::class, 'register'])->name('register');
-Route::get('/invitation/{token}', [InvitationController::class, 'accept'])->name('invitation.show');
-Route::post('/invitation/{token}/register', [InvitationController::class, 'register'])->name('invitation.register');
+// New staff choose their password from the emailed set-up link (token stored hashed in invitations).
+Route::get('/account/setup/{token}', [AccountSetupController::class, 'show'])->middleware('throttle:30,1')->name('account.setup');
+Route::post('/account/setup/{token}', [AccountSetupController::class, 'store'])->middleware('throttle:10,1')->name('account.setup.store');
+// Links from the retired invitation emails now land on the "link no longer works" page.
+Route::get('/invitation/{token}', [AccountSetupController::class, 'show'])->middleware('throttle:30,1')->name('invitation.show');
 
 // Admin Setup (Public with token)
 Route::middleware('web')->group(function () {
@@ -1013,22 +1016,19 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   Route::prefix('users')->name('users.')->group(function () {
     Route::middleware('can:view users')->group(function () {
       Route::get('/', [UserController::class, 'index'])->name('index');
-      Route::get('/available-teachers', [UserController::class, 'getAvailableTeachers'])->name('availableTeachers');
     });
 
+    // Adding someone creates the account and emails a set-up link.
     Route::middleware('can:create users')->group(function () {
       Route::post('/', [UserController::class, 'store'])->name('store');
     });
 
     Route::middleware('can:invite users')->group(function () {
-      Route::post('/invite', [UserController::class, 'invite'])->name('invite');
-      Route::post('/invite-teachers', [UserController::class, 'bulkInviteTeachers'])->name('invite-teachers');
+      Route::post('/{user}/resend-setup', [UserController::class, 'resendSetup'])->middleware('throttle:10,1')->name('resendSetup');
     });
 
     Route::middleware('can:edit users')->group(function () {
-      Route::get('/{user}/edit-role', [UserController::class, 'editRole'])->name('editRole');
       Route::put('/{user}/update-role', [UserController::class, 'updateRole'])->name('updateRole');
-      Route::post('/assign-teacher-to-user', [UserController::class, 'assignTeacherToUser'])->name('assignTeacher');
     });
 
     Route::middleware('can:delete users')->group(function () {

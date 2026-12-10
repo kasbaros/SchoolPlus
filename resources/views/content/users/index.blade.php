@@ -3,510 +3,567 @@
 @section('title', 'Users')
 
 @section('vendor-style')
-  @include('content.roles._access-styles')
-  <style>
-    /* Users page: table cells */
-    .usr-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .usr-person .acc-avatar { width: 36px; height: 36px; font-size: .75rem; flex-shrink: 0; border: 0; }
-    .usr-person-name { font-weight: 600; color: var(--acc-text); font-size: .9375rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
-    .usr-person-sub { font-size: .8125rem; color: var(--acc-text-3); overflow-wrap: anywhere; }
-    .usr-you { font-size: .6875rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--acc-primary-soft); color: var(--acc-primary); }
-    .usr-contact { font-size: .875rem; color: var(--acc-text-2); overflow-wrap: anywhere; }
-    .usr-contact small { display: block; font-size: .8125rem; color: var(--acc-text-3); }
-    .usr-actions { display: flex; gap: 4px; justify-content: flex-end; }
-    .usr-actions form { margin: 0; }
-    .usr-sort { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 2px; }
-    .usr-sort:hover { color: var(--acc-primary); }
-    .acc-table th.usr-actions-col, .acc-table td.usr-actions-col { text-align: right; width: 1%; white-space: nowrap; }
-
-    /* Modals: steps, role tiles, notes */
-    .usr-step { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--acc-text); margin: 18px 0 10px; }
-    .usr-step:first-of-type { margin-top: 0; }
-    .usr-step-num { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .6875rem; background: var(--acc-primary-soft); color: var(--acc-primary); }
-    .usr-step-hint { font-weight: 400; color: var(--acc-text-3); }
-    .usr-field { margin-bottom: 4px; }
-    .usr-field .acc-input, .usr-field .acc-select { width: 100%; }
-
-    .usr-roles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-    .usr-role-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 0; border: 1px solid var(--acc-border); border-radius: var(--acc-r-md); background: var(--acc-surface); cursor: pointer; font-size: .875rem; color: var(--acc-text-2); transition: border-color 150ms var(--acc-ease), background-color 150ms var(--acc-ease); }
-    .usr-role-item:hover { border-color: var(--acc-border-strong); }
-    .usr-role-item.selected { border-color: var(--acc-primary); background: var(--acc-primary-soft); color: var(--acc-text); }
-    .usr-role-item input { margin: 0; flex-shrink: 0; width: 16px; height: 16px; accent-color: var(--acc-primary); cursor: pointer; }
-    .usr-role-item span { overflow-wrap: anywhere; }
-    .usr-role-item:has(input:focus-visible) { outline: 2px solid var(--acc-primary); outline-offset: 2px; }
-    .usr-selection-summary { margin-top: 12px; font-size: .8125rem; color: var(--acc-text-3); }
-    .usr-selection-summary.is-empty { color: var(--acc-danger); }
-
-    .usr-user-preview { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 16px; border-radius: var(--acc-r-md); background: var(--acc-surface-2); border: 1px solid var(--acc-border); }
-    .usr-user-preview-avatar { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8125rem; background: var(--acc-primary-soft); color: var(--acc-primary); flex-shrink: 0; }
-    .usr-user-preview-info h4 { margin: 0; font-size: .9375rem; font-weight: 600; color: var(--acc-text); }
-    .usr-user-preview-info span { font-size: .8125rem; color: var(--acc-text-3); overflow-wrap: anywhere; }
-
-    .usr-empty-note { display: flex; gap: 12px; padding: 12px 14px; border-radius: var(--acc-r-md); background: var(--acc-warning-soft); border: 1px solid var(--acc-border); }
-    .usr-empty-note > i { font-size: 1.25rem; color: var(--acc-warning); flex-shrink: 0; margin-top: 1px; }
-    .usr-empty-note strong { display: block; font-size: .875rem; color: var(--acc-text); margin-bottom: 2px; }
-    .usr-empty-note p { margin: 0 0 6px; font-size: .8125rem; color: var(--acc-text-2); line-height: 1.5; }
-    .usr-empty-link { font-size: .8125rem; font-weight: 600; color: var(--acc-primary); text-decoration: none; display: inline-flex; align-items: center; gap: 2px; }
-    .usr-empty-link:hover { text-decoration: underline; color: var(--acc-primary-hover); }
-
-    body[data-theme="dark"] .usr-field .acc-select option { background: var(--acc-surface); color: var(--acc-text); }
-
-    @media (max-width: 767.98px) {
-      .usr-hide-sm { display: none; }
-    }
-  </style>
+  @include('content.accounting._journal-styles')
+  @include('content.users._styles')
 @endsection
 
+@php
+
+  $hasRoles = $roles->isNotEmpty();
+  $hasTeachers = $teachers->isNotEmpty();
+  $added = session('account_added');
+  $initials = function (?string $name) {
+      $parts = collect(preg_split('/\s+/', trim((string) $name)) ?: [])->filter();
+      return strtoupper($parts->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->implode('')) ?: '?';
+  };
+  $legacyLabel = fn ($role) => match ($role) {
+      'admin' => 'School admin', 'super-admin' => 'Super admin', 'setup_assistant' => 'Setup assistant', default => $role,
+  };
+  $tabs = ['all' => 'Everyone', 'invited' => 'Invited', 'active' => 'Active', 'deactivated' => 'Deactivated'];
+  $nameSortNext = $sort_by === 'name' && $sort_order === 'asc' ? 'desc' : 'asc';
+  $reopen = null;
+  if ($errors->any()) {
+      $reopen = $errors->hasAny(['source', 'teacher_id', 'name', 'email', 'phone_number', 'roles', 'roles.*', 'send_sms']) && old('source') ? 'addPerson' : null;
+  }
+@endphp
+
 @section('content')
-  @php
-    $hasRoles = isset($roles) && $roles->count() > 0;
-    $hasTeachers = isset($teachers) && $teachers->count() > 0;
-    $noRoleOnPage = $users->getCollection()->filter(fn ($u) => $u->roles->isEmpty())->count();
-    $sortOrder = $sort_order ?? 'asc';
-    $nextOrder = ($sort_by ?? '') === 'name' && $sortOrder === 'asc' ? 'desc' : 'asc';
-  @endphp
+<div class="container-xxl flex-grow-1 container-p-y sp-page jnl jnl-hub usr">
 
-  <div class="container-xxl flex-grow-1 container-p-y sp-page acc-hub">
-
-    <x-sp.page-header eyebrow="Access" title="Users" lede="Everyone who can sign in to this school, and the roles that decide what they see.">
-      <x-slot:actions>
-        <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#inviteUserModal">
-          <i class="bx bx-mail-send" aria-hidden="true"></i> Invite by email
+  <x-sp.page-header title="Users" lede="Everyone who can sign in to this school, and the roles that decide what each person can see and do.">
+    <x-slot:actions>
+      @can('view roles')
+        <a href="{{ route('roles.index') }}" class="jnl-btn"><i class="bx bx-shield-quarter" aria-hidden="true"></i> Roles</a>
+      @endcan
+      @can('create users')
+        <button type="button" class="jnl-btn jnl-btn-primary" data-usr-open="addPerson">
+          <i class="bx bx-user-plus" aria-hidden="true"></i> Add a person
         </button>
-        <button type="button" class="sp-button sp-go" data-bs-toggle="modal" data-bs-target="#addUserModal">
-          <i class="bx bx-user-plus" aria-hidden="true"></i> Add a teacher
-        </button>
-      </x-slot:actions>
-    </x-sp.page-header>
+      @endcan
+    </x-slot:actions>
+  </x-sp.page-header>
 
-    <div class="acc-summary">
-      <div class="acc-summary-item">
-        <div class="acc-summary-value">{{ number_format($users->total()) }}</div>
-        <div class="acc-summary-label">{{ $search ? 'Matching users' : 'Active users' }}</div>
+  {{-- What just happened, after adding someone --}}
+  @if(is_array($added))
+    @php $exp = !empty($added['expires_at']) ? \Illuminate\Support\Carbon::parse($added['expires_at'])->timezone(config('app.timezone')) : null; @endphp
+    <section class="usr-done jnl-card" aria-labelledby="usrDoneTitle" tabindex="-1" id="usrDone">
+      <div class="usr-done-icon" aria-hidden="true"><i class="bx {{ $added['linked'] ? 'bx-link' : ($added['link_sent'] ? 'bx-envelope' : 'bx-error') }}"></i></div>
+      <div class="usr-done-body">
+        @if($added['linked'])
+          <h2 class="usr-done-title" id="usrDoneTitle">{{ $added['name'] }}’s login is now linked to their teacher record</h2>
+          <p class="usr-done-lede">They already had an account, so nothing was emailed. They sign in with their usual password.</p>
+        @elseif($added['link_sent'])
+          <h2 class="usr-done-title" id="usrDoneTitle">{{ $added['name'] }} has an account. A set-up link is on its way.</h2>
+          <p class="usr-done-lede">They choose their own password from the email, then sign in. Nobody else sees it, including you.</p>
+        @else
+          <h2 class="usr-done-title" id="usrDoneTitle">{{ $added['name'] }} has an account, but the email didn’t go out</h2>
+          <p class="usr-done-lede">The set-up email could not be queued. Use <strong>Resend link</strong> on their row once mail is working.</p>
+        @endif
+
+        <dl class="usr-facts">
+          <div><dt>Signs in with</dt><dd>{{ $added['email'] }}</dd></div>
+          <div><dt>{{ count($added['roles']) === 1 ? 'Role' : 'Roles' }}</dt>
+            <dd class="usr-chips">@foreach($added['roles'] as $r)<span class="usr-chip">{{ $r }}</span>@endforeach</dd></div>
+          @unless($added['linked'])
+            <div><dt>Set-up link</dt><dd>{{ $added['link_sent'] ? 'Emailed' : 'Not sent' }}@if($exp && $added['link_sent']), works until {{ $exp->format('D j M, g:i a') }}@endif</dd></div>
+            @if($added['phone'])
+              <div><dt>Text message</dt><dd>{{ $added['sms_sent'] ? 'Heads-up sent to ' . $added['phone'] . ' (no link in it)' : 'Not sent' }}</dd></div>
+            @endif
+          @endunless
+        </dl>
+
+        @unless($added['linked'])
+          <p class="usr-done-next">
+            <i class="bx bx-info-circle" aria-hidden="true"></i>
+            <span>They show as <strong>Invited</strong> until they set a password. After their first sign-in they’ll be asked to turn on two-step verification.</span>
+          </p>
+        @endunless
       </div>
-      <div class="acc-summary-item">
-        <div class="acc-summary-value">{{ $roles->count() }}</div>
-        <div class="acc-summary-label">Roles to assign</div>
-      </div>
-      <div class="acc-summary-item">
-        <div class="acc-summary-value">{{ $teachers->count() }}</div>
-        <div class="acc-summary-label">Teachers without an account</div>
-      </div>
-      <div class="acc-summary-item">
-        <div class="acc-summary-value {{ $noRoleOnPage ? 'warn' : '' }}">{{ $noRoleOnPage }}</div>
-        <div class="acc-summary-label">Without a role on this page</div>
-      </div>
+      <button type="button" class="usr-done-close" aria-label="Dismiss" data-usr-dismiss="usrDone"><i class="bx bx-x"></i></button>
+    </section>
+  @endif
+
+  <section class="jnl-card usr-list" aria-label="People">
+    <div class="usr-toolbar">
+      <nav class="usr-tabs" aria-label="Filter by status">
+        @foreach($tabs as $key => $label)
+          <a href="{{ route('users.index', array_filter(['status' => $key === 'all' ? null : $key, 'search' => $search ?: null])) }}"
+             class="usr-tab {{ $status === $key ? 'is-current' : '' }}" @if($status === $key) aria-current="page" @endif>
+            {{ $label }} <span class="usr-tab-count">{{ number_format($counts[$key]) }}</span>
+          </a>
+        @endforeach
+      </nav>
+
+      <form action="{{ route('users.index') }}" method="GET" class="usr-search" role="search">
+        @if($status !== 'all')<input type="hidden" name="status" value="{{ $status }}">@endif
+        <i class="bx bx-search" aria-hidden="true"></i>
+        <input type="search" name="search" class="jnl-input" placeholder="Name, email, phone or role"
+               value="{{ $search }}" aria-label="Search people">
+      </form>
     </div>
 
-    <section class="acc-card">
-      <div class="acc-card-head">
-        <div>
-          <h2 class="acc-card-title">People</h2>
-          <p class="acc-card-meta">
-            @if($search)
-              Results for “{{ $search }}” · <a href="{{ route('users.index') }}" class="usr-empty-link">Clear search</a>
-            @else
-              Deactivated accounts are hidden from this list.
-            @endif
-          </p>
-        </div>
-        <form action="{{ route('users.index') }}" method="GET" class="acc-search" role="search">
-          <i class="bx bx-search" aria-hidden="true"></i>
-          <input type="search" name="search" class="acc-input" placeholder="Search name or email"
-                 value="{{ $search ?? '' }}" aria-label="Search users by name or email">
-          @if(request('sort_by'))
-            <input type="hidden" name="sort_by" value="{{ request('sort_by') }}">
-            <input type="hidden" name="sort_order" value="{{ request('sort_order') }}">
-          @endif
-        </form>
-      </div>
-
-      @if($users->count() > 0)
-        <div class="acc-table-wrap">
-          <table class="acc-table">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <a class="usr-sort" href="{{ route('users.index', array_merge(request()->query(), ['sort_by' => 'name', 'sort_order' => $nextOrder, 'page' => null])) }}">
-                    Name
-                    @if(($sort_by ?? '') === 'name')
-                      <i class="bx bx-chevron-{{ $sortOrder === 'asc' ? 'up' : 'down' }}" aria-hidden="true"></i>
-                      <span class="visually-hidden">sorted {{ $sortOrder === 'asc' ? 'A to Z' : 'Z to A' }}</span>
-                    @endif
-                  </a>
-                </th>
-                <th scope="col" class="usr-hide-sm">Contact</th>
-                <th scope="col">Roles</th>
-                <th scope="col" class="usr-hide-sm">Status</th>
-                <th scope="col" class="usr-actions-col"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @foreach($users as $user)
-                @php
-                  $isMe = auth()->id() === $user->id;
-                  $parts = preg_split('/\s+/', trim($user->name ?? '')) ?: [];
-                  $initials = strtoupper(collect($parts)->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->implode('')) ?: '?';
-                @endphp
-                <tr>
-                  <td>
-                    <div class="usr-person">
-                      <span class="acc-avatar" aria-hidden="true">{{ $initials }}</span>
-                      <div style="min-width:0">
-                        <p class="usr-person-name">
-                          <span class="usr-name">{{ $user->name ?: 'Unnamed user' }}</span>
-                          @if($isMe)<span class="usr-you">You</span>@endif
-                        </p>
-                        <div class="usr-person-sub">ID {{ $user->id }}</div>
+    @if($users->count())
+      <div class="usr-table-wrap">
+        <table class="usr-table">
+          <thead>
+            <tr>
+              <th scope="col">
+                <a class="usr-sort" href="{{ route('users.index', array_merge(request()->query(), ['sort_by' => 'name', 'sort_order' => $nameSortNext, 'page' => null])) }}">
+                  Person
+                  @if($sort_by === 'name')
+                    <i class="bx bx-chevron-{{ $sort_order === 'asc' ? 'up' : 'down' }}" aria-hidden="true"></i>
+                    <span class="visually-hidden">sorted {{ $sort_order === 'asc' ? 'A to Z' : 'Z to A' }}</span>
+                  @endif
+                </a>
+              </th>
+              <th scope="col">Roles</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="usr-col-seen">Last seen</th>
+              <th scope="col" class="usr-col-actions"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($users as $user)
+              @php
+                $isMe = auth()->id() === $user->id;
+                $link = $links[$user->email] ?? null;
+                if ($user->isDeactivated()) {
+                    $state = ['deactivated', 'Deactivated', null];
+                } elseif (!$user->email_verified_at && $link && !$link->accepted_at) {
+                    $state = $link->expires_at->isFuture()
+                        ? ['invited', 'Invited', 'Expires in ' . $link->expires_at->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE)]
+                        : ['expired', 'Link expired', 'Sent ' . $link->created_at->format('j M')];
+                } elseif (!$user->email_verified_at) {
+                    $state = ['pending', 'Not set up', 'Email not confirmed'];
+                } else {
+                    $state = ['active', 'Active', null];
+                }
+                $canResend = in_array($state[0], ['invited', 'expired', 'pending'], true);
+                $schoolRoleIds = $user->roles->where('school_id', auth()->user()->school_id)->pluck('id')->values();
+                $legacy = $user->role && $user->roles->isEmpty() ? $legacyLabel($user->role) : null;
+                $isLegacyAdmin = in_array($user->role, ['admin', 'super-admin'], true);
+              @endphp
+              <tr class="{{ $state[0] === 'deactivated' ? 'is-muted' : '' }}">
+                <td class="usr-cell-person">
+                  <div class="usr-person">
+                    <span class="usr-avatar" aria-hidden="true">{{ $initials($user->name) }}</span>
+                    <div class="usr-person-text">
+                      <div class="usr-name">
+                        {{ $user->name ?: 'Unnamed user' }}
+                        @if($isMe)<span class="usr-you">You</span>@endif
                       </div>
+                      <div class="usr-email">{{ $user->email }}</div>
+                      @if($user->teacher)
+                        <div class="usr-meta"><i class="bx bx-chalkboard" aria-hidden="true"></i> Teacher{{ $user->teacher->subject_specialization ? ' · ' . $user->teacher->subject_specialization : '' }}</div>
+                      @endif
                     </div>
-                  </td>
-                  <td class="usr-hide-sm">
-                    <div class="usr-contact">
-                      {{ $user->email }}
-                      @if($user->phone)<small>{{ $user->phone }}</small>@endif
-                    </div>
-                  </td>
-                  <td>
-                    <div class="acc-chips">
-                      @forelse($user->roles as $role)
-                        <span class="acc-chip is-primary">{{ $role->name }}</span>
-                      @empty
-                        <span class="acc-chip is-warn">No role</span>
-                      @endforelse
-                    </div>
-                  </td>
-                  <td class="usr-hide-sm">
-                    @if($user->isDeactivated())
-                      <span class="acc-chip">Deactivated</span>
-                    @else
-                      <span class="acc-chip is-ok">Active</span>
+                  </div>
+                </td>
+                <td class="usr-cell-roles" data-label="Roles">
+                  <div class="usr-chips">
+                    @foreach($user->roles as $role)
+                      <span class="usr-chip {{ in_array($role->name, ['admin', 'super-admin'], true) ? 'is-strong' : '' }}">{{ $legacyLabel($role->name) }}</span>
+                    @endforeach
+                    @if($legacy)
+                      <span class="usr-chip is-legacy" title="Set on the old role field. Change roles to move them to a school role.">{{ $legacy }}</span>
                     @endif
-                  </td>
-                  <td class="usr-actions-col">
-                    <div class="usr-actions">
-                      <button type="button" class="acc-icon-btn"
-                              data-bs-toggle="modal"
-                              data-bs-target="#editRoleModal"
-                              data-user-id="{{ $user->id }}"
-                              data-user-name="{{ $user->name }}"
-                              data-user-email="{{ $user->email }}"
-                              data-user-roles="{{ json_encode($user->roles->pluck('id')) }}"
-                              title="Change roles" aria-label="Change roles for {{ $user->name }}">
-                        <i class="bx bx-shield-quarter"></i>
-                      </button>
-
-                      @unless($isMe)
-                        @if($user->isDeactivated())
-                          <form action="{{ route('users.activate', $user->id) }}" method="POST" class="confirm-form">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="acc-icon-btn" title="Reactivate" aria-label="Reactivate {{ $user->name }}">
-                              <i class="bx bx-play-circle"></i>
-                            </button>
-                          </form>
-                        @else
-                          <form action="{{ route('users.deactivate', $user->id) }}" method="POST" class="confirm-form"
-                                data-sp-confirm="They will not be able to sign in until you reactivate them." data-sp-confirm-title="Deactivate {{ $user->name }}?" data-sp-confirm-button="Deactivate">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="acc-icon-btn" title="Deactivate" aria-label="Deactivate {{ $user->name }}">
-                              <i class="bx bx-pause-circle"></i>
-                            </button>
-                          </form>
-                        @endif
-
-                        <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="delete-form" data-sp-confirm="Their account is removed. This cannot be undone." data-sp-confirm-level="danger" data-sp-confirm-title="Delete {{ $user->name }}?" data-sp-confirm-button="Delete user">
+                    @if($user->roles->isEmpty() && !$legacy)
+                      <span class="usr-chip is-warn">No role</span>
+                    @endif
+                  </div>
+                </td>
+                <td class="usr-cell-status" data-label="Status">
+                  <span class="usr-status is-{{ $state[0] }}">{{ $state[1] }}</span>
+                  @if($state[2])<div class="usr-status-note">{{ $state[2] }}</div>@endif
+                </td>
+                <td class="usr-col-seen" data-label="Last seen">
+                  @if($user->last_active_at)
+                    <time datetime="{{ $user->last_active_at->toIso8601String() }}" title="{{ $user->last_active_at->format('j M Y, g:i a') }}">{{ $user->last_active_at->diffForHumans(short: true) }}</time>
+                  @else
+                    <span class="usr-dim">Never</span>
+                  @endif
+                </td>
+                <td class="usr-col-actions">
+                  <div class="usr-actions">
+                    @if($canResend)
+                      @can('invite users')
+                        <form action="{{ route('users.resendSetup', $user) }}" method="POST">
                           @csrf
-                          @method('DELETE')
-                          <button type="submit" class="acc-icon-btn danger" title="Delete" aria-label="Delete {{ $user->name }}">
-                            <i class="bx bx-trash"></i>
+                          <button type="submit" class="jnl-btn jnl-btn-sm" title="Email {{ $user->name }} a new set-up link" aria-label="{{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend set-up link' }} to {{ $user->name }}">
+                            <i class="bx bx-envelope" aria-hidden="true"></i>
+                            <span class="usr-resend-label">{{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend link' }}</span>
                           </button>
                         </form>
-                      @endunless
-                    </div>
-                  </td>
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
-        </div>
-      @else
-        <div class="acc-empty">
-          <div class="acc-empty-icon"><i class="bx bx-user-x"></i></div>
-          @if($search)
-            <h3>No one matches “{{ $search }}”</h3>
-            <p>Check the spelling, or search by email instead.</p>
-            <a href="{{ route('users.index') }}" class="sp-button sp-quiet">Clear search</a>
-          @else
-            <h3>No users yet</h3>
-            <p>Give a teacher an account, or invite someone by email.</p>
-            <button type="button" class="sp-button sp-go" data-bs-toggle="modal" data-bs-target="#addUserModal">
-              <i class="bx bx-user-plus"></i> Add a teacher
-            </button>
-          @endif
-        </div>
-      @endif
+                      @endcan
+                    @endif
 
-      <div class="acc-card-foot">
-        <span>
-          @if($users->total())
-            Showing {{ $users->firstItem() }}–{{ $users->lastItem() }} of {{ $users->total() }} {{ Str::plural('user', $users->total()) }}
-          @else
-            No users to show
-          @endif
-        </span>
-        @if($users->hasPages())
-          {{ $users->appends(request()->except('page'))->links('vendor.pagination.bootstrap-5') }}
+                    <div class="dropdown">
+                      <button type="button" class="usr-more" data-bs-toggle="dropdown" aria-expanded="false"
+                              aria-label="More actions for {{ $user->name }}">
+                        <i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-end usr-menu">
+                        @if($canResend)
+                          @can('invite users')
+                            <li class="usr-menu-resend">
+                              <form action="{{ route('users.resendSetup', $user) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="dropdown-item"><i class="bx bx-envelope" aria-hidden="true"></i> {{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend link' }}</button>
+                              </form>
+                            </li>
+                          @endcan
+                        @endif
+                        @can('edit users')
+                          <li>
+                            <button type="button" class="dropdown-item" data-usr-open="editRoles" @disabled($isMe)
+                                    data-user-id="{{ $user->id }}" data-user-name="{{ $user->name }}"
+                                    data-user-email="{{ $user->email }}" data-user-roles="{{ $schoolRoleIds->toJson() }}"
+                                    data-user-admin="{{ $isLegacyAdmin || $user->hasRole('admin') ? '1' : '0' }}">
+                              <i class="bx bx-shield-quarter" aria-hidden="true"></i> Change roles
+                              @if($isMe)<small>Not for your own account</small>@endif
+                            </button>
+                          </li>
+                        @endcan
+                        @if($user->teacher)
+                          <li><a class="dropdown-item" href="{{ route('teachers.edit', $user->teacher_id) }}"><i class="bx bx-id-card" aria-hidden="true"></i> Open teacher record</a></li>
+                        @endif
+                        @unless($isMe)
+                          @if($user->isDeactivated())
+                            @can('reactivate users')
+                              <li>
+                                <form action="{{ route('users.activate', $user) }}" method="POST">
+                                  @csrf @method('PATCH')
+                                  <button type="submit" class="dropdown-item"><i class="bx bx-play-circle" aria-hidden="true"></i> Reactivate</button>
+                                </form>
+                              </li>
+                            @endcan
+                          @else
+                            @can('deactivate users')
+                              <li>
+                                <form action="{{ route('users.deactivate', $user) }}" method="POST"
+                                      data-sp-confirm="They can’t sign in until you reactivate them. Any open set-up link stops working."
+                                      data-sp-confirm-title="Deactivate {{ $user->name }}?" data-sp-confirm-button="Deactivate">
+                                  @csrf @method('PATCH')
+                                  <button type="submit" class="dropdown-item"><i class="bx bx-pause-circle" aria-hidden="true"></i> Deactivate</button>
+                                </form>
+                              </li>
+                            @endcan
+                          @endif
+                          @can('delete users')
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                              <form action="{{ route('users.destroy', $user) }}" method="POST"
+                                    data-sp-confirm="Their login is removed for good. Their teacher record, if any, stays." data-sp-confirm-level="danger"
+                                    data-sp-confirm-title="Delete {{ $user->name }}’s account?" data-sp-confirm-button="Delete account">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dropdown-item is-danger"><i class="bx bx-trash" aria-hidden="true"></i> Delete account</button>
+                              </form>
+                            </li>
+                          @endcan
+                        @endunless
+                      </ul>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @else
+      <div class="jnl-empty">
+        <div class="jnl-empty-icon"><i class="bx {{ $search ? 'bx-search-alt' : 'bx-user-plus' }}" aria-hidden="true"></i></div>
+        @if($search)
+          <h3>No one matches “{{ $search }}”</h3>
+          <p>Try part of their name, or search by email or phone number.</p>
+          <a href="{{ route('users.index', array_filter(['status' => $status === 'all' ? null : $status])) }}" class="jnl-btn">Clear search</a>
+        @elseif($status === 'invited')
+          <h3>No one is waiting to set up</h3>
+          <p>People you add appear here until they choose a password.</p>
+        @elseif($status === 'deactivated')
+          <h3>No deactivated accounts</h3>
+          <p>Deactivate someone to stop them signing in without losing their history.</p>
+        @else
+          <h3>No one can sign in yet</h3>
+          <p>Add a teacher from your staff list, or anyone else who works at the school. They get an email to set their own password.</p>
+          @can('create users')
+            <button type="button" class="jnl-btn jnl-btn-primary" data-usr-open="addPerson"><i class="bx bx-user-plus" aria-hidden="true"></i> Add a person</button>
+          @endcan
         @endif
       </div>
-    </section>
-  </div>
+    @endif
 
-  {{-- Add: gives an existing teacher a login --}}
-  <div class="modal fade acc-modal sp-dialog" id="addUserModal" tabindex="-1" aria-labelledby="addUserTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="addUserTitle">Give a teacher an account</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form action="{{ route('users.assignTeacher') }}" method="POST" id="addUserForm">
-          @csrf
-          <div class="modal-body">
-            <p class="acc-modal-intro">
-              Pick a teacher from your staff list and choose what they can do. Their account uses the email on their
-              teacher record, and they can sign in straight away.
-            </p>
-
-            <div class="usr-step"><span class="usr-step-num">1</span> Teacher</div>
-            @if($hasTeachers)
-              <div class="usr-field">
-                <label class="acc-label" for="add_teacher_id">Teacher <span class="req">*</span></label>
-                <select name="teacher_id" id="add_teacher_id" class="acc-select" required>
-                  <option value="">Choose a teacher</option>
-                  @foreach($teachers as $teacher)
-                    <option value="{{ $teacher->id }}" @selected(old('teacher_id') == $teacher->id)>
-                      {{ $teacher->first_name }} {{ $teacher->last_name }} · {{ $teacher->email }}
-                    </option>
-                  @endforeach
-                </select>
-                @error('teacher_id')<div class="acc-error">{{ $message }}</div>@enderror
-                <div class="acc-hint">
-                  {{ $teachers->count() }} active {{ Str::plural('teacher', $teachers->count()) }} without an account.
-                </div>
-              </div>
-            @else
-              <div class="usr-empty-note">
-                <i class="bx bx-user-x"></i>
-                <div>
-                  <strong>Every active teacher already has an account</strong>
-                  <p>Only active teachers without a login appear here. Add the teacher to your staff list first, or
-                    use <em>Invite by email</em> for someone who isn't a teacher.</p>
-                  @if(Route::has('teachers.index'))
-                    <a href="{{ route('teachers.index') }}" class="usr-empty-link">Go to Teachers <i class="bx bx-right-arrow-alt"></i></a>
-                  @endif
-                </div>
-              </div>
-            @endif
-
-            <div class="usr-step"><span class="usr-step-num">2</span> Roles <span class="usr-step-hint">pick one or more</span></div>
-            @if($hasRoles)
-              <div class="usr-roles-grid">
-                @foreach($roles as $role)
-                  <label class="usr-role-item" for="add_role_{{ $role->id }}">
-                    <input type="checkbox" name="roles[]" value="{{ $role->id }}" id="add_role_{{ $role->id }}"
-                      @checked(in_array($role->id, (array) old('roles', [])))>
-                    <span>{{ $role->name }}</span>
-                  </label>
-                @endforeach
-              </div>
-              @error('roles')<div class="acc-error">{{ $message }}</div>@enderror
-            @else
-              @include('content.users._no-roles-note', ['action' => 'give this teacher access'])
-            @endif
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="sp-button sp-go" @disabled(!$hasTeachers || !$hasRoles)>
-              Create account
-            </button>
-          </div>
-        </form>
+    @if($users->total())
+      <div class="usr-foot">
+        <span>{{ number_format($users->firstItem()) }}–{{ number_format($users->lastItem()) }} of {{ number_format($users->total()) }}</span>
+        @if($users->hasPages())
+          {{ $users->links('vendor.pagination.bootstrap-5') }}
+        @endif
       </div>
-    </div>
-  </div>
+    @endif
+  </section>
+</div>
 
-  {{-- Edit roles --}}
-  <div class="modal fade acc-modal sp-dialog" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="editRoleTitle">Change roles</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form id="editRoleForm" method="POST" action="">
-          @csrf
-          @method('PUT')
-          <div class="modal-body">
-            <div class="usr-user-preview">
-              <div class="usr-user-preview-avatar" id="editUserAvatar" aria-hidden="true"></div>
-              <div class="usr-user-preview-info">
-                <h4 id="editUserName"></h4>
-                <span id="editUserEmail"></span>
-              </div>
+{{-- Add a person --}}
+@can('create users')
+<dialog class="jnl-dialog usr-dialog is-wide" id="addPerson" aria-labelledby="addPersonTitle">
+  <form action="{{ route('users.store') }}" method="POST" id="addPersonForm" novalidate>
+    @csrf
+    <div class="jnl-dialog-head">
+      <h2 class="jnl-dialog-title" id="addPersonTitle">Add a person</h2>
+      <p class="jnl-dialog-sub">They get an email with a link to choose their own password. The link works for {{ $linkHours / 24 }} days.</p>
+    </div>
+
+    <div class="jnl-dialog-body">
+      <div class="usr-seg" role="radiogroup" aria-label="Who are you adding?">
+        <label class="usr-seg-opt">
+          <input type="radio" name="source" value="teacher" @checked(old('source', $hasTeachers ? 'teacher' : 'staff') === 'teacher')>
+          <span><i class="bx bx-chalkboard" aria-hidden="true"></i> A teacher on the staff list</span>
+        </label>
+        <label class="usr-seg-opt">
+          <input type="radio" name="source" value="staff" @checked(old('source', $hasTeachers ? 'teacher' : 'staff') === 'staff')>
+          <span><i class="bx bx-user" aria-hidden="true"></i> Someone else</span>
+        </label>
+      </div>
+
+      {{-- From the teacher list --}}
+      <fieldset class="usr-pane" data-pane="teacher">
+        <legend class="usr-legend">Teacher</legend>
+        @if($hasTeachers)
+          <div class="usr-picker">
+            <div class="usr-picker-search">
+              <i class="bx bx-search" aria-hidden="true"></i>
+              <input type="search" class="jnl-input" placeholder="Find a teacher" aria-label="Find a teacher" data-usr-filter>
             </div>
-
-            @if($hasRoles)
-              <p class="acc-modal-intro">Ticked roles are what this person has now. Changes apply the next time they
-                load a page.</p>
-              <div class="usr-roles-grid" id="editRolesGrid">
-                @foreach($roles as $role)
-                  <label class="usr-role-item" for="edit_role_{{ $role->id }}">
-                    <input type="checkbox" name="roles[]" value="{{ $role->id }}" id="edit_role_{{ $role->id }}">
-                    <span>{{ $role->name }}</span>
-                  </label>
-                @endforeach
-              </div>
-              <div class="usr-selection-summary" id="currentRolesDisplay" aria-live="polite"></div>
-            @else
-              @include('content.users._no-roles-note', ['action' => 'change what this person can do'])
-            @endif
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="sp-button sp-go" id="editRoleSubmit" @disabled(!$hasRoles)>
-              Save roles
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  {{-- Invite by email --}}
-  <div class="modal fade acc-modal sp-dialog" id="inviteUserModal" tabindex="-1" aria-labelledby="inviteUserTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="inviteUserTitle">Invite by email</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form action="{{ route('users.invite') }}" method="POST">
-          @csrf
-          <div class="modal-body">
-            <p class="acc-modal-intro">
-              We email a sign-up link. The person sets their own name and password when they accept it.
-            </p>
-            <div class="usr-step"><span class="usr-step-num">1</span> Email</div>
-            <div class="usr-field">
-              <label class="acc-label" for="invite_email">Email address <span class="req">*</span></label>
-              <input type="email" name="email" id="invite_email" class="acc-input" placeholder="name@school.ac.ug"
-                value="{{ old('email') }}" autocomplete="off" required>
-              @error('email')<div class="acc-error">{{ $message }}</div>@enderror
+            <div class="usr-picker-list" role="radiogroup" aria-label="Teachers without an account">
+              @foreach($teachers as $t)
+                <label class="usr-pick" data-search="{{ Str::lower($t->first_name . ' ' . $t->last_name . ' ' . $t->email . ' ' . $t->subject_specialization) }}">
+                  <input type="radio" name="teacher_id" value="{{ $t->id }}" @checked(old('teacher_id') == $t->id)
+                         data-phone="{{ $t->phone_number }}" data-email="{{ $t->email }}" data-name="{{ $t->first_name }} {{ $t->last_name }}"
+                         data-has-login="{{ $t->has_login ? '1' : '0' }}">
+                  <span class="usr-avatar is-sm" aria-hidden="true">{{ $initials($t->first_name . ' ' . $t->last_name) }}</span>
+                  <span class="usr-pick-text">
+                    <span class="usr-pick-name">{{ $t->first_name }} {{ $t->last_name }}</span>
+                    <span class="usr-pick-sub">{{ $t->email ?: 'No email on record' }}{{ $t->subject_specialization ? ' · ' . $t->subject_specialization : '' }}</span>
+                  </span>
+                  @if($t->has_login)<span class="jnl-tag" title="An account with this email exists. Saving links it to this teacher."><i class="bx bx-link" aria-hidden="true"></i> Has a login</span>@endif
+                  @if(!$t->email)<span class="jnl-tag is-warn">Needs email</span>@endif
+                </label>
+              @endforeach
+              <p class="usr-picker-none" hidden>No teacher matches that search.</p>
             </div>
+          </div>
+          <p class="jnl-help">{{ $teachers->count() }} active {{ Str::plural('teacher', $teachers->count()) }} without a linked account. The email and phone come from their teacher record.</p>
+        @else
+          <div class="usr-note">
+            <i class="bx bx-check-circle" aria-hidden="true"></i>
+            <div>
+              <strong>Every active teacher has an account</strong>
+              <p>Add the teacher on the Teachers page first, or choose <em>Someone else</em>.</p>
+              <a href="{{ route('teachers.index') }}" class="usr-link">Go to Teachers <i class="bx bx-right-arrow-alt" aria-hidden="true"></i></a>
+            </div>
+          </div>
+        @endif
+        @error('teacher_id')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
+      </fieldset>
 
-            <div class="usr-step"><span class="usr-step-num">2</span> Role <span class="usr-step-hint">pick one; you can add more later</span></div>
-            @if($hasRoles)
-              <div class="usr-roles-grid">
-                @foreach($roles as $role)
-                  <label class="usr-role-item" for="invite_role_{{ $role->id }}">
-                    <input type="radio" name="role_id" value="{{ $role->id }}" id="invite_role_{{ $role->id }}" required
-                      @checked(old('role_id') == $role->id)>
-                    <span>{{ $role->name }}</span>
-                  </label>
-                @endforeach
-              </div>
-              @error('role_id')<div class="acc-error">{{ $message }}</div>@enderror
-            @else
-              @include('content.users._no-roles-note', ['action' => 'invite someone'])
-            @endif
+      {{-- Someone else --}}
+      <fieldset class="usr-pane" data-pane="staff">
+        <legend class="usr-legend">Their details</legend>
+        <div class="usr-grid">
+          <div class="jnl-field usr-span-2">
+            <label for="add_name">Full name <span class="jnl-req">*</span></label>
+            <input type="text" id="add_name" name="name" class="jnl-input @error('name') is-invalid @enderror" value="{{ old('name') }}" autocomplete="off" maxlength="255">
+            @error('name')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
           </div>
-          <div class="modal-footer">
-            <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="sp-button sp-go" @disabled(!$hasRoles)>
-              Send invitation
-            </button>
+          <div class="jnl-field usr-span-2">
+            <label for="add_email">Email they’ll sign in with <span class="jnl-req">*</span></label>
+            <input type="email" id="add_email" name="email" class="jnl-input @error('email') is-invalid @enderror" value="{{ old('email') }}" autocomplete="off" placeholder="name@school.ac.ug" maxlength="255">
+            @error('email')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
           </div>
-        </form>
+        </div>
+      </fieldset>
+
+      <div class="jnl-field">
+        <label for="add_phone">Phone <span class="usr-optional">optional</span></label>
+        <input type="tel" id="add_phone" name="phone_number" class="jnl-input @error('phone_number') is-invalid @enderror" value="{{ old('phone_number') }}" autocomplete="off" placeholder="0772 123456" maxlength="20">
+        @error('phone_number')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
+        <label class="usr-check">
+          <input type="checkbox" name="send_sms" value="1" id="add_sms" @checked(old('send_sms'))>
+          <span>Also text them to look out for the email <span class="usr-dim">(the text has no link)</span></span>
+        </label>
+      </div>
+
+      <fieldset>
+        <legend class="usr-legend">Roles <span class="usr-optional">pick one or more</span></legend>
+        @if($hasRoles)
+          <div class="usr-roles">
+            @foreach($roles as $role)
+              <label class="usr-role">
+                <input type="checkbox" name="roles[]" value="{{ $role->id }}" @checked(in_array($role->id, (array) old('roles', [])))>
+                <span class="usr-role-name">{{ $role->name }}</span>
+                <span class="usr-role-sub">{{ $role->permissions_count }} {{ Str::plural('permission', $role->permissions_count) }}</span>
+              </label>
+            @endforeach
+          </div>
+          @error('roles')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
+          @error('roles.*')<div class="jnl-err" role="alert">{{ $message }}</div>@enderror
+        @else
+          @include('content.users._no-roles-note', ['action' => 'add someone'])
+        @endif
+      </fieldset>
+    </div>
+
+    <div class="jnl-dialog-foot usr-dialog-foot">
+      <p class="usr-summary" id="addSummary" aria-live="polite"></p>
+      <div class="usr-foot-actions">
+        <button type="button" class="jnl-btn" data-usr-close>Cancel</button>
+        <button type="submit" class="jnl-btn jnl-btn-primary" id="addSubmit" @disabled(!$hasRoles)>Create account</button>
       </div>
     </div>
-  </div>
+  </form>
+</dialog>
+@endcan
+
+{{-- Change roles --}}
+@can('edit users')
+<dialog class="jnl-dialog usr-dialog" id="editRoles" aria-labelledby="editRolesTitle">
+  <form method="POST" action="" id="editRolesForm">
+    @csrf @method('PUT')
+    <input type="hidden" name="status" value="{{ $status === 'all' ? '' : $status }}">
+    <input type="hidden" name="search" value="{{ $search }}">
+    <input type="hidden" name="page" value="{{ $users->currentPage() }}">
+    <div class="jnl-dialog-head">
+      <h2 class="jnl-dialog-title" id="editRolesTitle">Change roles</h2>
+      <p class="jnl-dialog-sub" id="editRolesWho"></p>
+    </div>
+    <div class="jnl-dialog-body">
+      <div class="usr-note is-info" id="editRolesAdmin" hidden>
+        <i class="bx bx-crown" aria-hidden="true"></i>
+        <div><strong>Stays a school admin</strong><p>Admin access is set when the school is set up, not here. The roles below are added on top.</p></div>
+      </div>
+      @if($hasRoles)
+        <div class="usr-roles" id="editRolesGrid">
+          @foreach($roles as $role)
+            <label class="usr-role">
+              <input type="checkbox" name="roles[]" value="{{ $role->id }}">
+              <span class="usr-role-name">{{ $role->name }}</span>
+              <span class="usr-role-sub">{{ $role->permissions_count }} {{ Str::plural('permission', $role->permissions_count) }}</span>
+            </label>
+          @endforeach
+        </div>
+        <p class="jnl-help">Changes apply the next time they open a page.</p>
+      @else
+        @include('content.users._no-roles-note', ['action' => 'change what this person can do'])
+      @endif
+    </div>
+    <div class="jnl-dialog-foot">
+      <button type="button" class="jnl-btn" data-usr-close>Cancel</button>
+      <button type="submit" class="jnl-btn jnl-btn-primary" id="editRolesSubmit" disabled>Save roles</button>
+    </div>
+  </form>
+</dialog>
+@endcan
 @endsection
 
 @section('page-script')
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      const initials = name => (name || '').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
-      const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-      function syncRoleItems(scope) {
-        scope.querySelectorAll('.usr-role-item').forEach(item => {
-          item.classList.toggle('selected', item.querySelector('input').checked);
-        });
-      }
+  // Dialogs
+  const open = (id, trigger) => {
+    const d = document.getElementById(id);
+    if (!d) return;
+    d.dispatchEvent(new CustomEvent('usr:open', { detail: trigger }));
+    d.showModal();
+  };
+  $$('[data-usr-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.usrOpen, b)));
+  $$('dialog.usr-dialog').forEach(d => {
+    $$('[data-usr-close]', d).forEach(b => b.addEventListener('click', () => d.close()));
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  });
+  $$('[data-usr-dismiss]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.usrDismiss)?.remove()));
 
-      function updateCurrentRolesDisplay() {
-        const container = document.getElementById('currentRolesDisplay');
-        if (!container) return;
-        const names = [...document.querySelectorAll('#editRolesGrid input:checked')]
-          .map(cb => cb.nextElementSibling.textContent.trim());
-        container.textContent = names.length
-          ? `${names.length} ${names.length === 1 ? 'role' : 'roles'} selected: ${names.join(', ')}`
-          : 'No roles selected. Pick at least one to save.';
-        container.classList.toggle('is-empty', names.length === 0);
-        const submit = document.getElementById('editRoleSubmit');
-        if (submit) submit.disabled = names.length === 0;
-      }
+  // Add a person
+  const add = document.getElementById('addPerson');
+  if (add) {
+    const form = $('#addPersonForm');
+    const phone = $('#add_phone');
+    const sms = $('#add_sms');
+    const submit = $('#addSubmit');
+    const summary = $('#addSummary');
+    const source = () => $('input[name="source"]:checked', form)?.value || 'staff';
+    const picked = () => $('input[name="teacher_id"]:checked', form);
+    let lastAutoPhone = '';
 
-      // Edit modal: fill from the row's button
-      const editRoleModal = document.getElementById('editRoleModal');
-      if (editRoleModal) {
-        editRoleModal.addEventListener('show.bs.modal', function(event) {
-          const button = event.relatedTarget;
-          if (!button) return;
-
-          const name = button.getAttribute('data-user-name') || 'Unnamed user';
-          let userRoles = [];
-          try {
-            userRoles = JSON.parse(button.getAttribute('data-user-roles') || '[]').map(Number);
-          } catch (e) {
-            console.error('Error parsing roles:', e);
-          }
-
-          document.getElementById('editUserName').textContent = name;
-          document.getElementById('editUserEmail').textContent = button.getAttribute('data-user-email') || '';
-          document.getElementById('editUserAvatar').textContent = initials(name);
-          document.getElementById('editRoleForm').action = `/users/${button.getAttribute('data-user-id')}/update-role`;
-
-          document.querySelectorAll('#editRolesGrid input').forEach(cb => {
-            cb.checked = userRoles.includes(parseInt(cb.value, 10));
-          });
-          syncRoleItems(editRoleModal);
-          updateCurrentRolesDisplay();
-        });
-      }
-
-      // Role tiles are <label>s, so the input toggles natively; mirror the state
-      document.querySelectorAll('.usr-roles-grid').forEach(grid => {
-        grid.addEventListener('change', function() {
-          syncRoleItems(grid);
-          if (grid.id === 'editRolesGrid') updateCurrentRolesDisplay();
-        });
-        syncRoleItems(grid);
+    const sync = () => {
+      const s = source();
+      $$('.usr-pane', form).forEach(p => {
+        const on = p.dataset.pane === s;
+        p.hidden = !on;
+        $$('input', p).forEach(i => { i.disabled = !on; });
       });
 
-      // Reopen the modal the user was in when the server sends validation errors back
-      @if($errors->any())
-        @php
-          $reopen = $errors->has('teacher_id') || $errors->has('roles') || $errors->has('roles.*') ? 'addUserModal'
-            : ($errors->has('email') || $errors->has('role_id') ? 'inviteUserModal' : null);
-        @endphp
-        @if($reopen)
-          const reopen = document.getElementById('{{ $reopen }}');
-          if (reopen && window.bootstrap) bootstrap.Modal.getOrCreateInstance(reopen).show();
-        @endif
-      @endif
+      const t = picked();
+      if (s === 'teacher' && t && (phone.value === '' || phone.value === lastAutoPhone)) {
+        phone.value = lastAutoPhone = t.dataset.phone || '';
+      }
+      sms.disabled = phone.value.trim() === '';
+      if (sms.disabled) sms.checked = false;
+
+      const roles = $$('input[name="roles[]"]:checked', form).length;
+      const linking = s === 'teacher' && t?.dataset.hasLogin === '1';
+      const email = s === 'teacher' ? (t?.dataset.email || '') : $('#add_email').value.trim();
+      const who = s === 'teacher' ? (t?.dataset.name || '') : $('#add_name').value.trim();
+      const ready = roles > 0 && (s === 'teacher' ? !!t && !!email : who !== '' && email !== '');
+
+      submit.textContent = linking ? 'Link account' : 'Create account';
+      submit.disabled = !ready || {{ $hasRoles ? 'false' : 'true' }};
+      summary.textContent = !who ? 'Choose who to add.'
+        : !roles ? 'Pick at least one role.'
+        : linking ? `${who} already has a login. It will be linked to their teacher record, with the roles you picked added.`
+        : `${who} will get a set-up email at ${email || '…'}.`;
+    };
+
+    form.addEventListener('input', sync);
+    form.addEventListener('change', sync);
+    add.addEventListener('usr:open', sync);
+
+    const filter = $('[data-usr-filter]', form);
+    filter?.addEventListener('input', () => {
+      const q = filter.value.trim().toLowerCase();
+      let shown = 0;
+      $$('.usr-pick', form).forEach(p => { const hit = !q || p.dataset.search.includes(q); p.hidden = !hit; shown += hit; });
+      $('.usr-picker-none', form).hidden = shown > 0;
     });
-  </script>
+
+    form.addEventListener('submit', () => { submit.disabled = true; submit.textContent = 'Saving…'; });
+    sync();
+    @if($reopen === 'addPerson') add.showModal(); @endif
+  }
+
+  // Change roles
+  const edit = document.getElementById('editRoles');
+  if (edit) {
+    const submit = $('#editRolesSubmit');
+    const sync = () => { if (submit) submit.disabled = $$('#editRolesGrid input:checked').length === 0; };
+    edit.addEventListener('usr:open', e => {
+      const b = e.detail;
+      let ids = [];
+      try { ids = JSON.parse(b.dataset.userRoles || '[]').map(Number); } catch (_) {}
+      $('#editRolesTitle').textContent = `Change roles for ${b.dataset.userName || 'this person'}`;
+      $('#editRolesWho').textContent = b.dataset.userEmail || '';
+      $('#editRolesAdmin').hidden = b.dataset.userAdmin !== '1';
+      $('#editRolesForm').action = `{{ url('users') }}/${b.dataset.userId}/update-role`;
+      $$('#editRolesGrid input').forEach(cb => { cb.checked = ids.includes(Number(cb.value)); });
+      sync();
+    });
+    edit.addEventListener('change', sync);
+  }
+
+  document.getElementById('usrDone')?.focus({ preventScroll: true });
+});
+</script>
 @endsection

@@ -164,7 +164,7 @@ class User extends Authenticatable implements MustVerifyEmail
       ]
     );
 
-    Log::info('Sending verification email', ['user_id' => $this->id, 'url' => $verificationUrl]);
+    Log::info('Sending verification email', ['user_id' => $this->id]);
 
     try {
       $this->notify(new CustomVerifyEmail($verificationUrl));

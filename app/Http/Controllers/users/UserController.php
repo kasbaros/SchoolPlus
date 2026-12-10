@@ -1,1013 +1,342 @@
 <?php
-//
-//namespace App\Http\Controllers\users;
-//
-//use App\Http\Controllers\Controller;
-//use App\Http\Requests\BulkTeacherInviteRequest;
-//use App\Http\Requests\UserStoreRequest;
-//use App\Models\Teacher;
-//use App\Models\User;
-//use App\Services\invitations\UserInvitationService;
-//use Exception;
-//use Illuminate\Contracts\View\View;
-//use Illuminate\Http\RedirectResponse;
-//use Illuminate\Http\Request;
-//use Illuminate\Support\Facades\Hash;
-//use Illuminate\Support\Facades\Log;
-//use Illuminate\Support\Str;
-//use Spatie\Permission\Models\Role;
-//
-//class UserController extends Controller
-//{
-//  protected UserInvitationService $invitationService;
-//
-//  public function __construct(UserInvitationService $invitationService)
-//  {
-//    $this->invitationService = $invitationService;
-//  }
-//
-//  public function index(Request $request): View
-//  {
-//    $search = $request->input('search');
-//    $sort_by = $request->input('sort_by', 'id');
-//    $sort_order = $request->input('sort_order', 'asc');
-//
-//    $currentSchoolId = auth()->user()->school_id;
-//
-//    if (!$currentSchoolId) {
-//      Log::warning('User attempted to access users index without a school_id', [
-//        'user_id' => auth()->id(),
-//        'user_email' => auth()->user()->email,
-//        'ip_address' => $request->ip(),
-//      ]);
-//
-//      return view('content.users.index', [
-//        'users' => collect([])->paginate(10),
-//        'roles' => Role::all(),
-//        'teachers' => collect([]),
-//        'search' => $search,
-//        'sort_by' => $sort_by,
-//        'sort_order' => $sort_order,
-//      ])->with('error', 'Your account is not associated with any school. Please contact the system administrator for assistance.');
-//    }
-//
-//    $users = User::query()
-//      ->when($search, function ($query, $search) {
-//        $query->where('name', 'like', "%{$search}%")
-//          ->orWhere('email', 'like', "%{$search}%")
-//          ->orWhereHas('roles', function ($query) use ($search) {
-//            $query->where('name', 'like', "%{$search}%");
-//          });
-//      })
-//      ->with('roles')
-//      ->where('school_id', $currentSchoolId)
-//      ->orderBy($sort_by, $sort_order)
-//      ->paginate(10)
-//      ->appends(['search' => $search, 'sort_by' => $sort_by, 'sort_order' => $sort_order]);
-//
-//    $teachers = Teacher::select('id', 'first_name', 'last_name', 'email', 'status', 'school_id')
-//      ->where('school_id', $currentSchoolId)
-//      ->whereNotIn('id', User::whereNotNull('teacher_id')
-//        ->where('school_id', $currentSchoolId)
-//        ->pluck('teacher_id'))
-//      ->where('status', 'active')
-//      ->orderBy('first_name', 'asc')
-//      ->orderBy('last_name', 'asc')
-//      ->get();
-//
-//    Log::info('Fetched unassigned teachers for school', [
-//      'school_id' => $currentSchoolId,
-//      'user_id' => auth()->id(),
-//      'teacher_count' => $teachers->count(),
-//    ]);
-//
-//    return view('content.users.index', compact(
-//      'users',
-//      'teachers',
-//      'search',
-//      'sort_by',
-//      'sort_order'
-//    ))->with('roles', Role::all());
-//  }
-//
-//  public function invite(Request $request): RedirectResponse
-//  {
-//    Log::debug('Starting invite process', [
-//      'email' => $request->email,
-//      'role_id' => $request->role_id
-//    ]);
-//
-//    try {
-//      $request->validate([
-//        'email' => [
-//          'required',
-//          'email',
-//          \Illuminate\Validation\Rule::unique('users', 'email')->where(function ($query) {
-//            return $query->where('school_id', auth()->user()->school_id);
-//          })
-//        ],
-//        'role_id' => 'required|exists:roles,id'
-//      ]);
-//
-//      Log::debug('Validation passed, proceeding with invitation');
-//
-//      if (!method_exists($this->invitationService, 'inviteTeacher')) {
-//        Log::error('Method inviteTeacher does not exist in invitationService');
-//        return back()->with('error', 'We encountered a system configuration issue. Please try again or contact support if the problem persists.');
-//      }
-//
-//      $invitation = $this->invitationService->inviteTeacher(
-//        $request->email,
-//        $request->role_id
-//      );
-//
-//      Log::debug('Invitation response received', ['invitation' => $invitation ? 'created' : 'null']);
-//
-//      if (!$invitation) {
-//        Log::warning('Invitation not created', [
-//          'email' => $request->email,
-//          'role_id' => $request->role_id
-//        ]);
-//        return back()->with('error', 'An invitation has already been sent to this email address. Please check if the user has already received an invitation.');
-//      }
-//
-//      Log::info('Invitation sent successfully', [
-//        'email' => $request->email,
-//        'invitation_id' => $invitation->id ?? 'No ID available'
-//      ]);
-//
-//      return redirect()->route('users.index')->with('success', 'Invitation sent successfully to ' . $request->email);
-//    } catch (Exception $e) {
-//      Log::error('Exception in invite method', [
-//        'message' => $e->getMessage(),
-//        'trace' => $e->getTraceAsString()
-//      ]);
-//
-//      return back()->with('error', 'We encountered an issue while sending the invitation. Please try again in a few moments.');
-//    }
-//  }
-//
-//  public function store(UserStoreRequest $request): RedirectResponse
-//  {
-//    try {
-//      $validated = $request->validated();
-//
-//      $user = User::create([
-//        'name' => $validated['name'],
-//        'email' => $validated['email'],
-//        'password' => Hash::make($validated['password'] ?? Str::random(10)),
-//        'school_id' => auth()->user()->school_id,
-//        'gender' => $validated['gender'],
-//        'phone_number' => $validated['phone_number'],
-//        'date_of_birth' => $validated['date_of_birth'],
-//        'address' => $validated['address'],
-//      ]);
-//
-//      $user->assignDefaultRole();
-//      $user->sendEmailVerificationNotification();
-//
-//      return redirect()->route('users.index')->with('success', 'User created successfully!');
-//    } catch (Exception $e) {
-//      Log::error('Error creating user', [
-//        'message' => $e->getMessage(),
-//        'trace' => $e->getTraceAsString()
-//      ]);
-//
-//      // Handle specific database errors
-//      if (str_contains($e->getMessage(), 'Duplicate entry') && str_contains($e->getMessage(), 'users_email_unique')) {
-//        return back()->with('error', 'This email address is already registered in the system. Please use a different email address or check if the user already exists.');
-//      }
-//
-//      if (str_contains($e->getMessage(), 'Integrity constraint violation')) {
-//        return back()->with('error', 'We encountered a data conflict. This may happen if the information provided conflicts with existing records. Please verify the details and try again.');
-//      }
-//
-//      return back()->with('error', 'We encountered an issue while creating the user. Please check the information and try again.');
-//    }
-//  }
-//
-//  public function bulkInviteTeachers(BulkTeacherInviteRequest $request): RedirectResponse
-//  {
-//    try {
-//      $invitations = $this->invitationService->inviteTeachers($request->teacher_ids);
-//      return redirect()->route('users.index')->with('success', count($invitations) . ' invitations sent successfully!');
-//    } catch (Exception $e) {
-//      Log::error('Error in bulk teacher invitation', [
-//        'message' => $e->getMessage(),
-//        'trace' => $e->getTraceAsString()
-//      ]);
-//
-//      return back()->with('error', 'We encountered an issue while sending some invitations. Please try again or contact support if the problem continues.');
-//    }
-//  }
-//
-//  public function assignTeacherToUser(Request $request): RedirectResponse
-//  {
-//    try {
-//      $currentSchoolId = auth()->user()->school_id;
-//      if (!$currentSchoolId) {
-//        Log::warning('User attempted to assign teacher without a school_id', [
-//          'user_id' => auth()->id(),
-//          'user_email' => auth()->user()->email,
-//          'ip_address' => $request->ip(),
-//        ]);
-//        return back()->with('error', 'Your account is not associated with any school. Please contact the system administrator for assistance.');
-//      }
-//
-//      $request->validate([
-//        'teacher_id' => [
-//          'required',
-//          'exists:teachers,id',
-//          function ($attribute, $value, $fail) use ($currentSchoolId) {
-//            $teacher = Teacher::find($value);
-//            if ($teacher && $teacher->school_id !== $currentSchoolId) {
-//              $fail('The selected teacher is not associated with your school.');
-//            }
-//            if ($teacher && $teacher->status !== 'active') {
-//              $fail('The selected teacher account is not currently active.');
-//            }
-//          },
-//        ],
-//        'roles' => 'required|array',
-//        'roles.*' => 'exists:roles,id',
-//      ]);
-//
-//      $teacher = Teacher::where('id', $request->teacher_id)
-//        ->where('school_id', $currentSchoolId)
-//        ->firstOrFail();
-//
-//      // Check for existing user with this email in the same school
-//      $existingUser = User::where('email', $teacher->email)->where('school_id', $currentSchoolId)->first();
-//      if ($existingUser) {
-//        return back()->with('error', 'A user account already exists for this teacher\'s email address in your school.');
-//      }
-//
-//      $plainPassword = Str::random(8);
-//
-//      $user = User::create([
-//        'name' => $teacher->name,
-//        'email' => $teacher->email,
-//        'password' => bcrypt($plainPassword),
-//        'gender' => $teacher->gender,
-//        'phone_number' => $teacher->phone_number,
-//        'date_of_birth' => $teacher->date_of_birth,
-//        'address' => $teacher->address,
-//        'teacher_id' => $teacher->id,
-//        'is_teacher' => true,
-//        'school_id' => $currentSchoolId,
-//        'email_verified_at' => now(),
-//      ]);
-//
-//      $user->roles()->attach($request->roles);
-//
-//      Log::info('Teacher assigned to user', [
-//        'user_id' => $user->id,
-//        'teacher_id' => $teacher->id,
-//        'school_id' => $currentSchoolId,
-//        'roles' => $request->roles,
-//        'created_by' => auth()->id(),
-//      ]);
-//
-//      return redirect()->route('users.index')->with('user_created_success', [
-//        'title' => 'User Account Created Successfully!',
-//        'message' => "A user account has been created for {$teacher->first_name} {$teacher->last_name}.",
-//        'details' => [
-//          'teacher_name' => "{$teacher->first_name} {$teacher->last_name}",
-//          'email' => $teacher->email,
-//          'initial_password' => $plainPassword,
-//          'role' => $user->roles->first()->name,
-//        ],
-//        'admin_instructions' => [
-//          'Send the login credentials to the teacher via secure communication (phone call, in-person, or encrypted email)',
-//          'Inform them that they must change their password on first login',
-//          'Ensure they understand their role and permissions within the system',
-//          'Provide them with the system URL and basic usage guidelines'
-//        ],
-//        'user_instructions' => [
-//          'Login using your email address and the temporary password provided',
-//          'You will be required to change your password immediately after first login by going to your profile page and change password',
-//          'Complete your profile information under the Profile tab',
-//          'Contact the administrator if you experience any login issues',
-//          'Keep your login credentials secure and do not share them with others'
-//        ],
-//        'security_note' => 'For security reasons, ensure the temporary password is communicated through a secure channel and changed promptly.'
-//      ]);
-//
-//    } catch (Exception $e) {
-//      Log::error('Error assigning teacher to user', [
-//        'message' => $e->getMessage(),
-//        'trace' => $e->getTraceAsString(),
-//        'school_id' => auth()->user()->school_id,
-//        'user_id' => auth()->id(),
-//      ]);
-//
-//      // Handle specific error cases
-//      if (str_contains($e->getMessage(), 'Duplicate entry') && str_contains($e->getMessage(), 'users_email_unique')) {
-//        return back()->with('error', 'This email address is already registered in the system. A user account may already exist for this teacher.');
-//      }
-//
-//      if (str_contains($e->getMessage(), 'Integrity constraint violation')) {
-//        return back()->with('error', 'We encountered a data conflict while creating the user account. This may happen if the teacher information conflicts with existing records.');
-//      }
-//
-//      return back()->with('error', 'We encountered an issue while creating the user account. Please try again or contact support if the problem continues.');
-//    }
-//  }
-//
-//  public function editRole(User $user): View
-//  {
-//    $roles = Role::all();
-//    $assigned_roles = $user->roles->pluck('id')->toArray();
-//    return view('content.users.editRole', compact('user', 'roles', 'assigned_roles'));
-//  }
-//
-//  public function updateRole(Request $request, User $user): RedirectResponse
-//  {
-//    try {
-//      $request->validate([
-//        'roles' => 'required|array',
-//        'roles.*' => 'exists:roles,id',
-//      ]);
-//
-//      $user->roles()->sync($request->roles);
-//
-//      return redirect()->route('users.index')->with('success', 'User roles updated successfully!');
-//    } catch (Exception $e) {
-//      Log::error('Error updating user roles', [
-//        'user_id' => $user->id,
-//        'message' => $e->getMessage(),
-//        'trace' => $e->getTraceAsString()
-//      ]);
-//      return back()->with('error', 'We were unable to update the user roles. Please try again.');
-//    }
-//  }
-//
-//  public function destroy(User $user): RedirectResponse
-//  {
-//    if (auth()->id() === $user->id) {
-//      return redirect()->route('users.index')
-//        ->with('error', 'For security reasons, you cannot delete your own account.');
-//    }
-//
-//    if ($user->hasRole(['super-admin', 'admin'])) {
-//      $adminCount = User::role(['super-admin', 'admin'])->count();
-//      if ($adminCount <= 1) {
-//        return redirect()->route('users.index')
-//          ->with('error', 'Cannot delete this account as it is the last administrator account in the system.');
-//      }
-//    }
-//
-//    if ($this->isUserActiveElsewhere($user)) {
-//      return redirect()->route('users.index')
-//        ->with('warning', 'This user appears to be currently active. For safety, consider deactivating the account instead of deleting it.');
-//    }
-//
-//    if ($user->isTeacher() && $this->teacherHasCriticalData($user)) {
-//      return redirect()->route('users.index')
-//        ->with('error', 'This teacher account contains important data (students, classes, grading-scales, etc.). To preserve this information, please deactivate the account instead of deleting it.');
-//    }
-//
-//    Log::warning('User deletion executed', [
-//      'deleted_user_id' => $user->id,
-//      'deleted_user_email' => $user->email,
-//      'deleted_user_roles' => $user->roles->pluck('name')->toArray(),
-//      'deleted_by_user_id' => auth()->id(),
-//      'deleted_by_user_email' => auth()->user()->email,
-//      'ip_address' => request()->ip(),
-//      'user_agent' => request()->userAgent(),
-//      'is_teacher' => $user->isTeacher(),
-//      'teacher_id' => $user->teacher_id,
-//    ]);
-//
-//    $user->roles()->detach();
-//    $user->twoFactorAuthentications()->delete();
-//    $user->delete();
-//
-//    return redirect()->route('users.index')
-//      ->with('success', 'User account has been successfully deleted!');
-//  }
-//
-//  private function isUserActiveElsewhere(User $user): bool
-//  {
-//    return $user->last_active_at && $user->last_active_at->gt(now()->subMinutes(5));
-//  }
-//
-//  private function teacherHasCriticalData(User $user): bool
-//  {
-//    if (!$user->isTeacher() || !$user->teacher) {
-//      return false;
-//    }
-//
-//    return $user->teacher->students()->exists() ||
-//      $user->teacher->classes()->exists() ||
-//      $user->teacher->assignments()->exists() ||
-//      $user->teacher->grading-scales()->exists();
-//  }
-//
-//  public function restore($id): RedirectResponse
-//  {
-//    try {
-//      $user = User::withTrashed()->findOrFail($id);
-//      $user->restore();
-//
-//      return redirect()->route('users.index')->with('success', 'User account has been successfully restored!');
-//    } catch (Exception $e) {
-//      Log::error('Error restoring user', [
-//        'user_id' => $id,
-//        'message' => $e->getMessage()
-//      ]);
-//      return back()->with('error', 'We were unable to restore the user account. Please try again.');
-//    }
-//  }
-//
-//  public function deactivate(User $user): RedirectResponse
-//  {
-//    if (auth()->id() === $user->id) {
-//      return redirect()->route('users.index')
-//        ->with('error', 'You cannot deactivate your own account.');
-//    }
-//
-//    if ($user->hasRole(['super-admin', 'admin'])) {
-//      $activeAdminCount = User::role(['super-admin', 'admin'])
-//        ->whereNull('deactivated_at')
-//        ->count();
-//
-//      if ($activeAdminCount <= 1) {
-//        return redirect()->route('users.index')
-//          ->with('error', 'Cannot deactivate this account as it is the last active administrator account.');
-//      }
-//    }
-//
-//    $user->update(['deactivated_at' => now()]);
-//
-//    Log::info('User deactivated', [
-//      'deactivated_user_id' => $user->id,
-//      'deactivated_by' => auth()->id(),
-//      'reason' => 'Manual deactivation'
-//    ]);
-//
-//    return redirect()->route('users.index')
-//      ->with('success', 'User account has been deactivated successfully!');
-//  }
-//
-//  public function activate(User $user): RedirectResponse
-//  {
-//    $user->update(['deactivated_at' => null]);
-//
-//    Log::info('User activated', [
-//      'activated_user_id' => $user->id,
-//      'activated_by' => auth()->id()
-//    ]);
-//
-//    return redirect()->route('users.index')
-//      ->with('success', 'User account has been activated successfully!');
-//  }
-//}
-
 
 namespace App\Http\Controllers\users;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\BulkTeacherInviteRequest;
 use App\Http\Requests\UserStoreRequest;
+use App\Models\Invitation;
 use App\Models\Teacher;
 use App\Models\User;
-use App\Services\invitations\UserInvitationService;
+use App\Services\users\StaffAccountService;
 use Exception;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class UserController extends Controller
 {
-  protected UserInvitationService $invitationService;
+  /** Legacy `users.role` values that grant everything through the old fallback. */
+  private const LEGACY_ADMIN_ROLES = ['admin', 'super-admin'];
 
-  public function __construct(UserInvitationService $invitationService)
+  public function __construct(private StaffAccountService $accounts)
   {
-    $this->invitationService = $invitationService;
   }
 
   public function index(Request $request): View
   {
-    $search = $request->input('search');
-    $sort_by = $request->input('sort_by', 'id');
-    $sort_order = $request->input('sort_order', 'asc');
-
-    $currentSchoolId = auth()->user()->school_id;
-
-    if (!$currentSchoolId) {
-      Log::warning('User attempted to access users index without a school_id', [
-        'user_id' => auth()->id(),
-        'user_email' => auth()->user()->email,
-        'ip_address' => $request->ip(),
-      ]);
-
-      return view('content.users.index', [
-        'users' => collect([])->paginate(10),
-        'roles' => collect([]),
-        'schoolRoles' => collect([]),
-        'teachers' => collect([]),
-        'search' => $search,
-        'sort_by' => $sort_by,
-        'sort_order' => $sort_order,
-      ])->with('error', 'Your account is not associated with any school.');
+    $schoolId = auth()->user()->school_id;
+    $search = trim((string) $request->input('search', ''));
+    $status = in_array($request->input('status'), ['invited', 'active', 'deactivated'], true) ? $request->input('status') : 'all';
+    $sortBy = $request->input('sort_by') === 'name' ? 'name' : 'created_at';
+    $sortOrder = $request->input('sort_order') === 'asc' ? 'asc' : 'desc';
+    if ($request->input('sort_by') === 'name' && !$request->filled('sort_order')) {
+      $sortOrder = 'asc';
     }
 
-    // DON'T eager load roles with constraints - load them normally
-    $users = User::query()
-      ->when($search, function ($query, $search) {
-        $query->where('users.name', 'like', "%{$search}%")
-          ->orWhere('users.email', 'like', "%{$search}%");
+    if (!$schoolId) {
+      abort(403, 'Your account is not linked to a school.');
+    }
+
+    $base = User::query()->where('users.school_id', $schoolId);
+
+    $counts = [
+      'all' => (clone $base)->count(),
+      'invited' => $this->scopeStatus(clone $base, 'invited')->count(),
+      'active' => $this->scopeStatus(clone $base, 'active')->count(),
+      'deactivated' => $this->scopeStatus(clone $base, 'deactivated')->count(),
+    ];
+
+    $users = $this->scopeStatus(clone $base, $status)
+      ->when($search !== '', function (Builder $q) use ($search) {
+        $q->where(function (Builder $q) use ($search) {
+          $q->where('users.name', 'like', "%{$search}%")
+            ->orWhere('users.email', 'like', "%{$search}%")
+            ->orWhere('users.phone_number', 'like', "%{$search}%")
+            ->orWhereHas('roles', fn ($r) => $r->where('roles.name', 'like', "%{$search}%"));
+        });
       })
-      ->with('roles') // Simple eager load without constraints
-      ->where('users.school_id', $currentSchoolId)
-      ->orderBy($sort_by, $sort_order)
-      ->paginate(10)
-      ->appends(['search' => $search, 'sort_by' => $sort_by, 'sort_order' => $sort_order]);
+      ->with(['roles', 'teacher:id,first_name,last_name,subject_specialization'])
+      ->orderBy("users.{$sortBy}", $sortOrder)
+      ->paginate(15)
+      ->withQueryString();
 
-    $teachers = Teacher::select('id', 'first_name', 'last_name', 'email', 'status', 'school_id')
-      ->where('teachers.school_id', $currentSchoolId)
-      ->whereNotIn('id', User::whereNotNull('teacher_id')
-        ->where('users.school_id', $currentSchoolId)
-        ->pluck('teacher_id'))
+    $links = $this->accounts->latestLinks($users->getCollection()->pluck('email'));
+
+    // Active teachers without a linked login. A teacher whose email already has a login here gets linked on save.
+    $linkedTeacherIds = User::where('users.school_id', $schoolId)->whereNotNull('teacher_id')->pluck('teacher_id');
+    $existingEmails = User::where('users.school_id', $schoolId)->pluck('email')->map(fn ($e) => strtolower($e))->flip();
+    $teachers = Teacher::select('id', 'first_name', 'last_name', 'email', 'phone_number', 'subject_specialization')
+      ->where('teachers.school_id', $schoolId)
       ->where('status', 'active')
-      ->orderBy('first_name', 'asc')
-      ->orderBy('last_name', 'asc')
-      ->get();
+      ->whereNotIn('id', $linkedTeacherIds)
+      ->orderBy('first_name')->orderBy('last_name')
+      ->get()
+      ->each(function ($t) use ($existingEmails) {
+        $t->has_login = $t->email && $existingEmails->has(strtolower($t->email));
+      });
 
-    $schoolRoles = $this->getSchoolRoles();
+    $roles = $this->schoolRoles();
 
-    return view('content.users.index', compact(
-      'users',
-      'teachers',
-      'search',
-      'sort_by',
-      'sort_order',
-      'schoolRoles'
-    ))->with('roles', $schoolRoles);
-  }
-
-  /**
-   * Get roles scoped to the current school
-   * Only fetch roles that belong to the authenticated user's school
-   */
-  private function getSchoolRoles()
-  {
-    $currentSchoolId = auth()->user()->school_id;
-
-    if (!$currentSchoolId) {
-      return collect([]);
-    }
-
-    // Fetch ONLY roles that belong to the current school
-    return Role::where('school_id', $currentSchoolId)
-      ->orderBy('name')
-      ->get();
-  }
-
-  public function invite(Request $request): RedirectResponse
-  {
-    Log::debug('Starting invite process', [
-      'email' => $request->email,
-      'role_id' => $request->role_id
+    return view('content.users.index', [
+      'users' => $users,
+      'links' => $links,
+      'teachers' => $teachers,
+      'roles' => $roles,
+      'counts' => $counts,
+      'status' => $status,
+      'search' => $search,
+      'sort_by' => $sortBy,
+      'sort_order' => $sortOrder,
+      'linkHours' => StaffAccountService::LINK_HOURS,
     ]);
-
-    try {
-      $currentSchoolId = auth()->user()->school_id;
-
-      $request->validate([
-        'email' => [
-          'required',
-          'email',
-          Rule::unique('users', 'email')->where(function ($query) use ($currentSchoolId) {
-            return $query->where('school_id', $currentSchoolId);
-          })
-        ],
-        'role_id' => [
-          'required',
-          'exists:roles,id',
-          function ($attribute, $value, $fail) use ($currentSchoolId) {
-            $role = Role::find($value);
-            // CRITICAL: Ensure role belongs to the current school
-            if (!$role || $role->school_id != $currentSchoolId) {
-              $fail('The selected role does not belong to your school.');
-            }
-          }
-        ]
-      ]);
-
-      Log::debug('Validation passed, proceeding with invitation');
-
-      if (!method_exists($this->invitationService, 'inviteTeacher')) {
-        Log::error('Method inviteTeacher does not exist in invitationService');
-        return back()->with('error', 'We encountered a system configuration issue. Please try again or contact support if the problem persists.');
-      }
-
-      $invitation = $this->invitationService->inviteTeacher(
-        $request->email,
-        $request->role_id
-      );
-
-      Log::debug('Invitation response received', ['invitation' => $invitation ? 'created' : 'null']);
-
-      if (!$invitation) {
-        Log::warning('Invitation not created', [
-          'email' => $request->email,
-          'role_id' => $request->role_id
-        ]);
-        return back()->with('error', 'An invitation has already been sent to this email address. Please check if the user has already received an invitation.');
-      }
-
-      Log::info('Invitation sent successfully', [
-        'email' => $request->email,
-        'invitation_id' => $invitation->id ?? 'No ID available',
-        'school_id' => $currentSchoolId,
-      ]);
-
-      return redirect()->route('users.index')->with('success', 'Invitation sent successfully to ' . $request->email);
-    } catch (Exception $e) {
-      Log::error('Exception in invite method', [
-        'message' => $e->getMessage(),
-        'trace' => $e->getTraceAsString()
-      ]);
-
-      return back()->with('error', 'We encountered an issue while sending the invitation. Please try again in a few moments.');
-    }
   }
 
+  /** Add a person: create (or link) the account, give it roles, email a set-up link. */
   public function store(UserStoreRequest $request): RedirectResponse
   {
-    try {
-      $validated = $request->validated();
+    $schoolId = auth()->user()->school_id;
+    $data = $request->validated();
+    $teacher = null;
 
-      $user = User::create([
-        'name' => $validated['name'],
-        'email' => $validated['email'],
-        'password' => Hash::make($validated['password'] ?? Str::random(10)),
-        'school_id' => auth()->user()->school_id,
-        'gender' => $validated['gender'],
-        'phone_number' => $validated['phone_number'],
-        'date_of_birth' => $validated['date_of_birth'],
-        'address' => $validated['address'],
-      ]);
-
-      $user->assignDefaultRole();
-      $user->sendEmailVerificationNotification();
-
-      return redirect()->route('users.index')->with('success', 'User created successfully!');
-    } catch (Exception $e) {
-      Log::error('Error creating user', [
-        'message' => $e->getMessage(),
-        'trace' => $e->getTraceAsString()
-      ]);
-
-      if (str_contains($e->getMessage(), 'Duplicate entry') && str_contains($e->getMessage(), 'users_email_unique')) {
-        return back()->with('error', 'This email address is already registered in the system. Please use a different email address or check if the user already exists.');
+    if ($data['source'] === 'teacher') {
+      $teacher = Teacher::where('school_id', $schoolId)->findOrFail($data['teacher_id']);
+      if (User::where('users.school_id', $schoolId)->where('teacher_id', $teacher->id)->exists()) {
+        throw ValidationException::withMessages(['teacher_id' => "{$teacher->name} already has an account."]);
       }
-
-      if (str_contains($e->getMessage(), 'Integrity constraint violation')) {
-        return back()->with('error', 'We encountered a data conflict. This may happen if the information provided conflicts with existing records. Please verify the details and try again.');
-      }
-
-      return back()->with('error', 'We encountered an issue while creating the user. Please check the information and try again.');
-    }
-  }
-
-  public function bulkInviteTeachers(BulkTeacherInviteRequest $request): RedirectResponse
-  {
-    try {
-      $invitations = $this->invitationService->inviteTeachers($request->teacher_ids);
-      return redirect()->route('users.index')->with('success', count($invitations) . ' invitations sent successfully!');
-    } catch (Exception $e) {
-      Log::error('Error in bulk teacher invitation', [
-        'message' => $e->getMessage(),
-        'trace' => $e->getTraceAsString()
-      ]);
-
-      return back()->with('error', 'We encountered an issue while sending some invitations. Please try again or contact support if the problem continues.');
-    }
-  }
-
-  public function assignTeacherToUser(Request $request): RedirectResponse
-  {
-    try {
-      $currentSchoolId = auth()->user()->school_id;
-      if (!$currentSchoolId) {
-        Log::warning('User attempted to assign teacher without a school_id', [
-          'user_id' => auth()->id(),
-          'user_email' => auth()->user()->email,
-          'ip_address' => $request->ip(),
+      if (!$teacher->email) {
+        throw ValidationException::withMessages([
+          'teacher_id' => "{$teacher->name} has no email on their teacher record. Add one on the Teachers page first.",
         ]);
-        return back()->with('error', 'Your account is not associated with any school. Please contact the system administrator for assistance.');
       }
-
-      $request->validate([
-        'teacher_id' => [
-          'required',
-          'exists:teachers,id',
-          function ($attribute, $value, $fail) use ($currentSchoolId) {
-            $teacher = Teacher::find($value);
-            if ($teacher && $teacher->school_id !== $currentSchoolId) {
-              $fail('The selected teacher is not associated with your school.');
-            }
-            if ($teacher && $teacher->status !== 'active') {
-              $fail('The selected teacher account is not currently active.');
-            }
-          },
-        ],
-        'roles' => 'required|array',
-        'roles.*' => [
-          'exists:roles,id',
-          function ($attribute, $value, $fail) use ($currentSchoolId) {
-            $role = Role::find($value);
-            // CRITICAL: Ensure each role belongs to the current school
-            if (!$role || $role->school_id != $currentSchoolId) {
-              $fail('One or more selected roles do not belong to your school.');
-            }
-          }
-        ],
-      ]);
-
-      $teacher = Teacher::where('id', $request->teacher_id)
-        ->where('school_id', $currentSchoolId)
-        ->firstOrFail();
-
-      $existingUser = User::where('email', $teacher->email)->where('school_id', $currentSchoolId)->first();
-      if ($existingUser) {
-        return back()->with('error', 'A user account already exists for this teacher\'s email address in your school.');
-      }
-
-      $plainPassword = Str::random(8);
-
-      $user = User::create([
-        'name' => $teacher->name,
-        'email' => $teacher->email,
-        'password' => bcrypt($plainPassword),
-        'gender' => $teacher->gender,
-        'phone_number' => $teacher->phone_number,
-        'date_of_birth' => $teacher->date_of_birth,
-        'address' => $teacher->address,
-        'teacher_id' => $teacher->id,
-        'is_teacher' => true,
-        'school_id' => $currentSchoolId,
-        'email_verified_at' => now(),
-      ]);
-
-      $user->roles()->attach($request->roles);
-
-      Log::info('Teacher assigned to user', [
-        'user_id' => $user->id,
-        'teacher_id' => $teacher->id,
-        'school_id' => $currentSchoolId,
-        'roles' => $request->roles,
-        'role_names' => Role::whereIn('id', $request->roles)->pluck('name')->toArray(),
-        'created_by' => auth()->id(),
-      ]);
-
-      return redirect()->route('users.index')->with('user_created_success', [
-        'title' => 'User Account Created Successfully!',
-        'message' => "A user account has been created for {$teacher->first_name} {$teacher->last_name}.",
-        'details' => [
-          'teacher_name' => "{$teacher->first_name} {$teacher->last_name}",
-          'email' => $teacher->email,
-          'initial_password' => $plainPassword,
-          'role' => $user->roles->first()->name,
-        ],
-        'admin_instructions' => [
-          'Send the login credentials to the teacher via secure communication (phone call, in-person, or encrypted email)',
-          'Inform them that they must change their password on first login',
-          'Ensure they understand their role and permissions within the system',
-          'Provide them with the system URL and basic usage guidelines'
-        ],
-        'user_instructions' => [
-          'Login using your email address and the temporary password provided',
-          'You will be required to change your password immediately after first login by going to your profile page and change password',
-          'Complete your profile information under the Profile tab',
-          'Contact the administrator if you experience any login issues',
-          'Keep your login credentials secure and do not share them with others'
-        ],
-        'security_note' => 'For security reasons, ensure the temporary password is communicated through a secure channel and changed promptly.'
-      ]);
-
-    } catch (Exception $e) {
-      Log::error('Error assigning teacher to user', [
-        'message' => $e->getMessage(),
-        'trace' => $e->getTraceAsString(),
-        'school_id' => auth()->user()->school_id,
-        'user_id' => auth()->id(),
-      ]);
-
-      if (str_contains($e->getMessage(), 'Duplicate entry') && str_contains($e->getMessage(), 'users_email_unique')) {
-        return back()->with('error', 'This email address is already registered in the system. A user account may already exist for this teacher.');
-      }
-
-      if (str_contains($e->getMessage(), 'Integrity constraint violation')) {
-        return back()->with('error', 'We encountered a data conflict while creating the user account. This may happen if the teacher information conflicts with existing records.');
-      }
-
-      return back()->with('error', 'We encountered an issue while creating the user account. Please try again or contact support if the problem continues.');
+      $data['name'] = trim("{$teacher->first_name} {$teacher->last_name}");
+      $data['email'] = strtolower(trim($teacher->email));
+      $data['phone_number'] = $data['phone_number'] ?? $teacher->phone_number;
+      $data['gender'] = $teacher->gender;
     }
+
+    $existing = User::withoutGlobalScopes()->where('email', $data['email'])->first();
+    if ($existing && (int) $existing->school_id !== (int) $schoolId) {
+      throw ValidationException::withMessages([
+        $teacher ? 'teacher_id' : 'email' => 'That email is already used by an account at another school. Use a different address.',
+      ]);
+    }
+    if ($existing && !$teacher) {
+      throw ValidationException::withMessages(['email' => "{$existing->name} already has an account with that email."]);
+    }
+
+    try {
+      $result = $this->accounts->add($data, $data['roles'], $teacher, (bool) ($data['send_sms'] ?? false));
+    } catch (Exception $e) {
+      Log::error('Adding a staff account failed', ['error' => $e->getMessage(), 'by' => auth()->id()]);
+
+      return back()->withInput()->with('error', 'The account could not be created. Nothing was saved; please try again.');
+    }
+
+    /** @var User $user */
+    $user = $result['user'];
+
+    return redirect()->route('users.index')->with('account_added', [
+      'user_id' => $user->id,
+      'name' => $user->name,
+      'email' => $user->email,
+      'phone' => $user->phone_number,
+      'roles' => $result['roles'],
+      'linked' => $result['linked'],
+      'link_sent' => $result['link_sent'],
+      'sms_sent' => $result['sms_sent'],
+      'expires_at' => $result['expires_at']?->toIso8601String(),
+      'is_teacher' => (bool) $teacher,
+    ]);
   }
 
-  public function editRole(User $user): View
+  /** Email a fresh set-up link; any older link stops working. */
+  public function resendSetup(User $user): RedirectResponse
   {
-    $schoolRoles = $this->getSchoolRoles();
-    $assigned_roles = $user->roles->pluck('id')->toArray();
+    $this->ensureSameSchool($user);
 
-    return view('content.users.editRole', compact('user', 'schoolRoles', 'assigned_roles'));
+    if ($user->isDeactivated()) {
+      return back()->with('error', "{$user->name} is deactivated. Reactivate them before sending a link.");
+    }
+
+    $hasOpenLink = Invitation::where('email', $user->email)->whereNull('accepted_at')->exists();
+    if ($user->email_verified_at && !$hasOpenLink) {
+      return back()->with('info', "{$user->name} has already set up their account. They can use “Forgot password” on the sign-in page.");
+    }
+
+    $link = $this->accounts->sendSetupLink($user);
+    Log::info('Set-up link resent', ['user_id' => $user->id, 'by' => auth()->id()]);
+
+    if (!$link['sent']) {
+      return back()->with('error', "The email to {$user->email} could not be queued. Check the mail settings and try again.");
+    }
+
+    return back()->with('success', "A new set-up link is on its way to {$user->email}. It expires " . $link['expires_at']->diffForHumans() . '. Older links no longer work.');
   }
 
   public function updateRole(Request $request, User $user): RedirectResponse
   {
-    // Prevent users from modifying their own roles (except super-admin)
+    $this->ensureSameSchool($user);
+
     if (auth()->id() === $user->id && !auth()->user()->hasRole('super-admin')) {
-      return back()->with('error', 'You cannot modify your own roles for security reasons.');
+      return back()->with('error', 'You cannot change your own roles. Ask another administrator.');
     }
 
-    // Ensure user belongs to the same school
-    if ($user->school_id !== auth()->user()->school_id) {
-      Log::warning('Attempt to modify user from different school', [
-        'actor_user_id' => auth()->id(),
-        'target_user_id' => $user->id,
-        'actor_school_id' => auth()->user()->school_id,
-        'target_school_id' => $user->school_id,
-      ]);
-      return back()->with('error', 'You can only modify users from your own school.');
-    }
+    $schoolId = auth()->user()->school_id;
+    $request->validate([
+      'roles' => ['required', 'array', 'min:1'],
+      'roles.*' => ['integer', \Illuminate\Validation\Rule::exists('roles', 'id')->where('school_id', $schoolId)],
+    ], [
+      'roles.required' => 'Pick at least one role.',
+      'roles.*.exists' => 'One of the roles does not belong to your school.',
+    ]);
 
-    try {
-      $currentSchoolId = auth()->user()->school_id;
+    $oldRoles = $user->roles->pluck('name')->all();
+    $schoolRoles = Role::whereIn('id', $request->roles)->where('school_id', $schoolId)->orderBy('name')->get();
 
-      $request->validate([
-        'roles' => 'required|array|min:1',
-        'roles.*' => [
-          'exists:roles,id',
-          function ($attribute, $value, $fail) use ($currentSchoolId) {
-            $role = Role::find($value);
-            // CRITICAL: Validate that each role belongs to the current school
-            if (!$role || $role->school_id != $currentSchoolId) {
-              $fail('One or more selected roles do not belong to your school.');
-            }
-          }
-        ],
-      ], [
-        'roles.required' => 'Please select at least one role.',
-        'roles.min' => 'Please select at least one role.',
-      ]);
+    DB::transaction(function () use ($user, $schoolRoles, $schoolId) {
+      // Keep roles this page does not manage (the system-wide admin role), replace the school's roles.
+      $keep = $user->roles->filter(fn ($r) => (int) $r->school_id !== (int) $schoolId)
+        ->mapWithKeys(fn ($r) => [$r->id => ['school_id' => $r->pivot->school_id]]);
+      $new = $schoolRoles->mapWithKeys(fn ($r) => [$r->id => ['school_id' => $schoolId]]);
+      $user->roles()->sync($keep->union($new)->all());
 
-      $oldRoles = $user->roles->pluck('name')->toArray();
+      // The legacy column still grants permissions through the old fallback, so keep it in step,
+      // except for administrators, whose admin access this page cannot grant or remove.
+      if (!in_array($user->role, self::LEGACY_ADMIN_ROLES, true)) {
+        $user->forceFill(['role' => $schoolRoles->first()->name])->saveQuietly(); // quiet: UserObserver would re-sync roles by name
+      }
+    });
 
-      // Sync roles - this will only attach roles from the current school
-      $user->roles()->sync($request->roles);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-      $newRoles = $user->fresh()->roles->pluck('name')->toArray();
+    Log::info('User roles updated', [
+      'user_id' => $user->id, 'old_roles' => $oldRoles, 'new_roles' => $schoolRoles->pluck('name')->all(),
+      'by' => auth()->id(), 'school_id' => $schoolId,
+    ]);
 
-      Log::info('User roles updated', [
-        'user_id' => $user->id,
-        'user_email' => $user->email,
-        'old_roles' => $oldRoles,
-        'new_roles' => $newRoles,
-        'updated_by' => auth()->id(),
-        'school_id' => $currentSchoolId,
-      ]);
-
-      return redirect()->route('users.index')->with('success', 'User roles updated successfully!');
-    } catch (ValidationException $e) {
-      return back()->withErrors($e->errors())->withInput();
-    } catch (Exception $e) {
-      Log::error('Error updating user roles', [
-        'user_id' => $user->id,
-        'message' => $e->getMessage(),
-        'trace' => $e->getTraceAsString()
-      ]);
-      return back()->with('error', 'We were unable to update the user roles. Please try again.');
-    }
+    return redirect()->route('users.index', $request->only('status', 'search', 'page'))
+      ->with('success', "{$user->name} now has: " . $schoolRoles->pluck('name')->join(', ', ' and ') . '.');
   }
 
   public function destroy(User $user): RedirectResponse
   {
+    $this->ensureSameSchool($user);
+
     if (auth()->id() === $user->id) {
-      return redirect()->route('users.index')
-        ->with('error', 'For security reasons, you cannot delete your own account.');
+      return back()->with('error', 'You cannot delete your own account.');
     }
 
-    if ($user->hasRole(['super-admin', 'admin'])) {
-      $adminCount = User::role(['super-admin', 'admin'])->count();
-      if ($adminCount <= 1) {
-        return redirect()->route('users.index')
-          ->with('error', 'Cannot delete this account as it is the last administrator account in the system.');
-      }
+    if ($this->isAdmin($user) && $this->adminCount() <= 1) {
+      return back()->with('error', 'This is the school’s last administrator, so it cannot be deleted.');
     }
 
-    if ($this->isUserActiveElsewhere($user)) {
-      return redirect()->route('users.index')
-        ->with('warning', 'This user appears to be currently active. For safety, consider deactivating the account instead of deleting it.');
+    if ($user->last_active_at && $user->last_active_at->gt(now()->subMinutes(5))) {
+      return back()->with('warning', "{$user->name} was active in the last few minutes. Deactivate the account instead, or try again later.");
     }
 
-    if ($user->isTeacher() && $this->teacherHasCriticalData($user)) {
-      return redirect()->route('users.index')
-        ->with('error', 'This teacher account contains important data (students, classes, grading-scales, etc.). To preserve this information, please deactivate the account instead of deleting it.');
+    if ($this->teacherHasRecords($user)) {
+      return back()->with('error', "{$user->name}’s teacher record has subjects, assignments or a department. Deactivate the account instead so that history is kept.");
     }
 
-    Log::warning('User deletion executed', [
-      'deleted_user_id' => $user->id,
-      'deleted_user_email' => $user->email,
-      'deleted_user_roles' => $user->roles->pluck('name')->toArray(),
-      'deleted_by_user_id' => auth()->id(),
-      'deleted_by_user_email' => auth()->user()->email,
-      'ip_address' => request()->ip(),
-      'user_agent' => request()->userAgent(),
-      'is_teacher' => $user->isTeacher(),
-      'teacher_id' => $user->teacher_id,
+    Log::warning('User deleted', [
+      'deleted_user_id' => $user->id, 'roles' => $user->roles->pluck('name')->all(),
+      'teacher_id' => $user->teacher_id, 'by' => auth()->id(), 'ip' => request()->ip(),
     ]);
 
-    $user->roles()->detach();
-    $user->twoFactorAuthentications()->delete();
-    $user->delete();
+    DB::transaction(function () use ($user) {
+      Invitation::where('email', $user->email)->whereNull('accepted_at')->update(['expires_at' => now()]);
+      $user->roles()->detach();
+      $user->twoFactorAuthentications()->delete();
+      $user->delete();
+    });
 
-    return redirect()->route('users.index')
-      ->with('success', 'User account has been successfully deleted!');
-  }
-
-  private function isUserActiveElsewhere(User $user): bool
-  {
-    return $user->last_active_at && $user->last_active_at->gt(now()->subMinutes(5));
-  }
-
-  private function teacherHasCriticalData(User $user): bool
-  {
-    if (!$user->isTeacher() || !$user->teacher) {
-      return false;
-    }
-
-    return $user->teacher->students()->exists() ||
-      $user->teacher->classes()->exists() ||
-      $user->teacher->assignments()->exists() ||
-      $user->teacher->grades()->exists();
-  }
-
-  public function restore($id): RedirectResponse
-  {
-    try {
-      $user = User::withTrashed()->findOrFail($id);
-      $user->restore();
-
-      return redirect()->route('users.index')->with('success', 'User account has been successfully restored!');
-    } catch (Exception $e) {
-      Log::error('Error restoring user', [
-        'user_id' => $id,
-        'message' => $e->getMessage()
-      ]);
-      return back()->with('error', 'We were unable to restore the user account. Please try again.');
-    }
+    return back()->with('success', "{$user->name}’s account was deleted. Their teacher record, if any, is unchanged.");
   }
 
   public function deactivate(User $user): RedirectResponse
   {
+    $this->ensureSameSchool($user);
+
     if (auth()->id() === $user->id) {
-      return redirect()->route('users.index')
-        ->with('error', 'You cannot deactivate your own account.');
+      return back()->with('error', 'You cannot deactivate your own account.');
     }
 
-    if ($user->hasRole(['super-admin', 'admin'])) {
-      $activeAdminCount = User::role(['super-admin', 'admin'])
-        ->whereNull('deactivated_at')
-        ->count();
-
-      if ($activeAdminCount <= 1) {
-        return redirect()->route('users.index')
-          ->with('error', 'Cannot deactivate this account as it is the last active administrator account.');
-      }
+    if ($this->isAdmin($user) && $this->adminCount(activeOnly: true) <= 1) {
+      return back()->with('error', 'This is the school’s last active administrator, so it cannot be deactivated.');
     }
 
     $user->update(['deactivated_at' => now()]);
+    Invitation::where('email', $user->email)->whereNull('accepted_at')->update(['expires_at' => now()]);
 
-    Log::info('User deactivated', [
-      'deactivated_user_id' => $user->id,
-      'deactivated_by' => auth()->id(),
-      'reason' => 'Manual deactivation'
-    ]);
+    Log::info('User deactivated', ['user_id' => $user->id, 'by' => auth()->id()]);
 
-    return redirect()->route('users.index')
-      ->with('success', 'User account has been deactivated successfully!');
+    return back()->with('success', "{$user->name} can no longer sign in. Reactivate them any time.");
   }
 
   public function activate(User $user): RedirectResponse
   {
+    $this->ensureSameSchool($user);
+
     $user->update(['deactivated_at' => null]);
+    Log::info('User activated', ['user_id' => $user->id, 'by' => auth()->id()]);
 
-    Log::info('User activated', [
-      'activated_user_id' => $user->id,
-      'activated_by' => auth()->id()
-    ]);
+    return back()->with('success', "{$user->name} can sign in again.");
+  }
 
-    return redirect()->route('users.index')
-      ->with('success', 'User account has been activated successfully!');
+  // ------------------------------------------------------------------
+
+  private function scopeStatus(Builder $q, string $status): Builder
+  {
+    $openInvite = fn ($sub) => $sub->select(DB::raw(1))->from('invitations')
+      ->whereColumn('invitations.email', 'users.email')->whereNull('invitations.accepted_at');
+
+    return match ($status) {
+      'invited' => $q->whereNull('users.deactivated_at')->whereNull('users.email_verified_at')->whereExists($openInvite),
+      'active' => $q->whereNull('users.deactivated_at')->where(fn ($q) => $q->whereNotNull('users.email_verified_at')->orWhereNotExists($openInvite)),
+      'deactivated' => $q->whereNotNull('users.deactivated_at'),
+      default => $q,
+    };
+  }
+
+  private function schoolRoles()
+  {
+    return Role::where('school_id', auth()->user()->school_id)->withCount('permissions')->orderBy('name')->get();
+  }
+
+  private function ensureSameSchool(User $user): void
+  {
+    abort_unless((int) $user->school_id === (int) auth()->user()->school_id, 404);
+  }
+
+  private function isAdmin(User $user): bool
+  {
+    return $user->hasRole(['super-admin', 'admin']) || in_array($user->role, self::LEGACY_ADMIN_ROLES, true);
+  }
+
+  private function adminCount(bool $activeOnly = false): int
+  {
+    return User::where('users.school_id', auth()->user()->school_id)
+      ->when($activeOnly, fn ($q) => $q->whereNull('users.deactivated_at'))
+      ->where(fn ($q) => $q->whereIn('users.role', self::LEGACY_ADMIN_ROLES)
+        ->orWhereHas('roles', fn ($r) => $r->whereIn('roles.name', self::LEGACY_ADMIN_ROLES)))
+      ->count();
+  }
+
+  private function teacherHasRecords(User $user): bool
+  {
+    $teacher = $user->teacher;
+    if (!$teacher) {
+      return false;
+    }
+
+    return $teacher->subjects()->exists()
+      || $teacher->assignments()->exists()
+      || $teacher->departmentAsHead()->exists();
   }
 }
