@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Services\exams;
+
+/**
+ * Which kinds of assessment each level of a Ugandan school uses.
+ *
+ * - O-level (S1–S4) follows the competence-based lower secondary curriculum:
+ *   activities of integration and project work through the year (the school's
+ *   20% to UNEB), an optional school end-of-term/year assessment, and the UNEB
+ *   end-of-cycle exam (80%). No beginning-of-term or mid-term exams.
+ * - A-level and primary still sit exams (BOT, mid-term, EOT, mocks), so they
+ *   keep them until their own reforms (planned for 2028).
+ *
+ * When a curriculum changes, change the lists here; forms, validation and the
+ * term report all read from this class.
+ */
+class AssessmentRules
+{
+  /** Every assessment kind: label, icon, and what it feeds on the O-level term report. */
+  public const TYPES = [
+    // O-level, competence-based
+    'activity_of_integration' => ['label' => 'Activity of integration', 'icon' => 'bx-extension', 'part' => 'ca'],
+    'project_work' => ['label' => 'Project work', 'icon' => 'bx-bulb', 'part' => 'project'],
+    'term_assessment' => ['label' => 'End-of-term assessment', 'icon' => 'bx-stop-circle', 'part' => 'exam'],
+    // Exam-based levels
+    'bot' => ['label' => 'Beginning of Term', 'icon' => 'bx-play-circle', 'part' => null],
+    'mid_term' => ['label' => 'Mid-Term', 'icon' => 'bx-time-five', 'part' => null],
+    'eot' => ['label' => 'End of Term', 'icon' => 'bx-stop-circle', 'part' => null],
+    'assessment' => ['label' => 'Continuous Assessment', 'icon' => 'bx-clipboard', 'part' => 'ca'],
+    'mock' => ['label' => 'Mock Exam', 'icon' => 'bx-test-tube', 'part' => 'exam'],
+    'ple' => ['label' => 'PLE (Primary Leaving)', 'icon' => 'bx-medal', 'part' => null],
+    'uce' => ['label' => 'UCE (O-Level National)', 'icon' => 'bx-award', 'part' => null],
+    'uace' => ['label' => 'UACE (A-Level National)', 'icon' => 'bx-trophy', 'part' => null],
+    'other' => ['label' => 'Other', 'icon' => 'bx-file', 'part' => null],
+  ];
+
+  /** The kinds each education level may create, in the order forms list them. */
+  public const LEVEL_TYPES = [
+    'nursery' => ['bot', 'mid_term', 'eot', 'assessment', 'other'],
+    'primary' => ['bot', 'mid_term', 'eot', 'assessment', 'mock', 'ple', 'other'],
+    'o_level' => ['activity_of_integration', 'project_work', 'term_assessment', 'mock', 'uce'],
+    'a_level' => ['bot', 'mid_term', 'eot', 'assessment', 'mock', 'uace', 'other'],
+  ];
+
+  /**
+   * Kinds limited to some classes of a level, by class level number
+   * (11–14 = S1–S4, 15–16 = S5–S6, 10 = P7).
+   */
+  public const CLASS_LIMITS = [
+    'o_level' => [
+      'project_work' => [13, 14],
+      'mock' => [14],
+      'uce' => [14],
+    ],
+    'a_level' => [
+      'mock' => [16],
+      'uace' => [16],
+    ],
+    'primary' => [
+      'mock' => [10],
+      'ple' => [10],
+    ],
+  ];
+
+  /** Old kinds that no longer apply at a level, and what they become. */
+  public const REPLACED = [
+    'o_level' => [
+      'bot' => 'activity_of_integration',
+      'mid_term' => 'activity_of_integration',
+      'assessment' => 'activity_of_integration',
+      'eot' => 'term_assessment',
+      'other' => 'activity_of_integration',
+    ],
+  ];
+
+  public static function label(?string $type): string
+  {
+    return self::TYPES[$type]['label'] ?? 'Unknown';
+  }
+
+  public static function icon(?string $type): string
+  {
+    return self::TYPES[$type]['icon'] ?? 'bx-file';
+  }
+
+  /** ca, project or exam for the O-level term report; null when it isn't counted there. */
+  public static function part(?string $type): ?string
+  {
+    return self::TYPES[$type]['part'] ?? null;
+  }
+
+  public static function levelForClassLevel(?int $level): ?string
+  {
+    return match (true) {
+      $level === null => null,
+      $level >= 1 && $level <= 3 => 'nursery',
+      $level >= 4 && $level <= 10 => 'primary',
+      $level >= 11 && $level <= 14 => 'o_level',
+      $level >= 15 && $level <= 16 => 'a_level',
+      default => null,
+    };
+  }
+
+  /** @return string[] */
+  public static function typesForLevel(string $level): array
+  {
+    if ($level === 'all') {
+      // Only kinds every level shares.
+      return array_values(array_intersect(...array_values(self::LEVEL_TYPES)));
+    }
+    return self::LEVEL_TYPES[$level] ?? [];
+  }
+
+  public static function allows(string $level, string $type): bool
+  {
+    return in_array($type, self::typesForLevel($level), true);
+  }
+
+  /** Whether a class (by level number) may take this kind of assessment. */
+  public static function allowsForClass(int $classLevel, string $type): bool
+  {
+    $level = self::levelForClassLevel($classLevel);
+    if (!$level || !self::allows($level, $type)) {
+      return false;
+    }
+    $only = self::CLASS_LIMITS[$level][$type] ?? null;
+    return $only === null || in_array($classLevel, $only, true);
+  }
+
+  /** The class level numbers that may take a kind at a level, or null for all of them. */
+  public static function classLimit(string $level, string $type): ?array
+  {
+    return self::CLASS_LIMITS[$level][$type] ?? null;
+  }
+
+  /** Levels that report by competence (A–E per subject, no positions). */
+  public static function isCompetenceBased(?string $level): bool
+  {
+    return $level === 'o_level';
+  }
+
+  /**
+   * Every kind with the levels that use it and any class limits, for the
+   * exam form's JavaScript.
+   */
+  public static function forForm(): array
+  {
+    $out = [];
+    foreach (self::TYPES as $key => $info) {
+      $levels = array_keys(array_filter(self::LEVEL_TYPES, fn($types) => in_array($key, $types, true)));
+      if (!$levels) {
+        continue;
+      }
+      $limits = [];
+      foreach ($levels as $level) {
+        if ($only = self::classLimit($level, $key)) {
+          $limits[$level] = $only;
+        }
+      }
+      $out[$key] = ['label' => $info['label'], 'levels' => $levels, 'class_limits' => (object) $limits];
+    }
+    return $out;
+  }
+
+  /** Kinds used by any of a school's levels: key => label. */
+  public static function forSchool(array $levels): array
+  {
+    $keys = [];
+    foreach ($levels as $level) {
+      $keys = array_merge($keys, self::typesForLevel($level));
+    }
+    $keys = array_unique($keys);
+    return collect(self::TYPES)
+      ->only($keys)
+      ->map(fn($info) => $info['label'])
+      ->all();
+  }
+
+  /** Weights for the O-level term report, from config/assessment.php. */
+  public static function oLevelWeights(): array
+  {
+    $ca = (float) config('assessment.o_level.ca_weight', 20);
+    $exam = (float) config('assessment.o_level.exam_weight', 80);
+    $sum = $ca + $exam ?: 100;
+    return ['ca' => $ca / $sum, 'exam' => $exam / $sum, 'ca_pct' => $ca, 'exam_pct' => $exam];
+  }
+}

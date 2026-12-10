@@ -330,6 +330,13 @@
       margin-bottom: 20px;
     }
 
+    .rc-form-hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--rc-text-secondary, #6b7280);
+      line-height: 1.4;
+    }
+
     .rc-form-label {
       display: block;
       font-size: 0.875rem;
@@ -987,15 +994,31 @@
           </div>
           <div class="rc-card-body">
             <div class="rc-form-group">
-              <label class="rc-form-label">Examination</label>
+              <label class="rc-form-label">Report</label>
               <select id="examSelect" class="rc-form-select" onchange="onExamChange()">
-                <option value="">-- Select Exam --</option>
-                @foreach($exams as $exam)
-                  <option value="{{ $exam->id }}" {{ request('exam_id') == $exam->id ? 'selected' : '' }}>
-                    {{ $exam->name }} ({{ $exam->term?->name ?? 'No Term' }})
-                  </option>
-                @endforeach
+                <option value="">-- Select report --</option>
+                @if($oLevelTerms->isNotEmpty())
+                  <optgroup label="O-level term reports (S1–S4)">
+                    @foreach($oLevelTerms as $t)
+                      <option value="term:{{ $t->id }}" {{ request('term_id') == $t->id ? 'selected' : '' }}>
+                        Term report · {{ $t->type }} {{ $t->academic_year }}
+                      </option>
+                    @endforeach
+                  </optgroup>
+                @endif
+                @if($exams->isNotEmpty())
+                  <optgroup label="Exam report cards">
+                    @foreach($exams as $exam)
+                      <option value="{{ $exam->id }}" {{ request('exam_id') == $exam->id ? 'selected' : '' }}>
+                        {{ $exam->name }} ({{ $exam->term ? $exam->term->type . ' ' . $exam->term->academic_year : 'No term' }})
+                      </option>
+                    @endforeach
+                  </optgroup>
+                @endif
               </select>
+              <div class="rc-form-hint" id="reportHint" hidden>
+                Combines the term's activities of integration, project work and end-of-term assessment into an A–E level per subject. No positions.
+              </div>
             </div>
 
             <div class="rc-form-group">
@@ -1003,7 +1026,7 @@
               <select id="classSelect" class="rc-form-select" onchange="onClassChange()">
                 <option value="">-- Select Class --</option>
                 @foreach($classes as $class)
-                  <option value="{{ $class->id }}" {{ request('class_id') == $class->id ? 'selected' : '' }}>
+                  <option value="{{ $class->id }}" data-level="{{ $class->level }}" {{ request('class_id') == $class->id ? 'selected' : '' }}>
                     {{ $class->name_level ?? $class->name }} ({{ $class->students_count }} students)
                   </option>
                 @endforeach
@@ -1069,8 +1092,8 @@
             <div id="studentListContainer">
               <div class="rc-empty-state">
                 <i class='bx bx-select-multiple'></i>
-                <h4>Select Exam & Class</h4>
-                <p>Choose an examination and class to view students and generate report cards</p>
+                <h4>Select report &amp; class</h4>
+                <p>Choose a report and a class to see the students and print their reports</p>
               </div>
             </div>
           </div>
@@ -1117,7 +1140,40 @@
 
 @section('page-script')
   <script>
-    let currentExamId = '{{ request("exam_id") }}' || null;
+    let currentExamId = '{{ request("term_id") ? "term:" . request("term_id") : request("exam_id") }}' || null;
+
+    // "term:12" = an O-level term report; a plain id = a single exam's report card.
+    function isTermMode() {
+      return String(currentExamId || '').startsWith('term:');
+    }
+
+    function termId() {
+      return String(currentExamId).slice(5);
+    }
+
+    function reportUrl(kind, studentId) {
+      if (isTermMode()) {
+        const base = { preview: '/report-cards/term', stream: '/report-cards/term/stream', download: '/report-cards/term/download' }[kind];
+        return `${base}?term_id=${termId()}&student_id=${studentId}`;
+      }
+      return `/report-cards/${kind}?exam_id=${currentExamId}&student_id=${studentId}`;
+    }
+
+    // Term reports are for O-level classes (S1–S4) only.
+    function syncClassOptions() {
+      const term = isTermMode();
+      document.getElementById('reportHint').hidden = !term;
+      const select = document.getElementById('classSelect');
+      [...select.options].forEach(o => {
+        if (!o.value) return;
+        const lvl = parseInt(o.dataset.level, 10);
+        o.hidden = term && !(lvl >= 11 && lvl <= 14);
+      });
+      if (select.selectedOptions[0]?.hidden) {
+        select.value = '';
+        currentClassId = null;
+      }
+    }
     let currentClassId = '{{ request("class_id") }}' || null;
     let currentStudentId = null;
     let currentStudentData = null;
@@ -1126,8 +1182,11 @@
     // Initialize on page load
     document.addEventListener('DOMContentLoaded', function() {
       // Check if exam and class were passed via URL
-      if (currentExamId && currentClassId) {
+      if (currentExamId) {
         document.getElementById('examSelect').value = currentExamId;
+        syncClassOptions();
+      }
+      if (currentExamId && currentClassId) {
         document.getElementById('classSelect').value = currentClassId;
         loadStatus();
         loadStudents();
@@ -1146,6 +1205,7 @@
 
     function onExamChange() {
       currentExamId = document.getElementById('examSelect').value;
+      syncClassOptions();
       if (currentExamId && currentClassId) {
         loadStatus();
         loadStudents();
@@ -1169,7 +1229,9 @@
     function updateEnterMarksLink() {
       const link = document.getElementById('enterMarksLink');
       if (link) {
-        link.href = `/results/marks-entry?exam_id=${currentExamId}&class_id=${currentClassId}`;
+        link.href = isTermMode()
+          ? '/results'
+          : `/results/marks-entry?exam_id=${currentExamId}&class_id=${currentClassId}`;
       }
     }
 
@@ -1179,15 +1241,17 @@
       document.getElementById('studentListContainer').innerHTML = `
       <div class="rc-empty-state">
         <i class='bx bx-select-multiple'></i>
-        <h4>Select Exam & Class</h4>
-        <p>Choose an examination and class to view students and generate report cards</p>
+        <h4>Select report &amp; class</h4>
+        <p>Choose a report and a class to see the students and print their reports</p>
       </div>
     `;
     }
 
     async function loadStatus() {
       try {
-        const response = await fetch(`/report-cards/status?exam_id=${currentExamId}&class_id=${currentClassId}`);
+        const response = await fetch(isTermMode()
+          ? `/report-cards/term/status?term_id=${termId()}&class_id=${currentClassId}`
+          : `/report-cards/status?exam_id=${currentExamId}&class_id=${currentClassId}`);
         const data = await response.json();
 
         if (data.success) {
@@ -1266,7 +1330,7 @@
               <button class="sp-button sp-quiet sp-sm" onclick="previewReport(${s.id}, '${s.first_name || ''}', '${s.surname || ''}', '${s.student_code || ''}')" title="Quick Preview">
                 <i class='bx bx-show'></i>
               </button>
-              <a href="/report-cards/preview?exam_id=${currentExamId}&student_id=${s.id}" class="sp-button sp-quiet sp-sm" title="Full Preview" target="_blank">
+              <a href="${reportUrl('preview', s.id)}" class="sp-button sp-quiet sp-sm" title="Full Preview" target="_blank">
                 <i class='bx bx-link-external'></i>
               </a>
               <button class="sp-button sp-go sp-sm" onclick="downloadReport(${s.id})" title="Download PDF">
@@ -1312,8 +1376,7 @@
       iframe.style.display = 'none';
 
       // Load the report in iframe
-      const url = `/report-cards/stream?exam_id=${currentExamId}&student_id=${studentId}`;
-      iframe.src = url;
+      iframe.src = reportUrl('stream', studentId);
 
       iframe.onload = function() {
         loading.style.display = 'none';
@@ -1331,8 +1394,7 @@
 
     function openInNewTab() {
       if (currentStudentId) {
-        const url = `/report-cards/stream?exam_id=${currentExamId}&student_id=${currentStudentId}`;
-        window.open(url, '_blank');
+        window.open(reportUrl('stream', currentStudentId), '_blank');
       }
     }
 
@@ -1343,7 +1405,7 @@
     }
 
     function downloadReport(studentId) {
-      window.location.href = `/report-cards/download?exam_id=${currentExamId}&student_id=${studentId}`;
+      window.location.href = reportUrl('download', studentId);
     }
 
     function bulkPrint() {
@@ -1351,7 +1413,9 @@
         return;
       }
 
-      window.location.href = `/report-cards/bulk?exam_id=${currentExamId}&class_id=${currentClassId}`;
+      window.location.href = isTermMode()
+        ? `/report-cards/term/bulk?term_id=${termId()}&class_id=${currentClassId}`
+        : `/report-cards/bulk?exam_id=${currentExamId}&class_id=${currentClassId}`;
     }
 
     // Close modal on overlay click

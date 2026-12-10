@@ -680,6 +680,11 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::get('/stream', [ReportCardController::class, 'stream'])->name('stream');
     Route::get('/bulk', [ReportCardController::class, 'generateBulk'])->name('bulk');
     Route::get('/status', [ReportCardController::class, 'classStatus'])->name('status');
+    Route::get('/term', [ReportCardController::class, 'termPreview'])->name('term.preview');
+    Route::get('/term/stream', [ReportCardController::class, 'termPdf'])->name('term.stream');
+    Route::get('/term/download', [ReportCardController::class, 'termPdf'])->name('term.download');
+    Route::get('/term/bulk', [ReportCardController::class, 'termBulk'])->name('term.bulk');
+    Route::get('/term/status', [ReportCardController::class, 'termStatus'])->name('term.status');
   });
 
   // ==================================================================

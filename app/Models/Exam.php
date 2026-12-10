@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\SafeDateCast;
 use App\Casts\SafeDateTimeCast;
 use App\Models\Scopes\SchoolScope;
+use App\Services\exams\AssessmentRules;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,9 +19,13 @@ class Exam extends Model
   use HasFactory;
 
   /**
-   * Exam Types
+   * Exam types (key => label). The levels each one applies to live in
+   * App\Services\exams\AssessmentRules.
    */
   public const TYPES = [
+    'activity_of_integration' => 'Activity of integration',
+    'project_work' => 'Project work',
+    'term_assessment' => 'End-of-term assessment',
     'bot' => 'Beginning of Term',
     'mid_term' => 'Mid-Term',
     'eot' => 'End of Term',
@@ -52,20 +57,6 @@ class Exam extends Model
     'marking' => '#8b5cf6',
     'completed' => '#10b981',
     'results_released' => '#059669',
-  ];
-  /**
-   * Type Icons for UI
-   */
-  public const TYPE_ICONS = [
-    'bot' => 'bx-play-circle',
-    'mid_term' => 'bx-time-five',
-    'eot' => 'bx-stop-circle',
-    'mock' => 'bx-test-tube',
-    'ple' => 'bx-medal',
-    'uce' => 'bx-award',
-    'uace' => 'bx-trophy',
-    'assessment' => 'bx-clipboard',
-    'other' => 'bx-file',
   ];
   protected $fillable = [
     'school_id',
@@ -105,7 +96,11 @@ class Exam extends Model
    */
   public static function generateCode(string $type, string $academicYear, int $schoolId): string
   {
-    $prefix = strtoupper(substr($type, 0, 3));
+    $prefix = [
+      'activity_of_integration' => 'AOI',
+      'project_work' => 'PRJ',
+      'term_assessment' => 'ETA',
+    ][$type] ?? strtoupper(substr($type, 0, 3));
     $yearSuffix = substr($academicYear, -4);
 
     $count = self::withoutGlobalScope(SchoolScope::class)
@@ -227,7 +222,7 @@ class Exam extends Model
 
   public function getTypeIconAttribute(): string
   {
-    return self::TYPE_ICONS[$this->type] ?? 'bx-file';
+    return AssessmentRules::icon($this->type);
   }
 
   public function getStatusLabelAttribute(): string

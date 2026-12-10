@@ -1,0 +1,155 @@
+{{-- One learner's O-level term report. Tables only, so dompdf lays it out like the browser. --}}
+@php
+  $fmt = fn($v, $d = 0) => $v === null ? '—' : number_format($v, $d);
+  $name = trim(($student->first_name ?? '') . ' ' . ($student->other_names ?? '') . ' ' . ($student->surname ?? ''));
+@endphp
+<div class="tr-page">
+  <table class="tr-head">
+    <tr>
+      @if ($school->logo && \Illuminate\Support\Facades\Storage::disk('public')->exists($school->logo))
+        <td class="tr-head-logo">
+          @include('_partials.school-logo', ['school' => $school, 'embed' => $pdf, 'size' => 62, 'class' => ''])
+        </td>
+      @endif
+      <td class="tr-head-text">
+        <div class="tr-school">{{ $school->name }}</div>
+        @if ($school->motto)<div class="tr-motto">{{ $school->motto }}</div>@endif
+        <div class="tr-contacts">
+          {{ collect([$school->address, $school->phone, $school->email])
+              ->filter(fn($v) => filled($v) && strtoupper(trim($v)) !== 'N/A')
+              ->implode('  ·  ') }}
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="tr-title">
+    <span>Term report</span>
+    <small>Lower secondary · competence-based curriculum</small>
+  </div>
+
+  <table class="tr-info">
+    <tr>
+      <th>Learner</th><td>{{ $name }}</td>
+      <th>Learner no.</th><td>{{ $student->student_code ?? '—' }}</td>
+    </tr>
+    <tr>
+      <th>Class</th><td>{{ $class?->name_level ?? $class?->name ?? '—' }}</td>
+      <th>Term</th><td>{{ $termLabel }}</td>
+    </tr>
+  </table>
+
+  @if (empty($subjects))
+    <p class="tr-empty">No assessment scores have been entered for this learner this term.</p>
+  @else
+    <table class="tr-results">
+      <thead>
+        <tr>
+          <th class="tr-l">Subject</th>
+          <th>Continuous<br>assessment</th>
+          @if ($projectsDue)<th>Project<br>work</th>@endif
+          <th>End-of-term<br>assessment</th>
+          <th>Score<br><span class="tr-unit">/100</span></th>
+          <th>Level</th>
+          <th class="tr-l">Achievement</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach ($subjects as $s)
+          <tr>
+            <td class="tr-l tr-subject">{{ $s['name'] }}</td>
+            <td>
+              {{ $fmt($s['ca_pct']) }}{{ $s['ca_pct'] !== null ? '%' : '' }}
+              @if ($s['ca_count'] > 0)<div class="tr-sub">{{ $s['ca_count'] }} {{ \Illuminate\Support\Str::plural('activity', $s['ca_count']) }}</div>@endif
+            </td>
+            @if ($projectsDue)
+              <td>
+                @if ($s['project'])
+                  {{ $fmt($s['project']['pct']) }}%
+                @else
+                  <span class="tr-missing">Missing</span>
+                @endif
+              </td>
+            @endif
+            <td>{{ $fmt($s['exam_pct']) }}{{ $s['exam_pct'] !== null ? '%' : '' }}</td>
+            <td class="tr-score">{{ $fmt($s['final']) }}</td>
+            <td><span class="tr-level" style="background: {{ $s['level']['color'] }};">{{ $s['level']['grade'] }}</span></td>
+            <td class="tr-l">
+              <strong>{{ $s['level']['label'] }}</strong>
+              @if ($s['comment'])<div class="tr-comment">“{{ $s['comment'] }}”</div>@endif
+            </td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table>
+
+    <p class="tr-note">
+      @if ($blended)
+        Score = {{ $fmt($weights['ca_pct']) }}% continuous assessment{{ $projectsDue ? ' (activities and project work)' : '' }}
+        + {{ $fmt($weights['exam_pct']) }}% end-of-term assessment.
+        Subjects without an end-of-term score use continuous assessment alone.
+      @else
+        No end-of-term assessment this term, so each score is the learner's continuous assessment.
+      @endif
+      This report shows levels of achievement, not positions.
+    </p>
+
+    @if ($missingProjects)
+      <p class="tr-alert">
+        <strong>Project work still needed:</strong> {{ implode(', ', $missingProjects) }}.
+        At UCE a learner with no project score in a subject gets Result 2 (no certificate).
+      </p>
+    @endif
+
+    <table class="tr-split">
+      <tr>
+        <td class="tr-split-l">
+          <div class="tr-h">Levels this term</div>
+          <table class="tr-counts">
+            <tr>
+              @foreach ($levelCounts as $grade => $count)
+                <td><span class="tr-count-g">{{ $grade }}</span><span class="tr-count-n">{{ $count }}</span></td>
+              @endforeach
+            </tr>
+          </table>
+          @if ($pieces)
+            <div class="tr-h tr-h-gap">Assessments counted</div>
+            <ul class="tr-pieces">
+              @foreach ($pieces as $p)
+                <li>{{ $p['name'] }} <span>· {{ $p['kind'] }}</span></li>
+              @endforeach
+            </ul>
+          @endif
+        </td>
+        <td class="tr-split-r">
+          <div class="tr-h">What the levels mean</div>
+          <table class="tr-key">
+            @foreach ($levels as $l)
+              <tr>
+                <td class="tr-key-g"><span class="tr-level" style="background: {{ $l['color'] }};">{{ $l['grade'] }}</span></td>
+                <td><strong>{{ $l['label'] }}</strong> <span class="tr-range">{{ $fmt($l['min']) }}+</span>
+                  @if ($l['descriptor'])<div class="tr-sub">{{ $l['descriptor'] }}</div>@endif
+                </td>
+              </tr>
+            @endforeach
+          </table>
+        </td>
+      </tr>
+    </table>
+  @endif
+
+  <table class="tr-remarks">
+    <tr>
+      <th>Class teacher's comment</th>
+      <td>{{ $classTeacherRemarks }}</td>
+      <td class="tr-sign">Signature</td>
+    </tr>
+    <tr>
+      <th>Head teacher's comment</th>
+      <td>{{ $headTeacherRemarks }}</td>
+      <td class="tr-sign">Signature &amp; stamp</td>
+    </tr>
+  </table>
+
+  <div class="tr-foot">Printed {{ $generatedAt->format('j M Y') }}</div>
+</div>

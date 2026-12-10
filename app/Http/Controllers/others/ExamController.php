@@ -9,6 +9,7 @@ use App\Models\GradingScale;
 use App\Models\School;
 use App\Models\Subject;
 use App\Models\Term;
+use App\Services\exams\AssessmentRules;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -126,10 +127,10 @@ class ExamController extends Controller
     }
 
     // Get all exam types with their applicable education levels
-    $allExamTypes = $this->getExamTypesWithLevels();
+    $allExamTypes = AssessmentRules::forForm();
 
     // Filter exam types for this school (for display)
-    $examTypes = $this->getExamTypesForSchool($schoolEducationLevels);
+    $examTypes = AssessmentRules::forSchool($schoolEducationLevels);
     $examStatuses = Exam::STATUSES;
 
     // School info for display
@@ -213,83 +214,44 @@ class ExamController extends Controller
   }
 
   /**
-   * Get exam types with their applicable education levels
-   */
-  private function getExamTypesWithLevels(): array
-  {
-    return [
-      'bot' => [
-        'label' => 'Beginning of Term',
-        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
-      ],
-      'mid_term' => [
-        'label' => 'Mid-Term',
-        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
-      ],
-      'eot' => [
-        'label' => 'End of Term',
-        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
-      ],
-      'assessment' => [
-        'label' => 'Continuous Assessment',
-        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
-      ],
-      'mock' => [
-        'label' => 'Mock Exam',
-        'levels' => ['o_level', 'a_level'],
-      ],
-      'ple' => [
-        'label' => 'PLE (Primary Leaving)',
-        'levels' => ['primary'],
-      ],
-      'uce' => [
-        'label' => 'UCE (O-Level National)',
-        'levels' => ['o_level'],
-      ],
-      'uace' => [
-        'label' => 'UACE (A-Level National)',
-        'levels' => ['a_level'],
-      ],
-      'other' => [
-        'label' => 'Other',
-        'levels' => ['nursery', 'primary', 'o_level', 'a_level'],
-      ],
-    ];
-  }
-
-  /**
-   * Get exam types applicable for school's education levels
-   */
-  private function getExamTypesForSchool(array $educationLevels): array
-  {
-    $allTypes = $this->getExamTypesWithLevels();
-    $filteredTypes = [];
-
-    foreach ($allTypes as $key => $typeData) {
-      // Include type if any of its levels match the school's levels
-      if (array_intersect($typeData['levels'], $educationLevels)) {
-        $filteredTypes[$key] = $typeData['label'];
-      }
-    }
-
-    return $filteredTypes;
-  }
-
-  /**
    * Map class level to education level
    */
   private function getEducationLevelForClassLevel(int $level): string
   {
-    if ($level >= 1 && $level <= 3) {
-      return 'nursery';
-    } elseif ($level >= 4 && $level <= 10) {
-      return 'primary';
-    } elseif ($level >= 11 && $level <= 14) {
-      return 'o_level';
-    } elseif ($level >= 15 && $level <= 16) {
-      return 'a_level';
+    return AssessmentRules::levelForClassLevel($level) ?? 'primary';
+  }
+
+  /**
+   * Check the exam type against the level's assessment rules and each chosen
+   * class (e.g. no beginning-of-term exams for S1–S4, project work only in
+   * S3–S4). Returns a message when something doesn't fit.
+   */
+  private function typeRuleProblem(array $validated, int $schoolId): ?string
+  {
+    $type = $validated['type'];
+    $level = $validated['education_level'];
+    $label = AssessmentRules::label($type);
+
+    if ($level === 'all' && !AssessmentRules::typesForLevel('all')) {
+      return 'Levels assess differently (O-level uses competence-based assessment), so set up each level\'s exam separately.';
     }
-    return 'primary'; // Default fallback
+
+    if (!AssessmentRules::allows($level, $type)) {
+      $levelLabel = Subject::EDUCATION_LEVELS[$level] ?? $level;
+      return "{$label} isn't used for {$levelLabel}. Pick one of: "
+        . implode(', ', array_map([AssessmentRules::class, 'label'], AssessmentRules::typesForLevel($level))) . '.';
+    }
+
+    $classes = Classes::where('school_id', $schoolId)
+      ->whereIn('id', $validated['class_ids'] ?? [])
+      ->get(['id', 'name', 'level']);
+
+    $misfits = $classes->filter(fn($c) => !AssessmentRules::allowsForClass((int) $c->level, $type));
+    if ($misfits->isNotEmpty()) {
+      return "{$label} doesn't apply to " . $misfits->pluck('name')->implode(', ') . '.';
+    }
+
+    return null;
   }
 
   /**
@@ -298,6 +260,7 @@ class ExamController extends Controller
   public function show(Exam $exam): JsonResponse
   {
     $exam->load(['term', 'classes', 'subjects', 'gradingScale']);
+    $exam->append('type_label');
 
     return response()->json([
       'success' => true,
@@ -342,6 +305,10 @@ class ExamController extends Controller
         'success' => false,
         'message' => 'End date must be after or equal to start date'
       ], 422);
+    }
+
+    if ($problem = $this->typeRuleProblem($validated, (int) $schoolId)) {
+      return response()->json(['success' => false, 'message' => $problem], 422);
     }
 
     try {
@@ -475,6 +442,10 @@ class ExamController extends Controller
         'success' => false,
         'message' => 'End date must be after or equal to start date'
       ], 422);
+    }
+
+    if ($problem = $this->typeRuleProblem($validated, (int) $exam->school_id)) {
+      return response()->json(['success' => false, 'message' => $problem], 422);
     }
 
     try {
@@ -618,7 +589,11 @@ class ExamController extends Controller
 
       $newExam = $exam->replicate();
       $newExam->name = $exam->name . ' (Copy)';
-      $newExam->code = Exam::generateCode($exam->type, $exam->academic_year, $exam->school_id);
+      // A copy of an exam type the level no longer uses becomes its replacement.
+      if (!AssessmentRules::allows($exam->education_level, $exam->type)) {
+        $newExam->type = AssessmentRules::REPLACED[$exam->education_level][$exam->type] ?? $exam->type;
+      }
+      $newExam->code = Exam::generateCode($newExam->type, $exam->academic_year, $exam->school_id);
       $newExam->status = 'draft';
       $newExam->is_published = false;
       $newExam->published_at = null;

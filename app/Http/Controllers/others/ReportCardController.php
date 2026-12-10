@@ -10,6 +10,7 @@ use App\Models\ResultSummary;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\Term;
+use App\Services\exams\OLevelTermReport;
 use App\Services\subjects\EnrolmentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
@@ -30,11 +31,15 @@ class ReportCardController extends Controller
   {
     $schoolId = Auth::user()->school_id;
 
+    // O-level reports by term (competence-based), so its single exams aren't listed here.
     $exams = Exam::where('school_id', $schoolId)
       ->where('is_active', true)
-      ->with('term:id,type')
+      ->where('education_level', '!=', 'o_level')
+      ->with('term:id,type,academic_year')
       ->orderBy('start_date', 'desc')
       ->get();
+
+    $oLevelTerms = app(OLevelTermReport::class)->termsWithAssessments((int) $schoolId);
 
     $classes = Classes::where('school_id', $schoolId)
       ->where('active', true)
@@ -47,7 +52,7 @@ class ReportCardController extends Controller
       ->where('is_current', true)
       ->first();
 
-    return view('content.report-cards.index', compact('exams', 'classes', 'currentTerm'));
+    return view('content.report-cards.index', compact('exams', 'classes', 'currentTerm', 'oLevelTerms'));
   }
 
   /**
@@ -651,5 +656,106 @@ HTML;
     if ($score >= 50) return 'Fair';
     if ($score >= 40) return 'Pass';
     return 'Needs Work';
+  }
+
+  // ==========================================
+  // O-LEVEL TERM REPORT (competence-based)
+  // ==========================================
+
+  /** Screen view of one learner's O-level term report. */
+  public function termPreview(Request $request, OLevelTermReport $reports)
+  {
+    $data = $request->validate([
+      'term_id' => 'required|integer',
+      'student_id' => 'required|integer',
+    ]);
+
+    return view('content.report-cards.term-report', [
+      'reports' => [$reports->build((int) Auth::user()->school_id, (int) $data['term_id'], (int) $data['student_id'])],
+      'pdf' => false,
+      'downloadUrl' => route('report-cards.term.download', $data),
+    ]);
+  }
+
+  /** PDF of one learner's term report, inline or as a download. */
+  public function termPdf(Request $request, OLevelTermReport $reports)
+  {
+    $data = $request->validate([
+      'term_id' => 'required|integer',
+      'student_id' => 'required|integer',
+    ]);
+
+    $report = $reports->build((int) Auth::user()->school_id, (int) $data['term_id'], (int) $data['student_id']);
+    $pdf = Pdf::loadView('content.report-cards.term-report', ['reports' => [$report], 'pdf' => true])
+      ->setPaper('A4', 'portrait');
+
+    $filename = sprintf(
+      'Term_Report_%s_%s.pdf',
+      str_replace(' ', '_', trim($report['student']->first_name . ' ' . $report['student']->surname)),
+      str_replace(' ', '_', $report['termLabel'])
+    );
+
+    return $request->routeIs('report-cards.term.download') ? $pdf->download($filename) : $pdf->stream($filename);
+  }
+
+  /** One PDF with the term report of every learner in a class who has scores. */
+  public function termBulk(Request $request, OLevelTermReport $reports)
+  {
+    $data = $request->validate([
+      'term_id' => 'required|integer',
+      'class_id' => 'required|integer',
+    ]);
+
+    $schoolId = (int) Auth::user()->school_id;
+    $class = Classes::where('school_id', $schoolId)->findOrFail($data['class_id']);
+    $all = $reports->buildForClass($schoolId, (int) $data['term_id'], (int) $class->id);
+
+    if (!$all) {
+      return response()->json(['error' => 'No assessment scores for this class this term'], 404);
+    }
+
+    $pdf = Pdf::loadView('content.report-cards.term-report', ['reports' => $all, 'pdf' => true])
+      ->setPaper('A4', 'portrait');
+
+    return $pdf->download(sprintf(
+      'Term_Reports_%s_%s.pdf',
+      str_replace(' ', '_', $class->name),
+      str_replace(' ', '_', $all[0]['termLabel'])
+    ));
+  }
+
+  /** How many learners in a class have O-level scores this term. */
+  public function termStatus(Request $request, OLevelTermReport $reports): JsonResponse
+  {
+    $data = $request->validate([
+      'term_id' => 'required|integer',
+      'class_id' => 'required|integer',
+    ]);
+
+    $schoolId = (int) Auth::user()->school_id;
+    $examIds = $reports->examsFor($schoolId, (int) $data['term_id'])->pluck('id');
+
+    // Learners in the class now (scores keep the class they were entered under).
+    $studentIds = Student::where('class_id', $data['class_id'])
+      ->where('school_id', $schoolId)
+      ->where('deactivated', false)
+      ->pluck('id');
+    $totalStudents = $studentIds->count();
+
+    $scored = Result::where('school_id', $schoolId)
+      ->whereIn('exam_id', $examIds)
+      ->whereIn('student_id', $studentIds);
+
+    $withScores = (clone $scored)->distinct()->count('student_id');
+    $subjects = (clone $scored)->distinct()->count('subject_id');
+
+    return response()->json([
+      'success' => true,
+      'total_students' => $totalStudents,
+      'students_with_results' => $withScores,
+      'subjects_entered' => $subjects,
+      'completion_percentage' => $totalStudents > 0 ? round($withScores / $totalStudents * 100) : 0,
+      'is_ready' => $withScores > 0,
+    ]);
   }
 }
