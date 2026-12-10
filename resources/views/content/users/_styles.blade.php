@@ -66,7 +66,7 @@
   .usr-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .usr-status.is-active { background: var(--jnl-success-soft); color: var(--jnl-success); }
   .usr-status.is-invited { background: var(--jnl-primary-soft); color: var(--jnl-primary); }
-  .usr-status.is-expired, .usr-status.is-pending { background: var(--jnl-warning-soft); color: var(--jnl-warning); }
+  .usr-status.is-expired, .usr-status.is-pending, .usr-status.is-unused { background: var(--jnl-warning-soft); color: var(--jnl-warning); }
   .usr-status.is-deactivated { background: var(--jnl-void-soft); color: var(--jnl-void); }
   .usr-status-note { font-size: .74rem; color: var(--jnl-text-3); margin-top: .25rem; white-space: nowrap; }
 

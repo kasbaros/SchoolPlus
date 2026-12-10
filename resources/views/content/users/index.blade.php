@@ -135,10 +135,13 @@
                         : ['expired', 'Link expired', 'Sent ' . $link->created_at->format('j M')];
                 } elseif (!$user->email_verified_at) {
                     $state = ['pending', 'Not set up', 'Email not confirmed'];
+                } elseif ($user->hasNeverSignedIn()) {
+                    $state = ['unused', 'Never signed in', 'Send a link if they can’t get in'];
                 } else {
                     $state = ['active', 'Active', null];
                 }
-                $canResend = in_array($state[0], ['invited', 'expired', 'pending'], true);
+                $canResend = in_array($state[0], ['invited', 'expired', 'pending', 'unused'], true);
+                $firstLink = in_array($state[0], ['pending', 'unused'], true);
                 $schoolRoleIds = $user->roles->where('school_id', auth()->user()->school_id)->pluck('id')->values();
                 $legacy = $user->role && $user->roles->isEmpty() ? $legacyLabel($user->role) : null;
                 $isLegacyAdmin = in_array($user->role, ['admin', 'super-admin'], true);
@@ -189,9 +192,9 @@
                       @can('invite users')
                         <form action="{{ route('users.resendSetup', $user) }}" method="POST">
                           @csrf
-                          <button type="submit" class="jnl-btn jnl-btn-sm" title="Email {{ $user->name }} a new set-up link" aria-label="{{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend set-up link' }} to {{ $user->name }}">
+                          <button type="submit" class="jnl-btn jnl-btn-sm" title="Email {{ $user->name }} a new set-up link" aria-label="{{ $firstLink ? 'Send set-up link' : 'Resend set-up link' }} to {{ $user->name }}">
                             <i class="bx bx-envelope" aria-hidden="true"></i>
-                            <span class="usr-resend-label">{{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend link' }}</span>
+                            <span class="usr-resend-label">{{ $firstLink ? 'Send set-up link' : 'Resend link' }}</span>
                           </button>
                         </form>
                       @endcan
@@ -208,7 +211,7 @@
                             <li class="usr-menu-resend">
                               <form action="{{ route('users.resendSetup', $user) }}" method="POST">
                                 @csrf
-                                <button type="submit" class="dropdown-item"><i class="bx bx-envelope" aria-hidden="true"></i> {{ $state[0] === 'pending' ? 'Send set-up link' : 'Resend link' }}</button>
+                                <button type="submit" class="dropdown-item"><i class="bx bx-envelope" aria-hidden="true"></i> {{ $firstLink ? 'Send set-up link' : 'Resend link' }}</button>
                               </form>
                             </li>
                           @endcan

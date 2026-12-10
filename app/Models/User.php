@@ -413,6 +413,12 @@ class User extends Authenticatable implements MustVerifyEmail
     return null;
   }
 
+  /** Never got past the sign-in page: no recorded login and no activity. */
+  public function hasNeverSignedIn(): bool
+  {
+    return !$this->last_active_at && (int) $this->login_count === 0;
+  }
+
   public function isTeacher(): bool
   {
     return $this->is_teacher;

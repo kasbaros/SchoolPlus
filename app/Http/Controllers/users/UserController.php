@@ -165,8 +165,10 @@ class UserController extends Controller
     }
 
     $hasOpenLink = Invitation::where('email', $user->email)->whereNull('accepted_at')->exists();
-    if ($user->email_verified_at && !$hasOpenLink) {
-      return back()->with('info', "{$user->name} has already set up their account. They can use “Forgot password” on the sign-in page.");
+    // A set-up link replaces the password, so only for people who have never signed in
+    // (including accounts from the old flow, whose password nobody ever saw).
+    if ($user->email_verified_at && !$hasOpenLink && !$user->hasNeverSignedIn()) {
+      return back()->with('info', "{$user->name} has signed in before. If they've forgotten their password, they can use “Forgot password” on the sign-in page.");
     }
 
     $link = $this->accounts->sendSetupLink($user);
