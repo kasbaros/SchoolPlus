@@ -54,6 +54,8 @@
     .tr-topics th { width: 24%; color: #1f2430; }
     .tr-topic b { color: {{ $ink }}; }
     .tr-dot { color: #b0b5bf; }
+    .tr-project th, .tr-project td { padding: 4px 6px; border-bottom: 1px solid #eef0f3; text-align: left; vertical-align: top; font-size: 9.5px; }
+    .tr-project th { width: 13%; color: #555b66; font-weight: normal; }
     .tr-note { color: #555b66; font-size: 9px; margin: 6px 0 0; }
     .tr-alert { margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid #b42318; background: #fef3f2; color: #7a271a; font-size: 9.5px; }
     .tr-empty { padding: 24px; text-align: center; color: #6b7280; border: 1px dashed #d0d4db; margin-top: 12px; }

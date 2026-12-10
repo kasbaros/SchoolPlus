@@ -39,7 +39,9 @@ class AssessmentRules
   public const LEVEL_TYPES = [
     'nursery' => ['bot', 'mid_term', 'eot', 'assessment', 'other'],
     'primary' => ['bot', 'mid_term', 'eot', 'assessment', 'mock', 'ple', 'other'],
-    'o_level' => ['activity_of_integration', 'project_work', 'term_assessment', 'mock', 'uce'],
+    // Project work is one integrated project per learner, tracked on the
+    // Projects page rather than as an exam per subject.
+    'o_level' => ['activity_of_integration', 'term_assessment', 'mock', 'uce'],
     'a_level' => ['bot', 'mid_term', 'eot', 'assessment', 'mock', 'uace', 'other'],
   ];
 
@@ -49,7 +51,6 @@ class AssessmentRules
    */
   public const CLASS_LIMITS = [
     'o_level' => [
-      'project_work' => [13, 14],
       'mock' => [14],
       'uce' => [14],
     ],
@@ -71,6 +72,7 @@ class AssessmentRules
       'assessment' => 'activity_of_integration',
       'eot' => 'term_assessment',
       'other' => 'activity_of_integration',
+      'project_work' => 'activity_of_integration',
     ],
   ];
 

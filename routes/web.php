@@ -48,6 +48,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   ReportController,
   ResultController,
   TopicScoreController,
+  ProjectController,
   SubjectCombinationController,
   StudentSubjectController,
   SubjectController};
@@ -654,6 +655,13 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   });
 
   // ==================================================================
+  // UCE PROJECTS (S3–S4 integrated project)
+  Route::prefix('projects')->name('projects.')->group(function () {
+    Route::get('/', [ProjectController::class, 'index'])->name('index');
+    Route::post('/learner/{student}', [ProjectController::class, 'save'])->name('save');
+    Route::post('/class/{class}/theme', [ProjectController::class, 'setTheme'])->name('theme');
+  });
+
   // O-LEVEL TOPIC SCORES (competence-based continuous assessment)
   Route::prefix('topic-scores')->name('topic-scores.')->group(function () {
     Route::get('/', [TopicScoreController::class, 'index'])->name('index');

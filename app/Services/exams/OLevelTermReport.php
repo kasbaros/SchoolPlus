@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * The O-level (lower secondary, competence-based) term report.
  *
  * For each subject it combines the term's continuous assessment (activities
- * of integration, plus project work in S3–S4) with the school's end-of-term
+ * of integration and topic scores) with the school's end-of-term
  * assessment, using the 20/80 weights in config/assessment.php, and gives an
  * achievement level A–E with its descriptor. Without an end-of-term
  * assessment the level comes from continuous assessment alone. There are no
@@ -205,8 +205,6 @@ class OLevelTermReport
         ] : null,
         'ca_pct' => $caPct,
         'ca_points' => $caPct !== null && $examPct !== null ? $caPct * $weights['ca'] : null,
-        'project' => $project ? end($project) : null,
-        'project_missing' => $projectsDue && !$project,
         'exam_pct' => $examPct,
         'exam_points' => $caPct !== null && $examPct !== null ? $examPct * $weights['exam'] : null,
         'final' => round($final, 1),
@@ -246,7 +244,12 @@ class OLevelTermReport
       'weights' => $weights,
       'blended' => $blended,
       'projectsDue' => $projectsDue,
-      'missingProjects' => collect($subjects)->where('project_missing', true)->pluck('name')->all(),
+      'project' => $projectsDue
+        ? app(ProjectService::class)->forStudent((int) $school->id, (int) $student->id, $classLevel, (string) $term->academic_year)
+        : null,
+      'projectPhases' => config('assessment.o_level.project.phases'),
+      'projectLevels' => config('assessment.o_level.project.levels'),
+      'projectStages' => config('assessment.o_level.project.stages'),
       'pieces' => $exams->filter(fn($e) => $results->contains('exam_id', $e->id))
         ->map(fn($e) => ['name' => $e->name, 'kind' => AssessmentRules::label($e->type), 'date' => $e->end_date])
         ->values()->all(),

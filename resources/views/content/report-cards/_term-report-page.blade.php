@@ -47,7 +47,6 @@
         <tr>
           <th class="tr-l">Subject</th>
           <th>Continuous<br>assessment</th>
-          @if ($projectsDue)<th>Project<br>work</th>@endif
           <th>End-of-term<br>assessment</th>
           <th>Score<br><span class="tr-unit">/100</span></th>
           <th>Level</th>
@@ -63,15 +62,6 @@
               @if ($s['topics'])<div class="tr-sub">Topics {{ number_format($s['topics']['average'], 1) }}/3 · {{ $s['topics']['band'] }}</div>@endif
               @if ($s['ca_count'] > 0)<div class="tr-sub">{{ $s['ca_count'] }} {{ \Illuminate\Support\Str::plural('activity', $s['ca_count']) }}</div>@endif
             </td>
-            @if ($projectsDue)
-              <td>
-                @if ($s['project'])
-                  {{ $fmt($s['project']['pct']) }}%
-                @else
-                  <span class="tr-missing">Missing</span>
-                @endif
-              </td>
-            @endif
             <td>{{ $fmt($s['exam_pct']) }}{{ $s['exam_pct'] !== null ? '%' : '' }}</td>
             <td class="tr-score">{{ $fmt($s['final']) }}</td>
             <td><span class="tr-level" style="background: {{ $s['level']['color'] }};">{{ $s['level']['grade'] }}</span></td>
@@ -86,7 +76,7 @@
 
     <p class="tr-note">
       @if ($blended)
-        Score = {{ $fmt($weights['ca_pct']) }}% continuous assessment{{ $projectsDue ? ' (activities and project work)' : '' }}
+        Score = {{ $fmt($weights['ca_pct']) }}% continuous assessment (topic scores and activities of integration)
         + {{ $fmt($weights['exam_pct']) }}% end-of-term assessment.
         Subjects without an end-of-term score use continuous assessment alone.
       @else
@@ -112,12 +102,6 @@
       </table>
     @endif
 
-    @if ($missingProjects)
-      <p class="tr-alert">
-        <strong>Project work still needed:</strong> {{ implode(', ', $missingProjects) }}.
-        At UCE a learner with no project score in a subject gets Result 2 (no certificate).
-      </p>
-    @endif
 
     <table class="tr-split">
       <tr>
@@ -154,6 +138,38 @@
         </td>
       </tr>
     </table>
+  @endif
+
+  @if ($projectsDue)
+    <div class="tr-h tr-h-gap">UCE project</div>
+    @if ($project && ($project->title || $project->achievement !== null))
+      <table class="tr-project">
+        <tr>
+          <th>Title</th>
+          <td>{{ $project->title ?: '—' }}@if ($project->group_name) <span class="tr-range">· group {{ $project->group_name }}</span>@endif
+            @if ($project->theme)<div class="tr-sub">Theme: {{ $project->theme }}</div>@endif
+          </td>
+          <th>Achievement</th>
+          <td class="tr-score">{{ $project->achievement !== null ? $fmt((float) $project->achievement) . '%' : '—' }}</td>
+        </tr>
+        <tr>
+          <th>Phases</th>
+          <td colspan="3">
+            @foreach ($projectPhases as $key => $label)
+              @php $v = $project->phase_scores[$key] ?? null; @endphp
+              <span class="tr-topic">{{ $label }} <b>{{ $v ? $v . ' ' . ($projectLevels[$v] ?? '') : 'not yet' }}</b></span>@if (!$loop->last)<span class="tr-dot"> · </span>@endif
+            @endforeach
+            <span class="tr-range"> — {{ $projectStages[$project->stage] ?? $project->stage }}</span>
+          </td>
+        </tr>
+      </table>
+    @endif
+    @if (!$project || $project->achievement === null)
+      <p class="tr-alert">
+        <strong>No project score yet.</strong>
+        UNEB reports the project separately and does not grade a UCE candidate without one.
+      </p>
+    @endif
   @endif
 
   <table class="tr-remarks">

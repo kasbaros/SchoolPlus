@@ -29,5 +29,32 @@ return [
       ['min' => 1.5, 'label' => 'Moderate'],
       ['min' => 0, 'label' => 'Basic'],
     ],
+
+    /*
+     * The UCE project: one integrated project per learner across S3 and S4,
+     * on UNEB's theme for the cohort. Each phase is scored on NCDC's four
+     * rubric levels; achievement = total / (phases × 4). UNEB's own project
+     * checklist scale isn't published, so adjust these when it is.
+     */
+    'project' => [
+      'phases' => [
+        'planning' => 'Identification, planning and design',
+        'implementation' => 'Implementation',
+        'report' => 'Report and presentation',
+      ],
+      'levels' => [
+        4 => 'Thorough',
+        3 => 'Satisfactory',
+        2 => 'Limited',
+        1 => 'Minimal',
+      ],
+      'stages' => [
+        'not_started' => 'Not started',
+        'planning' => 'Planning',
+        'implementation' => 'Under way',
+        'report' => 'Writing up',
+        'assessed' => 'Assessed',
+      ],
+    ],
   ],
 ];

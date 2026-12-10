@@ -1501,7 +1501,6 @@
     // What each kind of assessment means, shown under the type picker.
     const typeHelp = {
       activity_of_integration: 'Scored through the term; counts towards the 20% school-based assessment.',
-      project_work: 'S3 and S4 only. Every subject needs a project score or the learner gets Result 2 at UCE.',
       term_assessment: 'The school\'s own end-of-term or end-of-year assessment.',
       mock: 'Practice for the national exam; candidate classes only.',
       uce: 'UNEB end-of-cycle exam (S4).',
@@ -1518,7 +1517,7 @@
       const help = document.getElementById('examTypeHelp');
       if (help) {
         help.textContent = typeHelp[type] || (level === 'o_level'
-          ? 'O-level uses activities of integration, project work and an end-of-term assessment.'
+          ? 'O-level uses activities of integration and an end-of-term assessment. Project work is tracked on the Projects page.'
           : 'Type of examination');
       }
       document.querySelectorAll('#classesContainer input[type="checkbox"]').forEach(cb => {
