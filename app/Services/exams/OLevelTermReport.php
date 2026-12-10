@@ -8,6 +8,7 @@ use App\Models\Result;
 use App\Models\ResultSummary;
 use App\Models\School;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\Term;
 use App\Services\subjects\EnrolmentService;
 use Illuminate\Support\Collection;
@@ -66,7 +67,9 @@ class OLevelTermReport
       ->whereIn('type', $kinds)
       ->whereNotNull('term_id')
       ->distinct()
-      ->pluck('term_id');
+      ->pluck('term_id')
+      ->merge(\App\Models\TopicScore::withoutGlobalScopes()->where('school_id', $schoolId)->distinct()->pluck('term_id'))
+      ->unique();
 
     return Term::withoutGlobalScopes()
       ->where('school_id', $schoolId)
@@ -98,7 +101,9 @@ class OLevelTermReport
       ->where('school_id', $schoolId)
       ->whereIn('exam_id', $exams->pluck('id'))
       ->distinct()
-      ->pluck('student_id');
+      ->pluck('student_id')
+      ->merge(\App\Models\TopicScore::withoutGlobalScopes()->where('school_id', $schoolId)->where('term_id', $termId)->distinct()->pluck('student_id'))
+      ->unique();
 
     return Student::withoutGlobalScopes()
       ->with('class')
@@ -132,11 +137,22 @@ class OLevelTermReport
     $map = $enrol->subjectMap((int) $school->id, [$student->id], (string) ($term->academic_year ?: $enrol->currentYear((int) $school->id)));
     $results = $results->filter(fn($r) => $r->subject && EnrolmentService::takes($map, $student->id, (int) $r->subject_id));
 
+    // Topic-by-topic scores (1–3) for the term, by subject.
+    $topicScores = app(TopicScoreService::class)->termSummary((int) $school->id, (int) $term->id, [$student->id])[$student->id] ?? [];
+    $topicScores = array_filter($topicScores, fn($v, $sid) => EnrolmentService::takes($map, $student->id, (int) $sid), ARRAY_FILTER_USE_BOTH);
+
+    $subjectModels = Subject::withoutGlobalScopes()
+      ->whereIn('id', $results->pluck('subject_id')->merge(array_keys($topicScores))->unique())
+      ->get()
+      ->keyBy('id');
+    $resultsBySubject = $results->groupBy('subject_id');
+
     $examById = $exams->keyBy('id');
     $subjects = [];
 
-    foreach ($results->groupBy('subject_id') as $subjectResults) {
-      $subject = $subjectResults->first()->subject;
+    foreach ($subjectModels as $subjectId => $subject) {
+      $subjectResults = $resultsBySubject[$subjectId] ?? collect();
+      $topics = $topicScores[$subjectId] ?? null;
       $ca = [];
       $project = [];
       $examPiece = null;
@@ -159,7 +175,9 @@ class OLevelTermReport
         }
       }
 
-      $caPieces = array_merge($ca, $project);
+      // The topic average counts as one continuous assessment piece (average / 3).
+      $topicPiece = $topics ? [['exam' => 'Topic scores', 'pct' => $topics['average'] / 3 * 100]] : [];
+      $caPieces = array_merge($topicPiece, $ca, $project);
       $caPct = $caPieces ? array_sum(array_column($caPieces, 'pct')) / count($caPieces) : null;
       $examPct = $examPiece['pct'] ?? null;
 
@@ -179,6 +197,12 @@ class OLevelTermReport
         'code' => $subject->code,
         'compulsory' => ($subject->category ?? '') === 'compulsory',
         'ca_count' => count($ca),
+        'topics' => $topics ? [
+          'average' => round($topics['average'], 1),
+          'band' => AssessmentRules::topicBand($topics['average']),
+          'count' => $topics['count'],
+          'list' => $topics['topics'],
+        ] : null,
         'ca_pct' => $caPct,
         'ca_points' => $caPct !== null && $examPct !== null ? $caPct * $weights['ca'] : null,
         'project' => $project ? end($project) : null,

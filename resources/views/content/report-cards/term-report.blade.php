@@ -49,6 +49,11 @@
     .tr-comment { color: #444a55; font-style: italic; font-size: 9px; }
     .tr-missing { color: #b42318; font-weight: bold; font-size: 9px; }
 
+    .tr-topics { margin-top: 2px; }
+    .tr-topics th, .tr-topics td { padding: 3px 4px; border-bottom: 1px solid #eef0f3; text-align: left; vertical-align: top; font-size: 9px; }
+    .tr-topics th { width: 24%; color: #1f2430; }
+    .tr-topic b { color: {{ $ink }}; }
+    .tr-dot { color: #b0b5bf; }
     .tr-note { color: #555b66; font-size: 9px; margin: 6px 0 0; }
     .tr-alert { margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid #b42318; background: #fef3f2; color: #7a271a; font-size: 9.5px; }
     .tr-empty { padding: 24px; text-align: center; color: #6b7280; border: 1px dashed #d0d4db; margin-top: 12px; }

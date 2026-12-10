@@ -60,6 +60,7 @@
             <td class="tr-l tr-subject">{{ $s['name'] }}</td>
             <td>
               {{ $fmt($s['ca_pct']) }}{{ $s['ca_pct'] !== null ? '%' : '' }}
+              @if ($s['topics'])<div class="tr-sub">Topics {{ number_format($s['topics']['average'], 1) }}/3 · {{ $s['topics']['band'] }}</div>@endif
               @if ($s['ca_count'] > 0)<div class="tr-sub">{{ $s['ca_count'] }} {{ \Illuminate\Support\Str::plural('activity', $s['ca_count']) }}</div>@endif
             </td>
             @if ($projectsDue)
@@ -93,6 +94,23 @@
       @endif
       This report shows levels of achievement, not positions.
     </p>
+
+    @php $withTopics = collect($subjects)->filter(fn($s) => $s['topics']); @endphp
+    @if ($withTopics->isNotEmpty())
+      <div class="tr-h tr-h-gap">Topic scores <span class="tr-range">(1 Basic · 2 Moderate · 3 Outstanding)</span></div>
+      <table class="tr-topics">
+        @foreach ($withTopics as $s)
+          <tr>
+            <th>{{ $s['name'] }}</th>
+            <td>
+              @foreach ($s['topics']['list'] as $t)
+                <span class="tr-topic">{{ $t['name'] }} <b>{{ $t['score'] }}</b></span>@if (!$loop->last)<span class="tr-dot"> · </span>@endif
+              @endforeach
+            </td>
+          </tr>
+        @endforeach
+      </table>
+    @endif
 
     @if ($missingProjects)
       <p class="tr-alert">

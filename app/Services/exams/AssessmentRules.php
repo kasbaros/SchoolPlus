@@ -185,4 +185,31 @@ class AssessmentRules
     $sum = $ca + $exam ?: 100;
     return ['ca' => $ca / $sum, 'exam' => $exam / $sum, 'ca_pct' => $ca, 'exam_pct' => $exam];
   }
+
+  /** What a 1–3 topic score means. */
+  public static function topicLabel(?int $score): ?string
+  {
+    return config('assessment.o_level.topic_scores')[$score] ?? null;
+  }
+
+  /** The band a topic average falls in (Basic / Moderate / Outstanding). */
+  public static function topicBand(?float $average): ?string
+  {
+    if ($average === null) {
+      return null;
+    }
+    foreach (config('assessment.o_level.topic_bands', []) as $band) {
+      if (round($average, 2) >= $band['min']) {
+        return $band['label'];
+      }
+    }
+    return null;
+  }
+
+  /** 1, 2 or 3 from a term's type ("1st Term", "2nd", ...). */
+  public static function termNumber(?string $termType): int
+  {
+    preg_match('/[1-3]/', (string) $termType, $m);
+    return (int) ($m[0] ?? 1);
+  }
 }

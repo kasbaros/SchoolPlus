@@ -907,6 +907,10 @@
 
   <x-sp.page-header eyebrow="Academics" title="Results Hub" lede="Enter marks, view summaries and generate report cards">
     <x-slot:actions>
+        <a href="{{ route('topic-scores.index') }}" class="sp-button sp-quiet">
+        <i class='bx bx-list-check'></i>
+        Topic scores (O-level)
+        </a>
         <a href="{{ route('exams.index') }}" class="sp-button sp-quiet">
         <i class='bx bx-calendar'></i>
         Manage Exams

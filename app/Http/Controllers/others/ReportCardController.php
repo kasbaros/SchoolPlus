@@ -746,8 +746,17 @@ HTML;
       ->whereIn('exam_id', $examIds)
       ->whereIn('student_id', $studentIds);
 
-    $withScores = (clone $scored)->distinct()->count('student_id');
-    $subjects = (clone $scored)->distinct()->count('subject_id');
+    $topicRows = \App\Models\TopicScore::withoutGlobalScopes()
+      ->from('topic_scores as ts')
+      ->join('assessment_topics as t', 't.id', '=', 'ts.topic_id')
+      ->where('ts.school_id', $schoolId)
+      ->where('ts.term_id', $data['term_id'])
+      ->whereIn('ts.student_id', $studentIds);
+
+    $withScores = (clone $scored)->distinct()->pluck('student_id')
+      ->merge((clone $topicRows)->distinct()->pluck('ts.student_id'))->unique()->count();
+    $subjects = (clone $scored)->distinct()->pluck('subject_id')
+      ->merge((clone $topicRows)->distinct()->pluck('t.subject_id'))->unique()->count();
 
     return response()->json([
       'success' => true,

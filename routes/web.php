@@ -47,6 +47,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   ReportCardController,
   ReportController,
   ResultController,
+  TopicScoreController,
   SubjectCombinationController,
   StudentSubjectController,
   SubjectController};
@@ -653,6 +654,15 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   });
 
   // ==================================================================
+  // O-LEVEL TOPIC SCORES (competence-based continuous assessment)
+  Route::prefix('topic-scores')->name('topic-scores.')->group(function () {
+    Route::get('/', [TopicScoreController::class, 'index'])->name('index');
+    Route::post('/topics', [TopicScoreController::class, 'storeTopics'])->name('topics.store');
+    Route::put('/topics/{topic}', [TopicScoreController::class, 'renameTopic'])->name('topics.rename');
+    Route::delete('/topics/{topic}', [TopicScoreController::class, 'destroyTopic'])->name('topics.destroy');
+    Route::post('/score', [TopicScoreController::class, 'saveScore'])->name('score');
+  });
+
   // RESULTS / MARKS ENTRY MODULE (Academic)
   // ==================================================================
   Route::prefix('results')->name('results.')->group(function () {

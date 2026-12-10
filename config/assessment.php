@@ -12,5 +12,22 @@ return [
   'o_level' => [
     'ca_weight' => (float) env('O_LEVEL_CA_WEIGHT', 20),
     'exam_weight' => (float) env('O_LEVEL_EXAM_WEIGHT', 80),
+
+    /*
+     * Topic-by-topic scores (continuous assessment). Teachers score each
+     * learner 1, 2 or 3 per topic. A subject's topic average sits in a band
+     * (from 'min' up); on the term report it counts as average / 3 × 100%,
+     * alongside activities of integration and project work.
+     */
+    'topic_scores' => [
+      1 => 'Basic',
+      2 => 'Moderate',
+      3 => 'Outstanding',
+    ],
+    'topic_bands' => [
+      ['min' => 2.5, 'label' => 'Outstanding'],
+      ['min' => 1.5, 'label' => 'Moderate'],
+      ['min' => 0, 'label' => 'Basic'],
+    ],
   ],
 ];
