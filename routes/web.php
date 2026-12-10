@@ -851,6 +851,15 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::get('/journal', [\App\Http\Controllers\accounting\JournalController::class, 'index'])->name('journal');
     Route::get('/trial-balance', [\App\Http\Controllers\accounting\LedgerController::class, 'trialBalance'])->name('trial-balance');
     Route::get('/ledger', [\App\Http\Controllers\accounting\LedgerController::class, 'ledger'])->name('ledger');
+    Route::get('/ledger/export', [\App\Http\Controllers\accounting\LedgerController::class, 'export'])->name('ledger.export');
+    Route::get('/ledger/lines', [\App\Http\Controllers\accounting\LedgerController::class, 'lines'])->name('ledger.lines');
+    Route::get('/setup', [\App\Http\Controllers\accounting\GlSetupController::class, 'show'])->name('gl-setup');
+    Route::middleware('can:manage accounting')->group(function () {
+      Route::post('/setup/start', [\App\Http\Controllers\accounting\GlSetupController::class, 'start'])->name('gl-setup.start');
+      Route::post('/setup/preview', [\App\Http\Controllers\accounting\GlSetupController::class, 'preview'])->name('gl-setup.preview');
+      Route::put('/setup/accounts', [\App\Http\Controllers\accounting\GlSetupController::class, 'updateAccounts'])->name('gl-setup.accounts');
+      Route::post('/setup/post-now', [\App\Http\Controllers\accounting\GlSetupController::class, 'postNow'])->name('gl-setup.post-now');
+    });
     Route::middleware('can:manage fee structures')->group(function () {
       Route::get('/journal/create', [\App\Http\Controllers\accounting\JournalController::class, 'create'])->name('journal.create');
       Route::post('/journal', [\App\Http\Controllers\accounting\JournalController::class, 'store'])->name('journal.store');

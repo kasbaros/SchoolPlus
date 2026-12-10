@@ -967,6 +967,11 @@ class FeesController extends Controller
 
         // Batch insert statements
         StudentStatement::insert($statements);
+        // insert() skips model events, so post the new lines to the ledger here.
+        $gl = app(\App\Services\accounting\GlPostingService::class);
+        StudentStatement::withoutGlobalScopes()->where('student_id', $fees->student_id)
+          ->whereIn('reference', array_column($statements, 'reference'))->where('created_at', '>=', now()->subMinute())
+          ->get()->each(fn ($line) => $gl->postQuietly($line));
 
         // insert() skips model events, so record the adjustment here.
         \App\Services\audit\AuditTrail::record('fee-adjustments', 'applied', 'applied a fee adjustment', $student, [

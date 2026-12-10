@@ -127,7 +127,7 @@
       "submenu": [
         { "url": "/accounting/cash-receipts", "name": "Cash Receipts Book", "slug": "accounting.cash-receipts", "permission": "view fees" },
         { "url": "/accounting/journal", "name": "Journal", "slug": "accounting.journal", "permission": "view fees" },
-        { "url": "/accounting/ledger", "name": "Account Ledger", "slug": "accounting.ledger", "permission": "view fees" },
+        { "url": "/accounting/ledger", "name": "General Ledger", "slug": "accounting.ledger", "permission": "view fees" },
         { "url": "/accounting/trial-balance", "name": "Trial Balance", "slug": "accounting.trial-balance", "permission": "view fees" }
       ]
     },
@@ -172,13 +172,22 @@
     {
       "name": "Fees setup",
       "icon": "menu-icon tf-icons bx bxs-wallet-alt",
-      "slug": ["feesStructures", "fees.structure-sync", "accounting.chart-of-accounts", "financial-aid.programs"],
-      "hint": "Structures, sync, accounts, aid programs",
+      "slug": ["feesStructures", "fees.structure-sync", "financial-aid.programs"],
+      "hint": "Structures, sync, aid programs",
       "submenu": [
         { "url": "/feesStructures", "name": "Fee Structures", "slug": "feesStructures" },
         { "url": "/fees/structure-sync", "name": "Sync Fees", "slug": "fees.structure-sync", "permission": "manage fees", "role": "admin|setup_assistant" },
-        { "url": "/accounting/chart-of-accounts", "name": "Chart of Accounts", "slug": "accounting.chart-of-accounts", "permission": "view fees" },
         { "url": "/financial-aid/programs", "name": "Aid Programs", "slug": "financial-aid.programs", "permission": "manage fee structures" }
+      ]
+    },
+    {
+      "name": "Accounting setup",
+      "icon": "menu-icon tf-icons bx bx-cog",
+      "slug": ["accounting.chart-of-accounts", "accounting.gl-setup"],
+      "hint": "Accounts, posting fees to the books",
+      "submenu": [
+        { "url": "/accounting/chart-of-accounts", "name": "Chart of Accounts", "slug": "accounting.chart-of-accounts", "permission": "view fees" },
+        { "url": "/accounting/setup", "name": "Ledger Setup", "slug": "accounting.gl-setup", "permission": "view fees" }
       ]
     },
     {

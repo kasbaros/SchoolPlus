@@ -228,7 +228,8 @@ class JournalService
       ->withCount('lines');
 
     if (!empty($f['status'])) $q->where('status', $f['status']);
-    if (!empty($f['source'])) $q->where('source_type', $f['source']);
+    if (($f['source'] ?? null) === 'not_fees') $q->where('source_type', '!=', GlPostingService::SOURCE);
+    elseif (!empty($f['source'])) $q->where('source_type', $f['source']);
     if (!empty($f['from'])) $q->whereDate('entry_date', '>=', $f['from']);
     if (!empty($f['to'])) $q->whereDate('entry_date', '<=', $f['to']);
     if (!empty($f['account_id'])) {

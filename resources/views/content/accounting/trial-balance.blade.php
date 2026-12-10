@@ -27,6 +27,11 @@
     .tb-flag { font-size: .68rem; font-weight: 600; padding: .05rem .4rem; border-radius: 999px; background: var(--jnl-surface-2); color: var(--jnl-text-3); white-space: nowrap; }
     .tb-flag.is-contra { background: var(--jnl-warning-soft); color: var(--jnl-warning); }
     .tb-asof { font-size: .82rem; color: var(--jnl-text-3); }
+    .tb-check { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; margin-bottom: 1rem; border-radius: 12px; font-size: .86rem; text-decoration: none; }
+    .tb-check i { font-size: 1.25rem; }
+    .tb-check.is-ok { background: var(--jnl-success-soft); color: var(--jnl-success); }
+    .tb-check.is-bad { background: var(--jnl-danger-soft); color: var(--jnl-danger); }
+    .tb-check:hover { filter: brightness(.97); }
 
     @media (max-width: 767.98px) {
       .tb-table th.c-amt, .tb-table td.c-amt { width: auto; }
@@ -124,6 +129,20 @@
         </span>
       </div>
     </section>
+
+    @if (!empty($glCheck))
+      @php $glDiff = abs($glCheck['difference']); @endphp
+      <a href="{{ route('accounting.gl-setup') }}" class="tb-check {{ $glDiff < 1 ? 'is-ok' : 'is-bad' }}">
+        <i class="bx {{ $glDiff < 1 ? 'bx-check-circle' : 'bx-error-circle' }}" aria-hidden="true"></i>
+        <span>
+          @if ($glDiff < 1)
+            <b>Student balances agree with the ledger</b> (UGX {{ $fmt($glCheck['students']) }} owed, net of credits){{ $glCheck['pending'] ? ' · ' . $glCheck['pending'] . ' fee ' . \Illuminate\Support\Str::plural('line', $glCheck['pending']) . ' waiting to post' : '' }}.
+          @else
+            <b>Student balances and the ledger differ by UGX {{ $fmt($glDiff) }}.</b> Open ledger setup to see why.
+          @endif
+        </span>
+      </a>
+    @endif
 
     <div class="jnl-card">
       @if (empty($tb['groups']))

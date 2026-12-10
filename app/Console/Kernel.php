@@ -82,6 +82,9 @@ class Kernel extends ConsoleKernel
    */
   protected function schedule(Schedule $schedule): void
   {
+    // General ledger catch-up: posts any fee line the automatic posting missed.
+    $schedule->command('gl:post-fees')->dailyAt('02:30')->withoutOverlapping()->runInBackground();
+
     // =====================================================================
     // TERM MANAGEMENT SCHEDULER - PRIMARY (1:00 AM Daily)
     // =====================================================================

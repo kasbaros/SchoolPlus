@@ -28,6 +28,7 @@ class ChartOfAccountsService
     ]],
     ['2000', 'Accounts payable', 'liability', 'Bills owed to suppliers.'],
     ['2100', 'Student prepayments', 'liability', 'Fees paid ahead of billing, carried to the next term.'],
+    ['2150', 'Sponsor funds held', 'liability', 'Money received from sponsors and not yet given to students as aid.'],
     ['2200', 'Accrued expenses', 'liability', 'Costs incurred and not yet paid.'],
     ['2300', 'PAYE and NSSF payable', 'liability', 'Staff tax and social security held for remittance.'],
     ['2400', 'Loans', 'liability', 'Borrowing from banks or Saccos.'],

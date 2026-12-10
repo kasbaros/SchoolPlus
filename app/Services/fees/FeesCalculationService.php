@@ -1749,7 +1749,15 @@ class FeesCalculationService
       ->where('reference', 'like', 'EXCESS_USED_%')
       ->sum('amount');
 
-    $totalPaid = $termPayments + $preTermPayments + $excessUsed;
+    // Financial aid counts as money received (its AID-… line is a credit), so a reversed
+    // award (REV-AID-… debit) takes that amount back off what has been received.
+    $aidReversed = (float) StudentStatement::where('student_id', $student->id)
+      ->where('term_id', $term->id)
+      ->where('transaction_type', 'debit')
+      ->where('reference', 'like', 'REV-AID-%')
+      ->sum('amount');
+
+    $totalPaid = $termPayments + $preTermPayments + $excessUsed - $aidReversed;
 
     // Calculate Total Billed: Previous Balance + Current Term Fees + Adjustments.
     $staticTotalAmount = $carriedForward + $baseTermFees + $netAdjustments;

@@ -19,7 +19,7 @@ class JournalEntry extends Model
     'manual' => 'Manual entry',
     'reversal' => 'Reversal',
     'opening' => 'Opening balances',
-    'student_statement' => 'Student ledger',
+    'student_statement' => 'From fees',
   ];
 
   protected $fillable = [

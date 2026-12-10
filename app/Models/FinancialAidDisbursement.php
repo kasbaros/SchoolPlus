@@ -259,7 +259,9 @@ class FinancialAidDisbursement extends Model
       $reversalStatement = StudentStatement::create([
         'school_id' => $this->school_id,
         'student_id' => $this->student_id,
-        'term_id' => $this->term_id,
+        // Into the current term: a finished term's balance has already been carried
+        // forward, so a reversal written there would never reach what the student owes.
+        'term_id' => Term::withoutGlobalScopes()->where('school_id', $this->school_id)->where('is_current', 1)->value('id') ?? $this->term_id,
         'transaction_date' => now()->toDateString(),
         'transaction_type' => 'debit',
         'category' => 'adjustment',

@@ -241,7 +241,10 @@ class FinancialAidService
       return null;
     }
 
-    return $this->applyAid($aid, $preview['term'], $user, $preview['amount'], null, $notes ?: 'Applied to the current term when the award became active');
+    $disbursement = $this->applyAid($aid, $preview['term'], $user, $preview['amount'], null, $notes ?: 'Applied to the current term when the award became active');
+    $this->refreshStudentBalance((int) $aid->student_id, (int) $aid->school_id);
+
+    return $disbursement;
   }
 
   /**
@@ -913,6 +916,22 @@ class FinancialAidService
       throw new RuntimeException("This disbursement has already been reversed.");
     }
 
-    return $disbursement->reverse($user, $reason);
+    $done = $disbursement->reverse($user, $reason);
+    $this->refreshStudentBalance((int) $disbursement->student_id, (int) $disbursement->school_id);
+
+    return $done;
+  }
+
+  /**
+   * Recalculate the student's current term so the headline balance (and the
+   * fees row) include the aid just applied or reversed.
+   */
+  private function refreshStudentBalance(int $studentId, int $schoolId): void
+  {
+    $term = $this->currentTermFor($schoolId);
+    $student = Student::withoutGlobalScopes()->find($studentId);
+    if ($term && $student) {
+      app(\App\Services\fees\FeesCalculationService::class)->calculateTermFees($student, $term);
+    }
   }
 }

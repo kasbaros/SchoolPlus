@@ -305,6 +305,9 @@ class BulkFeeAdjustmentController extends Controller
         'term_id' => $currentTerm->id,
       ]);
 
+      // Raw insert skips model events, so post it to the ledger here.
+      app(\App\Services\accounting\GlPostingService::class)->postQuietly(StudentStatement::withoutGlobalScopes()->find($statementId));
+
       Log::info('Bulk fees adjustment statement created', [
         'statement_id' => $statementId,
         'student_id' => $studentId,
@@ -770,6 +773,9 @@ class BulkFeeAdjustmentController extends Controller
         'updated_at' => now(),
         'term_id' => $currentTermId,
       ]);
+
+      // Raw insert skips model events, so post it to the ledger here.
+      app(\App\Services\accounting\GlPostingService::class)->postQuietly(StudentStatement::withoutGlobalScopes()->find($statementId));
 
       Log::info('Custom bulk adjustment statement created', [
         'statement_id' => $statementId,

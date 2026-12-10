@@ -34,7 +34,8 @@ class JournalController extends Controller
 
     $filters = [
       'status' => isset(JournalEntry::STATUSES[$request->input('status')]) ? $request->input('status') : null,
-      'source' => isset(JournalEntry::SOURCES[$request->input('source')]) ? $request->input('source') : null,
+      // Fee entries (one per statement line) are many, so by default the list shows everything else.
+      'source' => ($src = (string) $request->input('source', 'not_fees')) === 'not_fees' || isset(JournalEntry::SOURCES[$src]) ? $src : null,
       'from' => $date($request->input('from')),
       'to' => $date($request->input('to')),
       'account_id' => $request->filled('account_id') ? (int) $request->input('account_id') : null,

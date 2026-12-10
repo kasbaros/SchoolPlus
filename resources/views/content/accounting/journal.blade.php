@@ -174,7 +174,8 @@
       <div class="jnl-field">
         <label for="jnl-source">Source</label>
         <select id="jnl-source" name="source" class="jnl-input">
-          <option value="">All</option>
+          <option value="not_fees" @selected($filters['source'] === 'not_fees')>All except fee entries</option>
+          <option value="all" @selected($filters['source'] === null)>All</option>
           @foreach ($sources as $k => $label)
             <option value="{{ $k }}" @selected($filters['source'] === $k)>{{ $label }}</option>
           @endforeach

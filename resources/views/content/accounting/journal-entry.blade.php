@@ -98,7 +98,7 @@
           <button type="submit" class="sp-button sp-danger"><i class="bx bx-trash"></i> Delete</button>
         </form>
         <a href="{{ route('accounting.journal.edit', $entry->id) }}" class="sp-button sp-quiet"><i class="bx bx-edit-alt"></i> Edit</a>
-        <form method="POST" action="{{ route('accounting.journal.post', $entry->id) }}" class="jnl-delete-form" data-sp-confirm="Posted entries are locked and can only be reversed." data-sp-confirm-level="strong" data-sp-confirm-title="Post {{ $entry->entry_no }} to the ledger?" data-sp-confirm-button="Post entry" data-sp-confirm-summary='@json([["Entry", $entry->entry_no], ["Debits", "UGX " . number_format($debits)], ["Credits", "UGX " . number_format($credits)]])'>
+        <form method="POST" action="{{ route('accounting.journal.post', $entry->id) }}" class="jnl-delete-form" data-sp-confirm="Posted entries are locked and can only be reversed." data-sp-confirm-level="strong" data-sp-confirm-title="Post {{ $entry->entry_no }} to the ledger?" data-sp-confirm-button="Post entry" data-sp-confirm-summary="{{ json_encode([['Entry', $entry->entry_no], ['Debits', 'UGX ' . number_format($debits)], ['Credits', 'UGX ' . number_format($credits)]]) }}">
           @csrf
           <button type="submit" class="sp-button sp-go" @disabled(round($debits, 2) !== round($credits, 2) || $debits <= 0)><i class="bx bx-check-shield"></i> Post entry</button>
         </form>

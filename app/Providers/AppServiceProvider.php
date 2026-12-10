@@ -48,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
   public function boot(): void
   {
     Paginator::useBootstrap();
+    // Fee lines post themselves to the general ledger once a school has started its books.
+    \App\Models\StudentStatement::created(fn ($line) => app(\App\Services\accounting\GlPostingService::class)->postQuietly($line));
+    \App\Models\SponsorContribution::created(fn ($c) => app(\App\Services\accounting\GlPostingService::class)->postSponsorQuietly($c));
     Carbon::setLocale(config('app.locale'));
     date_default_timezone_set(config('app.timezone'));
     $this->app->make(ChannelManager::class)->extend('database', function ($app) {

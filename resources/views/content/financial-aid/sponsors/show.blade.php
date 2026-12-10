@@ -694,6 +694,16 @@
           <span>Disbursed: {{ $report['financial_summary']['disbursed']['formatted'] }}</span>
           <span>{{ $report['beneficiary_count'] }} beneficiaries</span>
         </div>
+        @php
+          $glRow = \App\Services\accounting\GlPostingService::available() && app(\App\Services\accounting\GlPostingService::class)->settings((int) $sponsor->school_id)?->enabled
+            ? collect(app(\App\Services\accounting\GlPostingService::class)->sponsorCheck((int) $sponsor->school_id))->firstWhere('id', $sponsor->id) : null;
+        @endphp
+        @if ($glRow)
+          <div class="d-flex justify-content-between mt-2 {{ abs($glRow['difference']) >= 1 ? 'text-danger fw-semibold' : 'text-muted' }}" style="font-size: 0.8rem;">
+            <span>Held in the books (2150): UGX {{ number_format($glRow['ledger']) }}</span>
+            <span>{{ abs($glRow['difference']) >= 1 ? 'Differs by ' . number_format($glRow['difference']) : 'Agrees' }}</span>
+          </div>
+        @endif
       </div>
     </div>
   </div>

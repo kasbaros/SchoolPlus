@@ -1,6 +1,6 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', ($account ?? null) ? $account->code.' '.$account->name.' - Ledger' : 'Account ledger - Accounting')
+@section('title', ($account ?? null) ? $account->code.' '.$account->name.' - Ledger' : 'General ledger - Accounting')
 
 @php
   $fmt = fn($n) => number_format((float) $n, 0);
@@ -27,6 +27,11 @@
     .ldg-pill.is-warn { background: var(--jnl-warning-soft); color: var(--jnl-warning); }
     .jnl-tag.is-rev { background: var(--jnl-void-soft); color: var(--jnl-void); }
 
+    @media (min-width: 768px) and (max-width: 1199.98px) {
+      .ldg-filters { grid-template-columns: 1fr 1fr 1fr 1fr; }
+      .ldg-filters .ldg-wide { grid-column: span 2; }
+      .ldg-filters .jnl-filter-actions { grid-column: 1 / -1; justify-content: flex-end; }
+    }
     @media (max-width: 767.98px) {
       .ldg-acct-links { margin-left: 0; width: 100%; }
       .ldg-acct-links .sp-button { flex: 1; }
@@ -38,11 +43,25 @@
 @endsection
 
 @section('content')
+@php
+  $glPeriod = fn() => array_filter(['term' => ($term ?? null)?->id, 'from' => ($term ?? null) ? null : ($from ?? null), 'to' => ($term ?? null) ? null : ($to ?? null)]);
+@endphp
 <div class="jnl sp-page jnl-hub">
-  <x-sp.page-header eyebrow="Accounting" title="Account ledger" lede="Every posted entry that touched one account, in date order, with the balance after each line.">
-    @if (!$notReady && $account)
+  <x-sp.page-header eyebrow="Accounting" title="{{ ($account ?? null) ? 'Account ledger' : 'General ledger' }}" lede="{{ ($account ?? null) ? 'Every posted entry that touched one account, in date order, with the balance after each line.' : 'Every account with its opening balance, what moved through it and its closing balance. Open an account to see its entries.' }}">
+    @if (!$notReady && ($account || ($all ?? false)))
     <x-slot:actions>
+      @if ($all ?? false)
+        <a href="{{ route('accounting.ledger.export', $glPeriod()) }}" class="sp-button sp-quiet"><i class="bx bx-spreadsheet" aria-hidden="true"></i> Excel</a>
+        @if ($full)
+          <a href="{{ route('accounting.ledger', ['account' => 'all'] + $glPeriod()) }}" class="sp-button sp-quiet"><i class="bx bx-arrow-back" aria-hidden="true"></i> Back to the ledger</a>
+          <button type="button" class="sp-button sp-quiet" id="ldgPrint"><i class="bx bx-printer" aria-hidden="true"></i> Print</button>
+        @else
+          <button type="button" class="sp-button sp-quiet" id="ldgPrint" title="Prints the accounts as you see them, with the open ones showing their entries"><i class="bx bx-printer" aria-hidden="true"></i> Print this view</button>
+          <a href="{{ route('accounting.ledger', ['account' => 'all', 'full' => 1, 'print' => 1] + $glPeriod()) }}" class="sp-button sp-quiet"><i class="bx bx-book-open" aria-hidden="true"></i> Print every line</a>
+        @endif
+      @else
       <button type="button" class="sp-button sp-quiet" id="ldgPrint"><i class="bx bx-printer" aria-hidden="true"></i> Print</button>
+      @endif
     </x-slot:actions>
     @endif
   </x-sp.page-header>
@@ -50,14 +69,16 @@
   @include('content.accounting._help', [
     'id' => 'ledger',
     'title' => 'How to read a ledger',
-    'intro' => 'A ledger is the full history of one account. Each line comes from a posted journal entry. A <b class="dr">debit</b> raises the balance of an asset or expense account and lowers the others; a <b class="cr">credit</b> does the opposite. The balance column is shown the way the account normally runs, so a minus sign means it has gone the unusual way, like an overdrawn bank account.',
+    'intro' => 'The general ledger lists every account; pick one to see its full history. A ledger is the full history of one account. Each line comes from a posted journal entry. A <b class="dr">debit</b> raises the balance of an asset or expense account and lowers the others; a <b class="cr">credit</b> does the opposite. The balance column is shown the way the account normally runs, so a minus sign means it has gone the unusual way, like an overdrawn bank account.',
     'terms' => [
       ['Opening balance', 'What the account held at the start of the chosen period, from everything posted before it.'],
       ['Movement', 'How much the balance changed during the period.'],
       ['Closing balance', 'Opening plus movement: the balance at the end of the period.'],
       ['Balance brought forward', 'The balance carried in from earlier lines, at the top of each page.'],
+      ['Balance trail', 'A small line showing how the account\'s balance moved through the period, from the opening on the left to the closing dot on the right.'],
     ],
     'steps' => [
+      ['See the whole ledger', ['Leave the account on <strong>All accounts</strong> and pick a term or dates.', 'Click an account to open its entries right there; click again to fold it away. <strong>Open all</strong> and <strong>Close all</strong> do every account at once.', 'Use <strong>Print every line</strong> for the full book on paper, or <strong>Excel</strong> to download it.']],
       ['Check an account for a term', ['Pick the account and the term, then click <strong>Show</strong>.', 'Compare the closing balance with your bank statement or cash count.', 'Click an entry number to see the whole entry it came from.']],
     ],
     'tip' => 'Drafts are never shown. A reversed entry and its reversal both appear, and they cancel each other out.',
@@ -70,11 +91,11 @@
       <p>Ledgers are built from journal entries. Once the migration <code>create_journal_tables</code> has run, account histories will appear here.</p>
     </div>
   @else
-    <form method="GET" action="{{ route('accounting.ledger') }}" class="jnl-card ldg-filters" role="search" aria-label="Choose an account and period">
+    <form method="GET" action="{{ route('accounting.ledger') }}" id="ldgFilters" class="jnl-card ldg-filters" role="search" aria-label="Choose an account and period">
       <div class="jnl-field ldg-wide">
         <label for="ldg-account">Account</label>
-        <select id="ldg-account" name="account" class="jnl-input" required>
-          <option value="">Choose an account…</option>
+        <select id="ldg-account" name="account" class="jnl-input">
+          <option value="all" @selected($all ?? false)>All accounts (general ledger)</option>
           @php $grouped = $accounts->groupBy('type'); @endphp
           @foreach (\App\Models\Account::TYPES as $type => $label)
             @if ($grouped->has($type))
@@ -112,7 +133,12 @@
       </div>
     </form>
 
-    @if (!$account)
+    @if ($full ?? false)
+      <input type="hidden" form="ldgFilters" name="full" value="1">
+    @endif
+    @if ($all ?? false)
+      @include('content.accounting._general-ledger')
+    @elseif (!$account)
       <div class="jnl-card jnl-empty">
         @if ($accounts->isEmpty())
           <div class="jnl-empty-icon"><i class="bx bx-sitemap"></i></div>
@@ -276,6 +302,9 @@
   });
   var ldgPrint = document.getElementById('ldgPrint');
   if (ldgPrint) ldgPrint.addEventListener('click', function () { window.print(); });
+  @if (($full ?? false) && request()->boolean('print'))
+    window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+  @endif
   // A term fills in its own dates, so editing a date switches back to custom.
   var ldgTerm = document.getElementById('ldg-term');
   ['ldg-from', 'ldg-to'].forEach(function (id) {
@@ -285,5 +314,149 @@
   // Switching account keeps the period and shows the new ledger straight away.
   var ldgAccount = document.getElementById('ldg-account');
   if (ldgAccount) ldgAccount.addEventListener('change', function () { if (ldgAccount.value) ldgAccount.form.submit(); });
+
+  // General ledger: accounts fold open in place and load their lines a page at a time.
+  (function () {
+    var gl = document.getElementById('gl');
+    if (!gl || !gl.querySelector('.gl-acc')) return;
+    var full = gl.dataset.full === '1';
+    var accs = Array.prototype.slice.call(gl.querySelectorAll('.gl-acc'));
+    var skeleton = '<div class="gll gll-skel" aria-hidden="true"><span class="gll-thread"></span><span class="gll-date"><span style="width:2.6rem"></span></span><span class="gll-desc"><span style="width:60%"></span></span><span class="gl-c-trail"></span><span class="gl-c-open"></span><span class="gl-c-dr"><span></span></span><span class="gl-c-cr"><span></span></span><span class="gll-amt"><span style="width:4rem"></span></span><span class="gll-bal"><span></span></span></div>';
+
+    function linesUrl(id, page) {
+      var u = new URL(gl.dataset.linesUrl, window.location.origin);
+      u.searchParams.set('account', id);
+      u.searchParams.set('page', page);
+      return u.toString();
+    }
+
+    function load(acc, page) {
+      var body = acc.querySelector('.gll-body');
+      var more = acc.querySelector('.gl-more');
+      var shown = acc.querySelector('.gl-shown');
+      acc.dataset.loading = '1';
+      if (page === 1) body.innerHTML = skeleton + skeleton + skeleton;
+      more.disabled = true;
+      fetch(linesUrl(acc.dataset.id, page), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          if (page === 1) body.innerHTML = '';
+          body.insertAdjacentHTML('beforeend', d.html);
+          acc.dataset.loaded = '1';
+          acc.dataset.next = d.next || '';
+          shown.textContent = d.total === 0 ? 'No entries in the period' : 'Showing ' + d.shown.toLocaleString() + ' of ' + d.total.toLocaleString() + (d.total === 1 ? ' line' : ' lines');
+          more.hidden = !d.next;
+          if (d.next) more.querySelector('span').textContent = 'Show the next ' + Math.min(50, d.total - d.shown).toLocaleString();
+          acc.querySelector('.gll-close').hidden = !!d.next;
+        })
+        .catch(function () {
+          if (page === 1) body.innerHTML = '';
+          shown.innerHTML = '<span class="gl-error"><i class="bx bx-error-circle"></i> Could not load the entries.</span>';
+          more.hidden = false;
+          more.querySelector('span').textContent = 'Try again';
+          acc.dataset.next = String(page);
+        })
+        .finally(function () { more.disabled = false; delete acc.dataset.loading; });
+    }
+
+    function setOpen(acc, open) {
+      acc.classList.toggle('is-open', open);
+      acc.querySelector('.gl-row').setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !acc.dataset.loaded && !acc.dataset.loading) load(acc, 1);
+    }
+
+    function remember() {
+      if (full) return;
+      var ids = accs.filter(function (a) { return a.classList.contains('is-open'); }).map(function (a) { return a.dataset.id; });
+      history.replaceState(null, '', window.location.pathname + window.location.search + (ids.length ? '#open=' + ids.join(',') : ''));
+    }
+
+    accs.forEach(function (acc) {
+      var row = acc.querySelector('.gl-row');
+      row.addEventListener('click', function () { setOpen(acc, !acc.classList.contains('is-open')); remember(); });
+      row.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+      });
+      acc.querySelector('.gl-more').addEventListener('click', function () { if (acc.dataset.next) load(acc, parseInt(acc.dataset.next, 10)); });
+    });
+
+    // A parent account folds the accounts under it.
+    var families = Array.prototype.slice.call(gl.querySelectorAll('.gl-family'));
+    families.forEach(function (fam) {
+      var row = fam.querySelector('.gl-parent-row');
+      function fold() { var shut = fam.classList.toggle('is-shut'); row.setAttribute('aria-expanded', shut ? 'false' : 'true'); }
+      row.addEventListener('click', fold);
+      row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fold(); } });
+    });
+    function unfold(fam) { if (fam.classList.contains('is-shut')) fam.querySelector('.gl-parent-row').click(); }
+
+    // Up and down arrows move between the rows you can see.
+    gl.addEventListener('keydown', function (e) {
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.classList.contains('gl-row')) return;
+      e.preventDefault();
+      var rows = Array.prototype.filter.call(gl.querySelectorAll('.gl-row'), function (r) { return r.offsetParent !== null; });
+      var i = rows.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+      if (rows[i]) rows[i].focus();
+    });
+
+    gl.querySelectorAll('.gl-type-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sec = btn.closest('.gl-type');
+        var shut = sec.classList.toggle('is-shut');
+        btn.setAttribute('aria-expanded', shut ? 'false' : 'true');
+      });
+    });
+
+    // Lines open their journal entry.
+    gl.addEventListener('click', function (e) {
+      var tr = e.target.closest('.gll[data-href]');
+      if (!tr || e.target.closest('a, button')) return;
+      if (window.getSelection && String(window.getSelection())) return;
+      window.location = tr.dataset.href;
+    });
+
+    function visible() { return accs.filter(function (a) { return !a.hidden; }); }
+    document.getElementById('glOpenAll').addEventListener('click', function () {
+      gl.querySelectorAll('.gl-type.is-shut .gl-type-btn').forEach(function (b) { b.click(); });
+      families.forEach(unfold);
+      visible().forEach(function (a) { setOpen(a, true); });
+      remember();
+    });
+    document.getElementById('glCloseAll').addEventListener('click', function () {
+      accs.forEach(function (a) { setOpen(a, false); });
+      remember();
+    });
+
+    // Find an account by name or code.
+    var find = document.getElementById('glFind');
+    var count = document.getElementById('glCount');
+    var countText = count.textContent;
+    find.addEventListener('input', function () {
+      var q = find.value.trim().toLowerCase();
+      var n = 0;
+      accs.forEach(function (a) { a.hidden = !!q && a.dataset.find.indexOf(q) === -1; });
+      // Finding a parent shows every account under it.
+      families.forEach(function (fam) {
+        if (q && fam.dataset.find.indexOf(q) !== -1) fam.querySelectorAll('.gl-acc').forEach(function (a) { a.hidden = false; });
+        fam.hidden = !fam.querySelector('.gl-acc:not([hidden])');
+        if (q && !fam.hidden) unfold(fam);
+      });
+      accs.forEach(function (a) { if (!a.hidden) n++; });
+      gl.querySelectorAll('.gl-type').forEach(function (sec) {
+        sec.hidden = !sec.querySelector('.gl-acc:not([hidden])');
+        if (q && !sec.hidden && sec.classList.contains('is-shut')) sec.querySelector('.gl-type-btn').click();
+      });
+      document.getElementById('glNone').hidden = n > 0;
+      count.textContent = q ? n + (n === 1 ? ' account matches' : ' accounts match') : countText;
+    });
+    find.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); var first = visible()[0]; if (first) { setOpen(first, true); remember(); first.querySelector('.gl-row').focus(); } }
+      if (e.key === 'Escape') { find.value = ''; find.dispatchEvent(new Event('input')); }
+    });
+
+    // Come back to the same accounts open, e.g. after looking at an entry.
+    var m = !full && window.location.hash.match(/^#open=([\d,]+)$/);
+    if (m) m[1].split(',').forEach(function (id) { var a = gl.querySelector('.gl-acc[data-id="' + id + '"]'); if (a) setOpen(a, true); });
+  })();
 </script>
 @endsection
