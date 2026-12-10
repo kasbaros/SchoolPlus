@@ -258,9 +258,18 @@ document.addEventListener('DOMContentLoaded', function () {
       var dAreas = words(dept.dataset.areas);
       tPicks.forEach(function (p) {
         var areas = words(p.dataset.areas);
+        var also = parse(p.dataset.also, []);
         p.dataset.member = members.indexOf(p.dataset.tid) !== -1 ? '1' : '0';
         p.dataset.label = (p.querySelector('.sp-pick-head > span') || {}).textContent || 'This teacher';
-        p.dataset.fit = dAreas.length && shares(dAreas, areas) ? '1' : '0';
+        var major = dAreas.length && shares(dAreas, areas);
+        // Not their major, but they also teach a subject that belongs here.
+        var side = !major && dAreas.length ? also.filter(function (x) { return shares(dAreas, x.a || []); }).map(function (x) { return x.n; }) : [];
+        p.dataset.fit = major || side.length ? '1' : '0';
+        var sub = p.querySelector('.sp-pick-head .sub');
+        if (sub) {
+          if (!sub.dataset.base) sub.dataset.base = sub.textContent;
+          sub.textContent = side.length ? sub.dataset.base + ' · also ' + side.join(', ') : sub.dataset.base;
+        }
         var home = areas.length ? tDepts.find(function (d) { return String(d.id) !== String(dept.dataset.id) && shares(d.areas || [], areas); }) : null;
         p.dataset.usual = home ? home.name : '';
       });

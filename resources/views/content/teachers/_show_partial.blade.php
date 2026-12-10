@@ -99,6 +99,7 @@
             <dt>Hired</dt><dd>@if ($hired){{ $hired->format('j F Y') }} <span class="sub">{{ $hired->diffForHumans(null, true) }} ago</span>@else<span class="none">Not recorded</span>@endif</dd>
             <dt>Qualification</dt><dd>{{ $teacher->qualification ?: '—' }}</dd>
             <dt>Main subject</dt><dd>{{ $teacher->subject_specialization ?: '—' }}</dd>
+            <dt>Also teaches</dt><dd>@if ($teacher->also_teaches){{ implode(', ', $teacher->also_teaches) }}@else<span class="none">Nothing else recorded</span>@endif</dd>
             <dt>On record since</dt><dd>{{ optional($teacher->created_at)->format('j M Y') ?: '—' }}</dd>
           </dl>
         </div>

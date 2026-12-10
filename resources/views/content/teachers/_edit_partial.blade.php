@@ -126,11 +126,13 @@
                 <input class="sp-ctl {{ $err('qualification') }}" id="edQual" name="qualification" value="{{ $val('qualification', $teacher->qualification) }}" required maxlength="255" placeholder="For example: Bachelor's degree" @error('qualification') aria-invalid="true" @enderror>
                 @error('qualification')<p class="sp-err">{{ $message }}</p>@enderror
               </div>
-              <div class="sp-fld full">
-                <label for="edSpec">Main subject <span class="req" aria-hidden="true">*</span></label>
-                <input class="sp-ctl {{ $err('subject_specialization') }}" id="edSpec" name="subject_specialization" value="{{ $val('subject_specialization', $teacher->subject_specialization) }}" required maxlength="255" placeholder="For example: Mathematics" @error('subject_specialization') aria-invalid="true" @enderror>
-                @error('subject_specialization')<p class="sp-err">{{ $message }}</p>@enderror
-              </div>
+              @include('content.teachers._subjects_fields', [
+                'px' => 'ed',
+                'main' => $val('subject_specialization', $teacher->subject_specialization),
+                'others' => $hasOld ? (array) old('other_subjects', []) : $teacher->also_teaches,
+                'required' => true,
+                'mainError' => $errors->first('subject_specialization') ?: null,
+              ])
               <div class="sp-fld">
                 <label for="edHire">Hire date <span class="req" aria-hidden="true">*</span></label>
                 <input type="date" class="sp-ctl {{ $err('hire_date') }}" id="edHire" name="hire_date" value="{{ $hireVal }}" required max="{{ now()->format('Y-m-d') }}" @error('hire_date') aria-invalid="true" @enderror>

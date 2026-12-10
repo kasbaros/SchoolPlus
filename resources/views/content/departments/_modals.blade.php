@@ -77,7 +77,7 @@
             <div class="sp-picks">
               @foreach ($pickTeachers as $t)
                 @php $tName = trim($t->first_name . ' ' . $t->last_name); @endphp
-                <div class="sp-pick" data-tid="{{ $t->id }}" data-areas="{{ implode(' ', $dptMatcher->areasOf($t->subject_specialization)) }}" data-spec="{{ $t->subject_specialization }}" data-search="{{ Str::lower($tName . ' ' . $t->subject_specialization) }}">
+                <div class="sp-pick" data-tid="{{ $t->id }}" data-areas="{{ implode(' ', $dptMatcher->areasOf($t->subject_specialization)) }}" data-also="{{ json_encode(collect($t->also_teaches)->map(fn ($n) => ['n' => $n, 'a' => $dptMatcher->areasOf($n)])->values()) }}" data-spec="{{ $t->subject_specialization }}" data-search="{{ Str::lower($tName . ' ' . $t->subject_specialization . ' ' . implode(' ', $t->also_teaches)) }}">
                   <label class="sp-pick-head">
                     <input type="checkbox" name="teachers[]" value="{{ $t->id }}">
                     <span>{{ $tName }}</span>

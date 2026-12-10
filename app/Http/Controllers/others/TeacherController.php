@@ -422,11 +422,14 @@ class TeacherController extends Controller
       'hire_date' => 'required|date',
       'qualification' => 'required|string|max:255',
       'subject_specialization' => 'required|string|max:255',
+      'other_subjects' => 'nullable|array|max:20',
+      'other_subjects.*' => 'nullable|string|max:100',
       'department_ids' => 'nullable|array',
       'department_ids.*' => 'exists:departments,id',
     ]);
 
     $validated['school_id'] = $teacher->school_id;
+    $validated['other_subjects'] = Teacher::cleanOtherSubjects($request->input('other_subjects', []), $validated['subject_specialization']);
 
     if ($request->hasFile('profile_photo')) {
       if ($teacher->profile_photo) {
@@ -486,6 +489,8 @@ class TeacherController extends Controller
         'hire_date' => 'nullable|date',
         'department_id' => 'nullable|exists:departments,id',
         'subject_specialization' => 'nullable|string|max:255',
+        'other_subjects' => 'nullable|array|max:20',
+        'other_subjects.*' => 'nullable|string|max:100',
         'qualification' => 'nullable|string|max:255',
         'status' => 'nullable|string',
         'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
@@ -493,6 +498,7 @@ class TeacherController extends Controller
       ]);
 
       $validated['school_id'] = auth()->user()->school_id;
+      $validated['other_subjects'] = Teacher::cleanOtherSubjects($request->input('other_subjects', []), $validated['subject_specialization'] ?? null);
 
       if ($request->hasFile('profile_photo')) {
         $profilePhoto = $request->file('profile_photo');

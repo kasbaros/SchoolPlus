@@ -219,7 +219,8 @@
                 <dt>Hired</dt>
                 <dd>@if ($hired){{ $hired->format('j M Y') }} <span class="sub">{{ $hired->diffForHumans(null, true) }}</span>@else<span class="none">Not recorded</span>@endif</dd>
                 <dt>Qualification</dt><dd>{{ $t->qualification ?: '—' }}</dd>
-                <dt>Teaches</dt><dd>{{ $t->subject_specialization ?: '—' }}</dd>
+                <dt>Main subject</dt><dd>{{ $t->subject_specialization ?: '—' }}</dd>
+                @if ($t->also_teaches)<dt>Also teaches</dt><dd>{{ implode(', ', $t->also_teaches) }}</dd>@endif
                 <dt>Gender</dt><dd>{{ ucfirst($t->gender ?? '—') }}</dd>
                 <dt>Born</dt>
                 <dd>@if ($dob){{ $dob->format('j M Y') }} <span class="sub">age {{ $dob->age }}</span>@else<span class="none">Not recorded</span>@endif</dd>
@@ -324,10 +325,13 @@
               @foreach (collect($qualifications ?? [])->flatten()->filter()->unique() as $q)<option value="{{ $q }}">@endforeach
             </datalist>
           </div>
-          <div class="sp-fld">
-            <label for="addSpec">Main subject <span class="opt">optional</span></label>
-            <input class="sp-ctl" id="addSpec" name="subject_specialization" value="{{ $addOpen ? old('subject_specialization') : '' }}" placeholder="For example: Mathematics">
-          </div>
+          @include('content.teachers._subjects_fields', [
+            'px' => 'add',
+            'main' => $addOpen ? old('subject_specialization') : '',
+            'others' => $addOpen ? (array) old('other_subjects', []) : [],
+            'required' => false,
+            'mainError' => null,
+          ])
           <div class="sp-fld">
             <label for="addHire">Hire date <span class="opt">optional</span></label>
             <input type="date" class="sp-ctl" id="addHire" name="hire_date" value="{{ $addOpen ? old('hire_date') : '' }}" max="{{ now()->format('Y-m-d') }}">

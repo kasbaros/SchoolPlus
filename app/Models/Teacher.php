@@ -28,6 +28,7 @@ class Teacher extends Model
     'hire_date',
     'department_id',
     'subject_specialization',
+    'other_subjects',
     'qualification',
     'status',
     'profile_photo',
@@ -44,7 +45,60 @@ class Teacher extends Model
     'hire_date' => SafeDateCast::class,
     'deactivated_at' => SafeDateTimeCast::class,
     'reactivated_at' => SafeDateTimeCast::class,
+    'other_subjects' => 'array',
   ];
+
+  /** Other subjects the teacher also teaches (names), never including the main subject. */
+  public function getAlsoTeachesAttribute(): array
+  {
+    $main = mb_strtolower(trim((string) $this->subject_specialization));
+    return array_values(array_filter((array) ($this->other_subjects ?? []), fn ($s) => mb_strtolower(trim((string) $s)) !== $main));
+  }
+
+  /**
+   * Cleans a submitted "also teaches" list: trimmed, no blanks, no duplicates
+   * (case ignored), without the main subject. Null when empty.
+   */
+  public static function cleanOtherSubjects($names, ?string $main): ?array
+  {
+    $seen = [mb_strtolower(trim((string) $main)) => true];
+    $out = [];
+    foreach ((array) $names as $n) {
+      $n = trim(preg_replace('/\s+/', ' ', (string) $n));
+      $k = mb_strtolower($n);
+      if ($n === '' || isset($seen[$k])) {
+        continue;
+      }
+      $seen[$k] = true;
+      $out[] = mb_substr($n, 0, 100);
+    }
+    return $out ?: null;
+  }
+
+  /**
+   * Subject names to choose from: the school's own subjects, or when it has
+   * none yet, the standard subjects for its type.
+   */
+  public static function subjectChoices(int $schoolId): array
+  {
+    $names = Subject::withoutGlobalScopes()->where('school_id', $schoolId)->where('is_active', true)
+      ->orderBy('sort_order')->orderBy('name')->pluck('name')->all();
+
+    if (!$names) {
+      $type = (string) School::whereKey($schoolId)->value('type');
+      foreach (Subject::getEducationLevelsForSchoolType($type) as $level) {
+        foreach (Subject::DEFAULT_SUBJECTS[$level] ?? [] as $s) {
+          $names[] = $s['name'];
+        }
+      }
+    }
+
+    $unique = [];
+    foreach ($names as $n) {
+      $unique[mb_strtolower(trim($n))] ??= trim($n);
+    }
+    return array_values($unique);
+  }
 
   protected static function booted()
   {
