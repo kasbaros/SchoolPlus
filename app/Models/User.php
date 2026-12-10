@@ -36,7 +36,10 @@ use Throwable;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-  use HasApiTokens, HasFactory, Notifiable, CanResetPasswordTrait, HasRoles, LogsActivity, SoftDeletes;
+  use HasApiTokens, HasFactory, Notifiable, CanResetPasswordTrait, LogsActivity, SoftDeletes;
+  use HasRoles {
+    hasPermissionViaRole as spatieHasPermissionViaRole;
+  }
 
 
   protected $fillable = [
@@ -347,6 +350,19 @@ class User extends Authenticatable implements MustVerifyEmail
 
   public function hasPermissionViaRole($permission): bool
   {
+    // The roles actually assigned (Spatie) come first. This method replaces Spatie's
+    // own role check, so without this line a user's assigned roles never counted and
+    // only the legacy users.role column did: a Head Teacher whose legacy role was
+    // 'teacher' saw nothing but the dashboard.
+    try {
+      $model = $permission instanceof \Spatie\Permission\Contracts\Permission ? $permission : $this->filterPermission($permission);
+      if ($this->spatieHasPermissionViaRole($model)) {
+        return true;
+      }
+    } catch (Throwable $e) {
+      // Unknown permission name: fall through to the legacy column.
+    }
+
     // Allow wildcard for core admin roles when using the simple 'role' column
     if (in_array($this->role, ['super-admin', 'admin'], true)) {
       return true;
