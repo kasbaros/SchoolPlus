@@ -31,6 +31,21 @@ return [
     ],
 
     /*
+     * UCE (end of S4). Candidates sit 7 compulsory subjects plus one or two
+     * electives (8 or 9 in all), matched here by subject code. UNEB's
+     * results: Result 1 = at least a D in one subject with everything
+     * submitted; Result 2 = a compulsory subject missing, fewer than 8
+     * subjects, or no CA/project scores (not graded); Result 3 = E in every
+     * subject.
+     */
+    'uce' => [
+      'compulsory' => ['ENG', 'MAT', 'HIS', 'GEO', 'PHY', 'CHE', 'BIO'],
+      'min_subjects' => 8,
+      'max_subjects' => 9,
+      'pass_level' => 'D', // a subject at this level or better counts for Result 1
+    ],
+
+    /*
      * The UCE project: one integrated project per learner across S3 and S4,
      * on UNEB's theme for the cohort. Each phase is scored on NCDC's four
      * rubric levels; achievement = total / (phases × 4). UNEB's own project

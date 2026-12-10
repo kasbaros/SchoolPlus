@@ -122,7 +122,9 @@ class UnebCaService
       ->keyBy('student_id');
 
     $map = $this->enrol->subjectMap($schoolId, $ids, $year);
-    $compulsory = $subjects->filter(fn($s) => ($s->category ?? '') === 'compulsory' && $s->is_active)->keys()->all();
+    // In S3–S4 only UCE's core subjects are compulsory; the rest are electives.
+    $coreCodes = array_map('strtoupper', config('assessment.o_level.uce.compulsory', []));
+    $compulsory = $subjects->filter(fn($s) => in_array(strtoupper((string) $s->code), $coreCodes, true) && $s->is_active)->keys()->all();
 
     $rows = [];
     $gaps = [];
@@ -135,8 +137,8 @@ class UnebCaService
         array_keys($entry['dropped'])
       ));
       $subjectIds = array_values(array_filter($subjectIds, fn($id) => isset($subjects[$id])));
-      usort($subjectIds, fn($a, $b) => [($subjects[$a]->category ?? '') === 'compulsory' ? 0 : 1, $subjects[$a]->name]
-        <=> [($subjects[$b]->category ?? '') === 'compulsory' ? 0 : 1, $subjects[$b]->name]);
+      usort($subjectIds, fn($a, $b) => [in_array($a, $compulsory, true) ? 0 : 1, $subjects[$a]->name]
+        <=> [in_array($b, $compulsory, true) ? 0 : 1, $subjects[$b]->name]);
 
       $name = trim(implode(' ', array_filter([$l->first_name, $l->other_names, $l->surname])));
       $bySubject = [];
@@ -181,9 +183,9 @@ class UnebCaService
 
       // For the page: this learner's gaps in a few lines.
       $byTerm = [];
-      foreach ($bySubject as $entry) {
-        foreach ($entry['missing'] as $label) {
-          $byTerm[$label][] = $entry['subject']->name;
+      foreach ($bySubject as $subjectRow) {
+        foreach ($subjectRow['missing'] as $label) {
+          $byTerm[$label][] = $subjectRow['subject']->name;
         }
       }
       $summary = [];
@@ -206,6 +208,7 @@ class UnebCaService
         'complete' => $complete,
         'project' => $project,
         'gapSummary' => $summary,
+        'subjectsSet' => $entry['set'],
       ];
     }
 
@@ -218,7 +221,9 @@ class UnebCaService
       'rows' => $rows,
       'subjects' => collect($rows)->flatMap(fn($r) => array_keys($r['subjects']))->unique()
         ->map(fn($id) => $subjects[$id])
-        ->sortBy(fn($s) => [($s->category ?? '') === 'compulsory' ? 0 : 1, $s->name])->values(),
+        ->sortBy(fn($s) => [in_array($s->id, $compulsory, true) ? 0 : 1, $s->name])->values(),
+      'compulsory' => $compulsory,
+      'compulsory_names' => $subjects->only($compulsory)->map(fn($s) => $s->name)->all(),
       'gaps' => $gaps,
       'caWeight' => AssessmentRules::oLevelWeights()['ca_pct'],
     ];

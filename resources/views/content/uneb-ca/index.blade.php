@@ -42,6 +42,14 @@
   .uc-gaps li:last-child { border-bottom: 0; }
   .uc-gaps strong { color: var(--tk-ink); font-weight: 600; }
   .uc-gaps span { color: var(--tk-ink-2); }
+  .uc-gaps span.warn { color: var(--tk-warn); }
+  .uc-table td.res .why { display: block; margin-top: .2rem; font-size: .75rem; color: var(--tk-ink-3); }
+  .uc-results { margin-bottom: 1rem; padding: .85rem 1rem; border: 1px solid var(--tk-border); border-radius: var(--tk-radius); background: var(--tk-raised); }
+  .uc-results h2 { margin: 0 0 .5rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); }
+  .uc-results ul { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+  .uc-results li { display: inline-flex; align-items: center; gap: .4rem; font-size: .875rem; }
+  .uc-results li b { font-variant-numeric: tabular-nums; color: var(--tk-ink); }
+  .uc-results p { margin: .6rem 0 0; font-size: .75rem; color: var(--tk-ink-3); max-width: 90ch; }
   .uc-more { padding: .6rem 1rem; font-size: .75rem; color: var(--tk-ink-3); }
 </style>
 
@@ -101,6 +109,16 @@
         </div>
       </div>
 
+      <section class="uc-results" aria-labelledby="ucResultsH">
+        <h2 id="ucResultsH">Likely UCE result</h2>
+        <ul>
+          @foreach (\App\Services\exams\UceResultCheck::STATUSES as $key => $st)
+            <li><span class="sp-pill {{ $st['pill'] }}">{{ $st['label'] }}</span> <b>{{ $data['resultCounts'][$key] ?? 0 }}</b></li>
+          @endforeach
+        </ul>
+        <p>An early warning from the school's own marks, using UNEB's rules: Result 2 (not graded) when a compulsory subject, CA or the project is missing or there are fewer than 8 subjects; Result 3 when every subject is at E; Result 1 when at least one subject reaches D. UNEB's exam decides the real levels.</p>
+      </section>
+
       <div class="uc-split">
         <x-sp.box title="Candidates" id="ucListH">
           <div class="uc-wrap">
@@ -110,7 +128,7 @@
                   <th scope="col">Learner</th>
                   <th scope="col" class="num">CA complete</th>
                   <th scope="col" class="num">Project</th>
-                  <th scope="col">Status</th>
+                  <th scope="col">Likely result</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,7 +142,11 @@
                     <td class="who"><strong>{{ $r['name'] }}</strong><span>{{ $r['student']->student_code }}{{ $r['student']->LIN ? ' · LIN ' . $r['student']->LIN : ' · no LIN' }}</span></td>
                     <td class="num">{{ $r['complete'] }} of {{ $n }}</td>
                     <td class="num">{{ $pOk ? rtrim(rtrim(number_format($r['project']->achievement, 1), '0'), '.') . '%' : '—' }}</td>
-                    <td><span class="sp-pill {{ $ok ? 'on' : 'warn' }}">{{ $ok ? 'Ready' : 'Missing items' }}</span></td>
+                    <td class="res">
+                      <span class="sp-pill {{ $r['check']['pill'] }}">{{ $r['check']['label'] }}</span>
+                      @if ($r['check']['reasons'])<span class="why">{{ $r['check']['reasons'][0] }}{{ count($r['check']['reasons']) > 1 ? ' +' . (count($r['check']['reasons']) - 1) . ' more' : '' }}</span>
+                      @elseif ($r['check']['levels'])<span class="why">{{ collect($r['check']['levels'])->countBy()->sortKeys()->map(fn($n, $g) => $n . "×" . $g)->implode(' · ') }}</span>@endif
+                    </td>
                   </tr>
                 @endforeach
               </tbody>
@@ -132,15 +154,15 @@
           </div>
         </x-sp.box>
 
-        @php $withGaps = $rows->filter(fn($r) => $r['gapSummary']); @endphp
-        <x-sp.box :title="'Still missing · ' . $withGaps->count() . ' ' . str('candidate')->plural($withGaps->count())" id="ucGapsH">
+        @php $withGaps = $rows->filter(fn($r) => $r['gapSummary'] || $r['check']['warnings']); @endphp
+        <x-sp.box :title="'To sort out · ' . $withGaps->count() . ' ' . str('candidate')->plural($withGaps->count())" id="ucGapsH">
           @if ($withGaps->isEmpty())
             <p class="uc-more">Nothing missing so far.</p>
           @else
             <div class="uc-wrap">
               <ul class="uc-gaps">
                 @foreach ($withGaps as $r)
-                  <li><strong>{{ $r['name'] }}</strong>@foreach ($r['gapSummary'] as $line)<span>{{ $line }}</span>@endforeach</li>
+                  <li><strong>{{ $r['name'] }}</strong>@foreach ($r['gapSummary'] as $line)<span>{{ $line }}</span>@endforeach @foreach ($r['check']['warnings'] as $line)<span class="warn">{{ $line }}</span>@endforeach</li>
                 @endforeach
               </ul>
             </div>

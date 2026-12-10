@@ -260,7 +260,7 @@ class OLevelTermReport
   }
 
   /** The school's A–E levels, highest first. */
-  private function levels(int $schoolId): array
+  public function levels(int $schoolId): array
   {
     $scale = GradingScale::withoutGlobalScopes()
       ->where('school_id', $schoolId)
@@ -288,7 +288,7 @@ class OLevelTermReport
       ->all();
   }
 
-  private function levelFor(float $pct, array $levels): array
+  public function levelFor(float $pct, array $levels): array
   {
     foreach ($levels as $level) {
       if (round($pct, 2) >= $level['min']) {

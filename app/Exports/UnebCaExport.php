@@ -89,6 +89,7 @@ class UnebCaExport
       ['One sheet per subject: for each CA term (S3 terms 1–3, S4 terms 1–2), the activity-of-integration mark as a % and the topic score average (1–3), then the CA across all terms as a % and out of ' . rtrim(rtrim(number_format($d['caWeight'], 1), '0'), '.') . '.'],
       ['Projects: each learner\'s integrated project with its phase scores and achievement.'],
       ['Gaps: every CA term already started with no score, and every learner without a scored project.'],
+      ['Likely UCE result (Summary): Result 2 if a compulsory subject is missing, there are fewer than 8 subjects, or CA/project scores are missing; Result 3 if every subject is at E; Result 1 if at least one subject is at D or better. Subject levels blend CA with the latest end-of-term assessment or mock (20/80). This is an early warning, not UNEB\'s grade.'],
       [],
       ['How the CA is worked out'],
       ['A term\'s CA = the average of its activity-of-integration % and its topic average turned into a % (average ÷ 3 × 100), whichever exist.'],
@@ -101,7 +102,7 @@ class UnebCaExport
     ];
     $s->fromArray($lines, null, 'A1');
     $s->getStyle('A1')->getFont()->setBold(true)->setSize(13);
-    foreach ([4, 10, 14] as $r) {
+    foreach ([4, 11, 15] as $r) {
       $s->getStyle("A{$r}")->getFont()->setBold(true);
     }
     $s->getColumnDimension('A')->setWidth(130);
@@ -112,7 +113,7 @@ class UnebCaExport
   {
     $s->setTitle('Summary');
     $row = $this->title($s, 'UCE school-based assessment summary');
-    $cols = ['Learner no.', 'LIN', 'Name', 'Sex', 'Subjects', 'CA complete', 'Project %', 'Ready'];
+    $cols = ['Learner no.', 'LIN', 'Name', 'Sex', 'Subjects', 'CA complete', 'Project %', 'Ready', 'Likely UCE result', 'Why', 'Also note'];
     $this->head($s, $row, $cols);
     foreach ($this->data['rows'] as $r) {
       $row++;
@@ -123,6 +124,9 @@ class UnebCaExport
         $r['complete'] . ' of ' . $subjects,
         $projectOk ? (float) $r['project']->achievement : null,
         ($r['complete'] === $subjects && $projectOk) ? 'Yes' : 'No',
+        $r['check']['label'] ?? '',
+        implode('; ', $r['check']['reasons'] ?? []),
+        implode('; ', $r['check']['warnings'] ?? []),
       ]), null, 'A' . $row, true);
       if (!$projectOk || $r['complete'] < $subjects) {
         $s->getStyle("H{$row}")->getFont()->getColor()->setRGB('B42318');
@@ -130,6 +134,9 @@ class UnebCaExport
     }
     $s->getStyle('G5:G' . max(5, $row))->getNumberFormat()->setFormatCode(self::PCT);
     $this->widths($s, count($cols));
+    $s->getColumnDimension('I')->setWidth(22);
+    $s->getColumnDimension('J')->setWidth(50);
+    $s->getColumnDimension('K')->setWidth(50);
   }
 
   private function subject(Worksheet $s, $subject): void
@@ -144,6 +151,8 @@ class UnebCaExport
     }
     $cols[] = 'CA %';
     $cols[] = "CA /{$w}";
+    $cols[] = 'Latest exam %';
+    $cols[] = 'Likely level';
     $cols[] = 'Missing';
     $this->head($s, $row, $cols);
     $s->getRowDimension($row)->setRowHeight(32);
@@ -161,6 +170,8 @@ class UnebCaExport
       }
       $cells[] = $entry['ca_pct'] !== null ? round($entry['ca_pct'], 1) : null;
       $cells[] = $entry['ca_out_of'] !== null ? round($entry['ca_out_of'], 1) : null;
+      $cells[] = isset($entry['exam_pct']) ? round($entry['exam_pct'], 1) : null;
+      $cells[] = $entry['likely_level']['grade'] ?? null;
       $cells[] = implode(', ', $entry['missing']);
       $s->fromArray($cells, null, 'A' . $row, true);
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\others;
 
 use App\Exports\UnebCaExport;
 use App\Http\Controllers\Controller;
+use App\Services\exams\UceResultCheck;
 use App\Services\exams\UnebCaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 /** UCE school-based assessment: what's ready for UNEB, and the workbook to upload from. */
 class UnebCaController extends Controller
 {
-  public function __construct(private UnebCaService $ca)
+  public function __construct(private UnebCaService $ca, private UceResultCheck $check)
   {
   }
 
@@ -27,7 +28,7 @@ class UnebCaController extends Controller
     return view('content.uneb-ca.index', [
       'classes' => $classes,
       'class' => $class,
-      'data' => $class ? $this->ca->gather($schoolId, $class) : null,
+      'data' => $class ? $this->check->apply($schoolId, $this->ca->gather($schoolId, $class)) : null,
     ]);
   }
 
@@ -37,7 +38,7 @@ class UnebCaController extends Controller
     $klass = $this->ca->classes($schoolId)->firstWhere('id', $class);
     abort_unless($klass, 404);
 
-    $data = $this->ca->gather($schoolId, $klass);
+    $data = $this->check->apply($schoolId, $this->ca->gather($schoolId, $klass));
     $file = tempnam(sys_get_temp_dir(), 'uneb-ca');
     (new UnebCaExport($data))->write($file);
 
