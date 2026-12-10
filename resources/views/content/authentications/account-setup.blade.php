@@ -8,10 +8,14 @@
       <div class="sp-auth-brand">
         <span>@include('_partials.macros', ["width" => 200, "withbg" => 'var(--bs-primary)'])</span>
       </div>
-      <h1 class="sp-auth-title">Welcome, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}</h1>
+      <h1 class="sp-auth-title">{{ $user->email_verified_at ? 'Set your password' : 'Welcome' }}, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}</h1>
       <p class="sp-auth-lede">
-        {{ $schoolName ? $schoolName . ' has' : 'Your school has' }} given you a SchoolPlus account.
-        Choose a password to finish setting it up.
+        @if($user->email_verified_at)
+          Choose a password for your {{ $schoolName ? $schoolName . ' ' : '' }}SchoolPlus account. Any password you were given before stops working once you set this one.
+        @else
+          {{ $schoolName ? $schoolName . ' has' : 'Your school has' }} given you a SchoolPlus account.
+          Choose a password to finish setting it up.
+        @endif
       </p>
 
       @if($signedInAs)

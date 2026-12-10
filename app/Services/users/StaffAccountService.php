@@ -119,7 +119,10 @@ class StaffAccountService
         route('account.setup', ['token' => $plain]),
         $expiresAt,
         $user->school?->name ?? config('app.name'),
-        auth()->user()?->name
+        auth()->user()?->name,
+        // Accounts added through this flow stay unconfirmed until set up; a confirmed one existed before
+        // (for example from the old "Add a teacher" flow), so the email shouldn't call it new.
+        existingAccount: (bool) $user->email_verified_at,
       ));
       $sent = true;
     } catch (Throwable $e) {
