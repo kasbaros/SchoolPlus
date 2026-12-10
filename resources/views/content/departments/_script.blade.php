@@ -64,6 +64,87 @@ document.addEventListener('DOMContentLoaded', function () {
 
   var current = null; // the [data-dept] element the open modal works on
 
+  /* ---- Suggested first ----
+     Picks that usually belong in the department (data-fit="1") go on top; the rest sit
+     folded under "Show N other …" and open on their own while searching. Nothing is blocked:
+     ticking an "other" pick asks once in the footer before it is added. */
+  function words(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+  function shares(a, b) { return a.some(function (x) { return b.indexOf(x) !== -1; }); }
+
+  function arrange(list, picks, deptName, noun, isOut) {
+    var fits = picks.filter(function (p) { return p.dataset.fit === '1'; });
+    var others = picks.filter(function (p) { return p.dataset.fit !== '1'; });
+    var live = function (arr) { return arr.some(function (p) { return !isOut || !isOut(p); }); };
+    list.replaceChildren();
+    list.dataset.grouped = live(fits) && live(others) ? '1' : '0';
+    list.dataset.open = '0';
+    if (list.dataset.grouped === '0') {
+      picks.forEach(function (p) { p.dataset.other = '0'; list.appendChild(p); });
+      return;
+    }
+    var h1 = document.createElement('p'); h1.className = 'dpt-grp'; h1.textContent = 'Usually in ' + deptName;
+    list.appendChild(h1);
+    fits.forEach(function (p) { p.dataset.other = '0'; list.appendChild(p); });
+    var more = document.createElement('button');
+    more.type = 'button'; more.className = 'dpt-more'; more.dataset.more = '';
+    more.setAttribute('aria-expanded', 'false'); more.dataset.noun = noun;
+    list.appendChild(more);
+    var h2 = document.createElement('p'); h2.className = 'dpt-grp'; h2.dataset.otherHead = ''; h2.textContent = 'Other ' + noun;
+    list.appendChild(h2);
+    others.forEach(function (p) { p.dataset.other = '1'; list.appendChild(p); });
+  }
+
+  // Shows/hides picks for the search text q. isOut(p) hides a pick regardless (e.g. already a member).
+  function filterPicks(list, q, isOut) {
+    var grouped = list.dataset.grouped === '1', open = list.dataset.open === '1' || !!q;
+    var shown = 0, folded = 0, otherShown = 0;
+    list.querySelectorAll('.sp-pick').forEach(function (p) {
+      var hit = !isOut(p) && (!q || (p.dataset.search || '').indexOf(q) !== -1);
+      var fold = grouped && p.dataset.other === '1' && !open;
+      p.hidden = !hit || fold;
+      if (hit && fold) folded++;
+      if (!p.hidden) { shown++; if (p.dataset.other === '1') otherShown++; }
+    });
+    var more = list.querySelector('[data-more]'), head = list.querySelector('[data-other-head]');
+    if (more) {
+      more.hidden = !!q || (!folded && list.dataset.open !== '1');
+      var n = folded || list.querySelectorAll('.sp-pick[data-other="1"]:not([hidden])').length;
+      more.setAttribute('aria-expanded', list.dataset.open === '1' ? 'true' : 'false');
+      more.innerHTML = '';
+      var ic = document.createElement('i'); ic.className = 'bx bx-chevron-down'; ic.setAttribute('aria-hidden', 'true');
+      more.append(list.dataset.open === '1' ? 'Hide other ' + more.dataset.noun : 'Show ' + n + ' other ' + more.dataset.noun, ic);
+    }
+    if (head) head.hidden = !otherShown;
+    var firstHead = list.querySelector('.dpt-grp:not([data-other-head])');
+    if (firstHead) firstHead.hidden = !list.querySelector('.sp-pick[data-other="0"]:not([hidden])');
+    return shown;
+  }
+
+  function wireMore(form, refresh) {
+    form.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-more]');
+      if (!b) return;
+      var list = b.closest('[data-list], .sp-picks');
+      list.dataset.open = list.dataset.open === '1' ? '0' : '1';
+      refresh();
+    });
+  }
+
+  // Footer warning before adding picks from "other". Returns true when the caller should stop.
+  function warnOthers(form, deptName, noun, describe) {
+    var odd = Array.prototype.map.call(form.querySelectorAll('.sp-pick[data-other="1"] input:checked:not(:disabled)'), function (c) { return c.closest('.sp-pick'); });
+    if (!odd.length || form.dataset.warned === '1') return false;
+    form.dataset.warned = '1';
+    var btnLabel = (form.querySelector('[type="submit"]') || {}).textContent || 'Add';
+    var text = odd.length === 1
+      ? describe(odd[0]) + ' Select “' + btnLabel.trim() + '” again to add anyway.'
+      : odd.length + ' of the ticked ' + noun + ' don’t usually belong in ' + deptName + ': ' +
+        odd.slice(0, 3).map(function (p) { return p.dataset.label; }).join(', ') + (odd.length > 3 ? '…' : '') +
+        '. Select “' + btnLabel.trim() + '” again to add them anyway.';
+    say(form, text, true);
+    return true;
+  }
+
   /* ---- Create / edit ---- */
   var formModal = modal('dptFormModal');
   var form = document.getElementById('dptForm');
@@ -130,13 +211,8 @@ document.addEventListener('DOMContentLoaded', function () {
   function tRefresh() {
     if (!tForm) return;
     var q = ((tForm.querySelector('[data-filter]') || {}).value || '').trim().toLowerCase();
-    var shown = 0;
-    tForm.querySelectorAll('.sp-pick').forEach(function (p) {
-      var member = p.dataset.member === '1';
-      var hit = !q || (p.dataset.search || '').indexOf(q) !== -1;
-      p.hidden = member || !hit;
-      if (!p.hidden) shown++;
-    });
+    var list = tForm.querySelector('.sp-picks');
+    var shown = list ? filterPicks(list, q, isMember) : 0;
     var none = tForm.querySelector('[data-none]');
     if (none) {
       none.hidden = shown > 0;
@@ -145,14 +221,25 @@ document.addEventListener('DOMContentLoaded', function () {
     var n = tForm.querySelector('[data-picked]');
     if (n) n.textContent = tForm.querySelectorAll('input[name="teachers[]"]:checked').length;
   }
+  function isMember(p) { return p.dataset.member === '1'; }
+  var tPicks = tForm ? Array.prototype.slice.call(tForm.querySelectorAll('.sp-pick')) : [];
+  var tDepts = tForm ? parse(tForm.dataset.depts, []) : [];
+  function describeTeacher(p) {
+    var dn = current.dataset.name;
+    if (p.dataset.spec && p.dataset.usual) return p.dataset.label + ' teaches ' + p.dataset.spec + ', which usually belongs in ' + p.dataset.usual + '.';
+    if (p.dataset.spec) return p.dataset.label + ' teaches ' + p.dataset.spec + ', which isn’t usual for ' + dn + '.';
+    return p.dataset.label + ' has no subject on record, so we can’t tell whether they belong in ' + dn + '.';
+  }
   if (tForm) {
     tForm.addEventListener('input', tRefresh);
-    tForm.addEventListener('change', tRefresh);
+    tForm.addEventListener('change', function (e) { if (e.target.matches('input[type="checkbox"]')) { tForm.dataset.warned = '0'; say(tForm, ''); } tRefresh(); });
+    wireMore(tForm, tRefresh);
     tModal.addEventListener('shown.bs.modal', function () { var f = tForm.querySelector('[data-filter]'); if (f) f.focus(); });
     tForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var ids = Array.prototype.map.call(tForm.querySelectorAll('input[name="teachers[]"]:checked'), function (c) { return c.value; });
       if (!ids.length) { say(tForm, 'Tick at least one teacher.', true); return; }
+      if (warnOthers(tForm, current.dataset.name, 'teachers', describeTeacher)) return;
       var btn = tForm.querySelector('[type="submit"]');
       busy(btn, true, 'Adding…'); say(tForm, '');
       send(current.dataset.urlTeachers, 'POST', { teachers: ids }).then(function (res) {
@@ -167,8 +254,18 @@ document.addEventListener('DOMContentLoaded', function () {
     fillName(tModal, dept.dataset.name);
     var members = parse(dept.dataset.members, []).map(function (m) { return String(m.id); });
     if (tForm) {
-      tForm.reset(); say(tForm, '');
-      tForm.querySelectorAll('.sp-pick').forEach(function (p) { p.dataset.member = members.indexOf(p.dataset.tid) !== -1 ? '1' : '0'; });
+      tForm.reset(); say(tForm, ''); tForm.dataset.warned = '0';
+      var dAreas = words(dept.dataset.areas);
+      tPicks.forEach(function (p) {
+        var areas = words(p.dataset.areas);
+        p.dataset.member = members.indexOf(p.dataset.tid) !== -1 ? '1' : '0';
+        p.dataset.label = (p.querySelector('.sp-pick-head > span') || {}).textContent || 'This teacher';
+        p.dataset.fit = dAreas.length && shares(dAreas, areas) ? '1' : '0';
+        var home = areas.length ? tDepts.find(function (d) { return String(d.id) !== String(dept.dataset.id) && shares(d.areas || [], areas); }) : null;
+        p.dataset.usual = home ? home.name : '';
+      });
+      var tList = tForm.querySelector('.sp-picks');
+      if (tList) arrange(tList, tPicks, dept.dataset.name, 'teachers', isMember);
       tRefresh();
     }
     bootstrap.Modal.getOrCreateInstance(tModal).show();
@@ -179,23 +276,26 @@ document.addEventListener('DOMContentLoaded', function () {
   var sForm = document.getElementById('dptSubjectsForm');
   function sRefresh() {
     var q = (sForm.querySelector('[data-filter]').value || '').trim().toLowerCase();
-    var shown = 0;
-    sForm.querySelectorAll('[data-list] .sp-pick').forEach(function (p) {
-      p.hidden = !!q && (p.dataset.search || '').indexOf(q) === -1;
-      if (!p.hidden) shown++;
-    });
+    var shown = filterPicks(sForm.querySelector('[data-list]'), q, function () { return false; });
     var none = sForm.querySelector('[data-none]');
     var loaded = sForm.querySelector('[data-loading]').hidden;
     none.hidden = !loaded || shown > 0;
     sForm.querySelector('[data-picked]').textContent = sForm.querySelectorAll('[data-list] input:checked:not(:disabled)').length;
   }
+  function describeSubject(p) {
+    var dn = current.dataset.name;
+    return p.dataset.usual ? p.dataset.label + ' usually belongs in ' + p.dataset.usual + ', not ' + dn + '.'
+      : p.dataset.label + ' isn’t a usual subject for ' + dn + '.';
+  }
   if (sForm) {
     sForm.addEventListener('input', sRefresh);
-    sForm.addEventListener('change', sRefresh);
+    sForm.addEventListener('change', function (e) { if (e.target.matches('input[type="checkbox"]')) { sForm.dataset.warned = '0'; say(sForm, ''); } sRefresh(); });
+    wireMore(sForm, sRefresh);
     sForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var ids = Array.prototype.map.call(sForm.querySelectorAll('[data-list] input:checked:not(:disabled)'), function (c) { return c.value; });
       if (!ids.length) { say(sForm, 'Tick at least one subject to add.', true); return; }
+      if (warnOthers(sForm, current.dataset.name, 'subjects', describeSubject)) return;
       var btn = sForm.querySelector('[type="submit"]');
       busy(btn, true, 'Adding…'); say(sForm, '');
       send(current.dataset.urlSubjects, 'POST', { subject_ids: ids }).then(function (res) {
@@ -211,7 +311,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var list = sForm.querySelector('[data-list]'), loading = sForm.querySelector('[data-loading]');
     var btn = sForm.querySelector('[type="submit"]');
     list.replaceChildren(); loading.hidden = false; loading.textContent = 'Loading subjects…';
-    sForm.querySelector('[data-filter]').value = ''; say(sForm, ''); btn.disabled = true;
+    sForm.querySelector('[data-filter]').value = ''; say(sForm, ''); btn.disabled = true; sForm.dataset.warned = '0';
+    list.dataset.grouped = '0';
     sRefresh();
     bootstrap.Modal.getOrCreateInstance(sModal).show();
     fetch(dept.dataset.urlAssignable, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' })
@@ -221,23 +322,28 @@ document.addEventListener('DOMContentLoaded', function () {
         var subs = (data && data.subjects) || [];
         loading.hidden = true;
         if (!subs.length) { loading.hidden = false; loading.textContent = 'There are no active subjects yet. Add subjects first.'; return; }
+        var picks = [];
         subs.forEach(function (s) {
           var pick = document.createElement('div');
+          pick.dataset.fit = data.has_areas && (s.suggested || s.is_assigned) ? '1' : '0';
+          pick.dataset.label = (s.name || 'This subject') + (s.level ? ' (' + s.level + ')' : '');
+          pick.dataset.usual = s.usual || '';
           pick.className = 'sp-pick' + (s.is_assigned ? ' is-locked' : '');
-          pick.dataset.search = ((s.name || '') + ' ' + (s.code || '')).toLowerCase();
+          pick.dataset.search = ((s.name || '') + ' ' + (s.code || '') + ' ' + (s.level || '')).toLowerCase();
           var lab = document.createElement('label'); lab.className = 'sp-pick-head';
           var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = s.id;
           if (s.is_assigned) { cb.checked = true; cb.disabled = true; }
           var nm = document.createElement('span'); nm.textContent = s.name;
           lab.append(cb, nm);
-          if (s.code || s.is_assigned) {
+          if (s.code || s.level || s.is_assigned) {
             var sub = document.createElement('span'); sub.className = 'sub';
-            sub.textContent = [s.code, s.is_assigned ? 'Already linked' : ''].filter(Boolean).join(' · ');
+            sub.textContent = [s.code, s.level, s.is_assigned ? 'Already linked' : ''].filter(Boolean).join(' · ');
             lab.appendChild(sub);
           }
           pick.appendChild(lab);
-          list.appendChild(pick);
+          picks.push(pick);
         });
+        arrange(list, picks, dept.dataset.name, 'subjects');
         btn.disabled = false;
         sRefresh();
         sForm.querySelector('[data-filter]').focus();

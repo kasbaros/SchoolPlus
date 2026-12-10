@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Subject;
 use App\Models\Teacher;
+use App\Services\departments\DepartmentMatcher;
 use App\Services\departments\DepartmentService;
 use App\Services\teachers\TeacherStatisticsService;
 use Exception;
@@ -365,14 +366,27 @@ class DepartmentController extends Controller
   {
     $subjects = $this->departmentService->getAssignableSubjects($department->id);
 
+    // Which subjects usually belong here, so the picker can list them first.
+    $matcher = app(DepartmentMatcher::class);
+    $areas = $matcher->departmentAreas($department);
+    $others = Department::where('school_id', $department->school_id)->orderBy('name')->get(['id', 'name', 'code']);
+
     return response()->json([
       'success' => true,
-      'subjects' => $subjects->map(fn($s) => [
-        'id' => $s->id,
-        'name' => $s->name,
-        'code' => $s->code,
-        'is_assigned' => $s->department_id === $department->id,
-      ]),
+      'has_areas' => (bool) $areas,
+      'subjects' => $subjects->map(function ($s) use ($department, $matcher, $areas, $others) {
+        $sAreas = $matcher->subjectAreas($s);
+        $fits = $matcher->fits($areas, $sAreas);
+        return [
+          'id' => $s->id,
+          'name' => $s->name,
+          'code' => $s->code,
+          'level' => isset(Subject::EDUCATION_LEVELS[$s->education_level]) ? preg_replace('/\s*\(.*\)$/', '', Subject::EDUCATION_LEVELS[$s->education_level]) : null,
+          'is_assigned' => $s->department_id === $department->id,
+          'suggested' => $fits,
+          'usual' => $fits ? null : $matcher->usualHome($sAreas, $others, $department->id),
+        ];
+      }),
     ]);
   }
 

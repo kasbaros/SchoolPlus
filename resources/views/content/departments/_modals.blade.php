@@ -1,5 +1,10 @@
 {{-- Departments modals. Filled by _script from the [data-dept] element that opened them.
      Params: $pickTeachers (teachers for the add list), $commonDepartments (name => code), $canCreate (bool) --}}
+@php
+  $dptMatcher = app(\App\Services\departments\DepartmentMatcher::class);
+  $dptAreaMap = \App\Models\Department::orderBy('name')->get(['id', 'name', 'code'])
+    ->map(fn ($x) => ['id' => $x->id, 'name' => $x->name, 'areas' => $dptMatcher->departmentAreas($x)])->values();
+@endphp
 
 {{-- Create / edit --}}
 <div class="modal fade sp-dialog" id="dptFormModal" tabindex="-1" aria-labelledby="dptFormTitle" aria-hidden="true">
@@ -48,7 +53,7 @@
 {{-- Add teachers --}}
 <div class="modal fade sp-dialog" id="dptTeachersModal" tabindex="-1" aria-labelledby="dptTeachersTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <form class="modal-content" id="dptTeachersForm" novalidate>
+    <form class="modal-content" id="dptTeachersForm" novalidate data-depts="{{ $dptAreaMap->toJson() }}">
       <div class="modal-header">
         <div>
           <h2 class="modal-title" id="dptTeachersTitle">Add teachers to <span class="dpt-modal-name" data-fill="name">department</span></h2>
@@ -72,7 +77,7 @@
             <div class="sp-picks">
               @foreach ($pickTeachers as $t)
                 @php $tName = trim($t->first_name . ' ' . $t->last_name); @endphp
-                <div class="sp-pick" data-tid="{{ $t->id }}" data-search="{{ Str::lower($tName . ' ' . $t->subject_specialization) }}">
+                <div class="sp-pick" data-tid="{{ $t->id }}" data-areas="{{ implode(' ', $dptMatcher->areasOf($t->subject_specialization)) }}" data-spec="{{ $t->subject_specialization }}" data-search="{{ Str::lower($tName . ' ' . $t->subject_specialization) }}">
                   <label class="sp-pick-head">
                     <input type="checkbox" name="teachers[]" value="{{ $t->id }}">
                     <span>{{ $tName }}</span>

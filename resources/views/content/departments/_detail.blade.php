@@ -16,6 +16,7 @@
      data-id="{{ $d->id }}"
      data-name="{{ $d->name }}"
      data-code="{{ $d->code }}"
+     data-areas="{{ implode(' ', app(\App\Services\departments\DepartmentMatcher::class)->departmentAreas($d)) }}"
      data-description="{{ $d->description }}"
      data-active="{{ $d->is_active ? '1' : '0' }}"
      data-hod="{{ $d->head_of_department_id }}"

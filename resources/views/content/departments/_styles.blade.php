@@ -65,6 +65,13 @@
   .dpt-picktools .sp-search { flex: 1 1 220px; }
   .sp-pick.is-locked { opacity: .7; }
   .sp-pick.is-locked .sp-pick-head { cursor: default; }
+  .dpt-grp { margin: .35rem 0 0; font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tk-ink-3); }
+  .dpt-grp:first-child { margin-top: 0; }
+  .dpt-more { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; margin-top: .15rem; padding: .35rem .1rem; border: 0; background: none; font-size: .8125rem; font-weight: 600; color: var(--tk-ink-2); cursor: pointer; }
+  .dpt-more:hover { color: var(--tk-ink); }
+  .dpt-more:focus-visible { outline: 2px solid var(--brand-500, #2563eb); outline-offset: 2px; border-radius: 4px; }
+  .dpt-more .bx { transition: transform 160ms ease; }
+  .dpt-more[aria-expanded="true"] .bx { transform: rotate(180deg); }
   .dpt-loading { padding: 1.5rem 0; text-align: center; color: var(--tk-ink-3); }
 
   .dpt-modal-name { font-weight: 700; color: var(--tk-ink); }
