@@ -7,6 +7,7 @@ use App\Models\School;
 use App\Models\SetupToken;
 use App\Models\User;
 use Carbon\Carbon;
+use Database\Seeders\DefaultDepartmentsSeeder;
 use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
@@ -449,6 +450,8 @@ class OnboardSchool extends Command
 
       DB::commit();
 
+      $this->seedDefaultDepartments($school);
+
       $this->sendOnboardingEmail($school, $tempPassword, $verifyToken, $expiration);
 
     } catch (Exception $e) {
@@ -459,6 +462,23 @@ class OnboardSchool extends Command
         'trace' => $e->getTraceAsString()
       ]);
       throw $e;
+    }
+  }
+
+  /**
+   * Give the new school the usual departments for its type. Adds only what is
+   * missing; a failure is logged and never stops onboarding.
+   */
+  private function seedDefaultDepartments(School $school): void
+  {
+    try {
+      $added = app(DefaultDepartmentsSeeder::class)->apply($school);
+      if ($added) {
+        $this->info('Added departments: ' . implode(', ', $added));
+      }
+    } catch (\Throwable $e) {
+      Log::warning('Default departments not seeded for new school', ['school_id' => $school->id, 'error' => $e->getMessage()]);
+      $this->warn('Could not add default departments (run departments:seed-defaults --school=' . $school->id . ' later).');
     }
   }
 
