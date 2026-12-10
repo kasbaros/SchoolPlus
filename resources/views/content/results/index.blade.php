@@ -915,6 +915,10 @@
         <i class='bx bx-bulb'></i>
         Projects (S3–S4)
         </a>
+        <a href="{{ route('uneb-ca.index') }}" class="sp-button sp-quiet">
+        <i class='bx bx-upload'></i>
+        UNEB CA
+        </a>
         <a href="{{ route('exams.index') }}" class="sp-button sp-quiet">
         <i class='bx bx-calendar'></i>
         Manage Exams

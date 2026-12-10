@@ -49,6 +49,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   ResultController,
   TopicScoreController,
   ProjectController,
+  UnebCaController,
   SubjectCombinationController,
   StudentSubjectController,
   SubjectController};
@@ -655,6 +656,12 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   });
 
   // ==================================================================
+  // UCE SCHOOL-BASED ASSESSMENT (what goes to UNEB)
+  Route::prefix('uneb-ca')->name('uneb-ca.')->group(function () {
+    Route::get('/', [UnebCaController::class, 'index'])->name('index');
+    Route::get('/{class}/download', [UnebCaController::class, 'download'])->name('download');
+  });
+
   // UCE PROJECTS (S3–S4 integrated project)
   Route::prefix('projects')->name('projects.')->group(function () {
     Route::get('/', [ProjectController::class, 'index'])->name('index');
