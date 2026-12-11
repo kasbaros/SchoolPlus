@@ -655,6 +655,8 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::post('/{exam}/publish', [ExamController::class, 'publishResults'])->name('publish')->middleware('can:publish exam results');
     Route::post('/{exam}/unpublish', [ExamController::class, 'unpublishResults'])->name('unpublish')->middleware('can:publish exam results');
     Route::post('/{exam}/duplicate', [ExamController::class, 'duplicate'])->name('duplicate')->middleware('can:manage exams');
+    Route::post('/{exam}/reopen', [ExamController::class, 'reopenEntry'])->name('reopen')->middleware('can:manage exams');
+    Route::post('/{exam}/close-entry', [ExamController::class, 'closeEntry'])->name('close-entry')->middleware('can:manage exams');
     Route::put('/{exam}/timetable', [ExamController::class, 'updateTimetable'])->name('timetable')->middleware('can:manage exams');
     Route::get('/api/for-term', [ExamController::class, 'forTerm'])->name('for-term')->middleware('can:view exams');
     Route::get('/api/term-setup', [ExamController::class, 'termSetupPlan'])->name('term-setup.plan')->middleware('can:manage exams');

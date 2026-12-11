@@ -78,12 +78,16 @@ class Exam extends Model
     'is_published',
     'published_at',
     'published_by',
+    'reopened_until',
+    'reopened_by',
+    'reopen_reason',
     'is_active',
   ];
   protected $casts = [
     'start_date' => SafeDateCast::class,
     'end_date' => SafeDateCast::class,
     'published_at' => SafeDateTimeCast::class,
+    'reopened_until' => 'datetime',
     'max_score' => 'decimal:2',
     'pass_score' => 'decimal:2',
     'weight' => 'decimal:2',

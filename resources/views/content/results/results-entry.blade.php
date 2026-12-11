@@ -4,6 +4,11 @@
 
 @section('content')
 <style>
+  .ms-closed { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: 1rem; }
+  .ms-closed > i { font-size: 1.25rem; margin-top: .1rem; }
+  .ms-reopen { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+  .ms-reopen .sp-ctl { flex: 1 1 260px; min-width: 0; }
+
   .ms-now { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 0 0 1rem; padding: .7rem 1rem; border-radius: 10px;
     background: var(--tk-surface); border: 1px solid var(--tk-border); border-left: 4px solid var(--tk-primary); }
   .ms-now.is-exam { border-left-color: var(--tk-warn); }
@@ -131,10 +136,12 @@
     :lede="$lede">
     <x-slot:actions>
       <a href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id, 'class_id' => $class->id]) }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
-      @if (count($marksData))
-        <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#msImport"><i class="bx bx-upload" aria-hidden="true"></i> Upload marks</button>
+      @if ($window['open'])
+        @if (count($marksData))
+          <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#msImport"><i class="bx bx-upload" aria-hidden="true"></i> Upload marks</button>
+        @endif
+        <button type="button" class="sp-button sp-go" id="saveAllBtn" onclick="saveAllMarks()" disabled><i class="bx bx-save" aria-hidden="true"></i> Save</button>
       @endif
-      <button type="button" class="sp-button sp-go" id="saveAllBtn" onclick="saveAllMarks()" disabled><i class="bx bx-save" aria-hidden="true"></i> Save</button>
     </x-slot:actions>
   </x-sp.page-header>
 
@@ -149,7 +156,7 @@
   <div class="ms-now {{ $part === 'exam' ? 'is-exam' : '' }}">
     <i class="bx {{ \App\Services\exams\AssessmentRules::icon($exam->type) }}" aria-hidden="true"></i>
     <div class="txt">
-      <span class="k">Entering marks for</span>
+      <span class="k">{{ $window['open'] ? 'Entering marks for' : 'Marks for (read only)' }}</span>
       <b>{{ $exam->name }}</b> <span>· {{ $exam->type_label }} · {{ $howMarked($exam) }}</span>
     </div>
     @if ($termExams->count() > 1)
@@ -160,6 +167,28 @@
       </nav>
     @endif
   </div>
+
+  @if (!$window['open'])
+    <div class="sp-note is-warn ms-closed" role="status">
+      <i class="bx bx-lock-alt" aria-hidden="true"></i>
+      <div>
+        <strong>Mark entry is closed.</strong> {{ $window['message'] }}
+        @if ($window['code'] === 'closed')
+          @can('manage exams')
+            <form class="ms-reopen" onsubmit="reopenExam(event)">
+              <input type="text" id="reopenReason" class="sp-ctl form-control" maxlength="255" required placeholder="Why it needs reopening, e.g. missing English marks for S2">
+              <button type="submit" class="sp-button sp-go sp-sm">Reopen for {{ \App\Services\exams\MarkEntryWindow::REOPEN_DAYS }} days</button>
+            </form>
+          @endcan
+        @endif
+      </div>
+    </div>
+  @elseif ($window['code'] === 'reopened')
+    <div class="sp-note ms-closed" role="status">
+      <i class="bx bx-lock-open-alt" aria-hidden="true"></i>
+      <div><strong>Reopened.</strong> {{ $window['message'] }}@if ($exam->reopen_reason) Reason: “{{ $exam->reopen_reason }}”.@endif</div>
+    </div>
+  @endif
 
   @if ($siblings->count() > 1)
     <div class="ms-switch">
@@ -246,7 +275,7 @@
                         data-student-id="{{ $st['student_id'] }}" data-paper="{{ $p }}" data-key="{{ $st['student_id'] }}:{{ $p }}"
                         data-original="{{ $fmt($paper['score'] ?? null) }}" value="{{ $fmt($paper['score'] ?? null) }}"
                         min="0" max="100" step="0.5" aria-label="Paper {{ $p }} mark for {{ $st['student_name'] }}, out of 100"
-                        @disabled($notTaking) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
+                        @disabled($notTaking || !$window['open']) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
                       <div class="ms-pgrade me-paper-grade" data-key="{{ $st['student_id'] }}:{{ $p }}">{{ $paper['grade'] ?? '' }}</div>
                     </td>
                   @endfor
@@ -257,7 +286,7 @@
                       <input type="number" inputmode="decimal" class="ms-in me-score-input"
                         data-student-id="{{ $st['student_id'] }}" data-original="{{ $fmt($st['score']) }}" value="{{ $fmt($st['score']) }}"
                         min="0" max="{{ $max }}" step="{{ $step }}" aria-label="Mark for {{ $st['student_name'] }}, out of {{ $fmt($max) }}"
-                        @disabled($notTaking) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
+                        @disabled($notTaking || !$window['open']) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
                       <span class="of">/ {{ $fmt($max) }}</span>
                     </span>
                   </td>
@@ -356,6 +385,24 @@
     const paperCount = @json($papers);
     const inputMax = input => parseFloat(input.max) || maxScore;
     const isActivity = @json($isActivity);
+    async function reopenExam(e) {
+      e.preventDefault();
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        const r = await fetch(@json(route('exams.reopen', $exam->id)), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+          body: JSON.stringify({ reason: document.getElementById('reopenReason').value })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!d.success) throw new Error(d.message || 'It could not be reopened.');
+        location.reload();
+      } catch (err) {
+        say(err.message, 'bad');
+        btn.disabled = false;
+      }
+    }
     const sheetFor = @json($className . ' · ' . $subject->name . ' · ' . $exam->name . ' (' . $exam->type_label . ') · ' . trim(($exam->term?->type ?? '') . ' ' . ($exam->term?->academic_year ?? '')));
     const sheetHow = @json($isActivity ? 'Scores from 0.9 to 3.0. Fill the score column only; keep the other columns as they are.' : 'Marks out of ' . $fmt($max) . '. Fill the mark column(s) only; keep the other columns as they are.');
     const share = @json($showEighty ? (float) $share : null);
@@ -426,7 +473,8 @@
       document.getElementById('unsavedCount').textContent = n;
       document.getElementById('unsavedWord').textContent = n === 1 ? 'mark' : 'marks';
       document.getElementById('unsavedBar').classList.toggle('is-on', n > 0);
-      document.getElementById('saveAllBtn').disabled = n === 0 || saving;
+      const saveBtn = document.getElementById('saveAllBtn');
+      if (saveBtn) saveBtn.disabled = n === 0 || saving;
     }
 
     function discardChanges() {

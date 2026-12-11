@@ -53,7 +53,13 @@ class ResultController extends Controller
       $progress[$e->id] = $b['expected'] ? (int) floor($b['entered'] / $b['expected'] * 100) : 0;
     }
 
-    return view('content.results.index', compact('terms', 'term', 'exams', 'exam', 'board', 'todo', 'focusClass', 'progress'));
+    $windows = [];
+    $entry = app(\App\Services\exams\MarkEntryWindow::class);
+    foreach ($exams as $e) {
+      $windows[$e->id] = $entry->state($e);
+    }
+
+    return view('content.results.index', compact('terms', 'term', 'exams', 'exam', 'board', 'todo', 'focusClass', 'progress', 'windows'));
   }
 
   /**
@@ -98,6 +104,13 @@ class ResultController extends Controller
   /**
    * Get results entry page for specific exam/class/subject
    */
+  /** Why marks can't be saved for an exam right now, or null. */
+  private function entryProblem($examId): ?string
+  {
+    $exam = Exam::with('term')->find((int) $examId);
+    return $exam ? app(\App\Services\exams\MarkEntryWindow::class)->problem($exam) : null;
+  }
+
   /** The exam and class for whole-class bulk entry, checked to belong together. */
   private function bulkTarget(Request $request): array
   {
@@ -130,6 +143,9 @@ class ResultController extends Controller
     }
     if (isset($found['error'])) {
       return response()->json(['success' => false, 'message' => $found['error']], 422);
+    }
+    if ($problem = app(\App\Services\exams\MarkEntryWindow::class)->problem($exam)) {
+      return response()->json(['success' => false, 'message' => $problem], 423);
     }
     if (!$request->boolean('save')) {
       unset($found['marks']);
@@ -188,7 +204,10 @@ class ResultController extends Controller
         ->orderBy('start_date')->orderBy('id')->get()
       : collect([$exam]);
 
+    $window = app(\App\Services\exams\MarkEntryWindow::class)->state($exam);
+
     return view('content.results.results-entry', compact(
+      'window',
       'paperCount',
       'siblings',
       'termExams',
@@ -220,6 +239,10 @@ class ResultController extends Controller
       'results.*.papers.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
       'results.*.remarks' => ['nullable', 'string', 'max:500'],
     ]);
+
+    if ($problem = $this->entryProblem($validated['exam_id'])) {
+      return response()->json(['success' => false, 'message' => $problem], 423);
+    }
 
     try {
       $result = Result::bulkSave(
@@ -293,6 +316,10 @@ class ResultController extends Controller
       'student_id' => ['required', 'exists:students,id'],
       'score' => ['nullable', 'numeric', 'min:0', 'max:100'],
     ]);
+
+    if ($problem = $this->entryProblem($validated['exam_id'])) {
+      return response()->json(['success' => false, 'message' => $problem], 423);
+    }
 
     // Subjects marked per paper are saved through the marks grid, never as one score.
     if (Result::paperMode((int) $validated['exam_id'], (int) $validated['subject_id'])) {

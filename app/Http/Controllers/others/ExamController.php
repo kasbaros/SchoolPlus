@@ -68,19 +68,41 @@ class ExamController extends Controller
       $query->forEducationLevel($educationLevel);
     }
 
-    $exams = $query->ordered()->get();
+    $allExams = $query->ordered()->get();
+
+    // One page holds a few terms; newest term first, exams without a term last.
+    $termKeys = $allExams->groupBy(fn($e) => $e->term_id ?: 0)
+      ->sortByDesc(fn($list, $key) => $key ? (string) ($list->first()->term?->start_date ?? '0000') : '')
+      ->keys()->values();
+    $perPage = 4;
+    $currentTermId = Term::where('school_id', $schoolId)->where('is_current', true)->value('id');
+    // Without an explicit page, start on the page holding the current term.
+    $page = max(1, (int) $request->get('page', $currentTermId && $termKeys->search($currentTermId) !== false ? intdiv($termKeys->search($currentTermId), $perPage) + 1 : 1));
+    $termPages = new \Illuminate\Pagination\LengthAwarePaginator(
+      $termKeys->forPage($page, $perPage)->values(),
+      $termKeys->count(),
+      $perPage,
+      $page,
+      ['path' => $request->url(), 'query' => $request->except('page')]
+    );
+    $pageKeys = $termPages->getCollection()->all();
+    $exams = $allExams->filter(fn($e) => in_array($e->term_id ?: 0, $pageKeys, true))->values();
 
     // Auto-update exam statuses based on current dates
     foreach ($exams as $exam) {
       $exam->updateStatusFromDates();
     }
 
-    // Marks entered so far for each exam listed (same counting as the results board).
+    // Marks entered so far for each exam listed (same counting as the results board),
+    // and whether it still takes marks.
     $boards = app(\App\Services\exams\ResultsBoard::class);
+    $entry = app(\App\Services\exams\MarkEntryWindow::class);
     $progress = [];
+    $windows = [];
     foreach ($exams as $exam) {
       $b = $boards->board($exam);
       $progress[$exam->id] = ['entered' => $b['entered'], 'expected' => $b['expected']];
+      $windows[$exam->id] = $entry->state($exam);
     }
 
     // Get statistics
@@ -182,6 +204,9 @@ class ExamController extends Controller
 
     return view('content.exams.index', compact(
       'exams',
+      'termKeys',
+      'termPages',
+      'windows',
       'termExams',
       'progress',
       'stats',
@@ -272,6 +297,49 @@ class ExamController extends Controller
     return null;
   }
 
+  /** Dates outside the term, or a term that no longer takes marks. */
+  private function termProblem(array $validated, int $schoolId): ?string
+  {
+    $term = !empty($validated['term_id']) ? Term::where('school_id', $schoolId)->find($validated['term_id']) : null;
+    if (!$term) {
+      return null;
+    }
+    $label = trim($term->type . ' ' . $term->academic_year);
+    if (app(\App\Services\exams\MarkEntryWindow::class)->termClosed($term)) {
+      return $label . ' is closed: the next term has started, so it can\'t get new exams or changes.';
+    }
+    $start = $term->start_date ? Carbon::parse($term->start_date)->startOfDay() : null;
+    $end = $term->end_date ? Carbon::parse($term->end_date)->endOfDay() : null;
+    $from = Carbon::parse($validated['start_date']);
+    $to = Carbon::parse($validated['end_date']);
+    if (($start && $from->lt($start)) || ($end && $to->gt($end))) {
+      return 'The dates must fall inside ' . $label . ' (' . ($start?->format('j M Y') ?? '…') . ' – ' . ($end?->format('j M Y') ?? '…') . ').';
+    }
+    return null;
+  }
+
+  /** Reopen a closed exam's mark entry for a few days (admins). */
+  public function reopenEntry(Request $request, Exam $exam): JsonResponse
+  {
+    $validated = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:255']]);
+    $window = app(\App\Services\exams\MarkEntryWindow::class);
+    $state = $window->state($exam->load('term'));
+    if ($state['code'] !== 'closed' && $state['code'] !== 'reopened') {
+      return response()->json(['success' => false, 'message' => $state['open'] ? 'Mark entry for ' . $exam->name . ' is already open.' : $state['message']], 422);
+    }
+    $until = now()->addDays(\App\Services\exams\MarkEntryWindow::REOPEN_DAYS);
+    $exam->update(['reopened_until' => $until, 'reopened_by' => Auth::id(), 'reopen_reason' => $validated['reason']]);
+    Log::info('Exam mark entry reopened', ['exam_id' => $exam->id, 'by' => Auth::id(), 'until' => $until->toDateTimeString(), 'reason' => $validated['reason']]);
+    return response()->json(['success' => true, 'message' => $exam->name . ' is open for marks until ' . $until->format('j M Y, H:i') . '.']);
+  }
+
+  /** Close a reopened exam again before its time runs out. */
+  public function closeEntry(Exam $exam): JsonResponse
+  {
+    $exam->update(['reopened_until' => null]);
+    return response()->json(['success' => true, 'message' => 'Mark entry for ' . $exam->name . ' is closed again.']);
+  }
+
   /** The O-level end-of-term exam already set for a term, if any. */
   private function termExamFor(int $schoolId, $termId, ?int $exceptId = null): ?Exam
   {
@@ -298,6 +366,9 @@ class ExamController extends Controller
   public function setupTerm(Request $request, \App\Services\exams\TermAssessmentSetup $setup): JsonResponse
   {
     $term = Term::where('school_id', Auth::user()->school_id)->findOrFail((int) $request->input('term_id'));
+    if (app(\App\Services\exams\MarkEntryWindow::class)->termClosed($term)) {
+      return response()->json(['success' => false, 'message' => trim($term->type . ' ' . $term->academic_year) . ' is closed: the next term has started.'], 422);
+    }
     try {
       $created = $setup->apply((int) $term->school_id, $term);
     } catch (Exception $e) {
@@ -368,6 +439,10 @@ class ExamController extends Controller
     }
 
     if ($problem = $this->typeRuleProblem($validated, (int) $schoolId)) {
+      return response()->json(['success' => false, 'message' => $problem], 422);
+    }
+
+    if ($problem = $this->termProblem($validated, (int) $schoolId)) {
       return response()->json(['success' => false, 'message' => $problem], 422);
     }
 
@@ -513,6 +588,26 @@ class ExamController extends Controller
       return response()->json(['success' => false, 'message' => $problem], 422);
     }
 
+    $window = app(\App\Services\exams\MarkEntryWindow::class);
+    if ($window->state($exam->load('term'))['code'] === 'closed') {
+      return response()->json(['success' => false, 'message' => 'Its term is closed, so ' . $exam->name . ' can\'t be changed. Reopen it first.'], 423);
+    }
+    if ($problem = $this->termProblem($validated, (int) $exam->school_id)) {
+      // A reopened exam keeps its closed term; only the dates still have to fit.
+      if (!str_contains($problem, 'is closed')) {
+        return response()->json(['success' => false, 'message' => $problem], 422);
+      }
+    }
+    // Classes or subjects that already have marks can't be taken off.
+    $marked = \App\Models\Result::withoutGlobalScopes()->where('exam_id', $exam->id)->whereNotNull('score');
+    $lostClasses = (clone $marked)->whereNotIn('class_id', $validated['class_ids'] ?? [])->distinct()->pluck('class_id');
+    $lostSubjects = (clone $marked)->whereNotIn('subject_id', $validated['subject_ids'] ?? [])->distinct()->pluck('subject_id');
+    if ($lostClasses->isNotEmpty() || $lostSubjects->isNotEmpty()) {
+      $names = Classes::whereIn('id', $lostClasses)->get()->toBase()->map(fn($c) => $c->display_name ?: $c->name)
+        ->merge(Subject::whereIn('id', $lostSubjects)->pluck('name')->all());
+      return response()->json(['success' => false, 'message' => 'These already have marks in ' . $exam->name . ', so they can\'t be removed: ' . $names->implode(', ') . '.'], 422);
+    }
+
     $validated = AssessmentRules::applyFormat($validated, (int) $exam->school_id, (int) $exam->id);
     if (blank($validated['name'] ?? null)) {
       return response()->json(['success' => false, 'message' => 'Give the exam a name.'], 422);
@@ -634,6 +729,9 @@ class ExamController extends Controller
    */
   public function destroy(Exam $exam): JsonResponse
   {
+    if (\App\Models\Result::withoutGlobalScopes()->where('exam_id', $exam->id)->exists()) {
+      return response()->json(['success' => false, 'message' => $exam->name . ' has marks, so it can\'t be deleted.'], 422);
+    }
     if (!$exam->canBeDeleted()) {
       return response()->json([
         'success' => false,
@@ -663,6 +761,9 @@ class ExamController extends Controller
    */
   public function duplicate(Exam $exam): JsonResponse
   {
+    if (app(\App\Services\exams\MarkEntryWindow::class)->termClosed($exam->term)) {
+      return response()->json(['success' => false, 'message' => 'Its term is closed, so it can\'t get a copy.'], 422);
+    }
     try {
       DB::beginTransaction();
 

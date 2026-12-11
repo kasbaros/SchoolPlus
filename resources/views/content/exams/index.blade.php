@@ -914,7 +914,29 @@
   .exl-icon:hover { color: var(--tk-ink); border-color: var(--tk-primary); }
   .exl-icon:active { transform: scale(.96); }
   .exl-wrap { overflow-x: auto; }
-  .exl-term + .exl-term { margin-top: 1rem; }
+  /* One collapsible block per term */
+  .exl-term { border: 1px solid var(--tk-border); border-radius: var(--tk-radius, 12px); background: var(--tk-surface); }
+  .exl-term + .exl-term { margin-top: .75rem; }
+  .exl-term > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; padding: .85rem 1.1rem; border-radius: inherit; }
+  .exl-term > summary::-webkit-details-marker { display: none; }
+  .exl-term > summary:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+  .exl-term > summary .chev { transition: transform 180ms cubic-bezier(.23, 1, .32, 1); color: var(--tk-ink-3); font-size: 1.2rem; }
+  .exl-term[open] > summary .chev { transform: rotate(90deg); }
+  .exl-term > summary h2 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--tk-ink); }
+  .exl-term > summary .meta { color: var(--tk-ink-3); font-size: .8125rem; }
+  .exl-term > summary .sum-bar { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .75rem; color: var(--tk-ink-3); font-variant-numeric: tabular-nums; }
+  .exl-term > summary .sum-bar span.b { width: 90px; height: 6px; border-radius: 999px; background: var(--tk-surface-2); overflow: hidden; }
+  .exl-term > summary .sum-bar span.b i { display: block; height: 100%; background: var(--tk-ok); }
+  .exl-term[open] > summary { border-bottom: 1px solid var(--tk-border); border-radius: var(--tk-radius, 12px) var(--tk-radius, 12px) 0 0; }
+  .exl-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; font-size: .8125rem; color: var(--tk-ink-3); }
+  .exl-pager nav { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .exl-pager a, .exl-pager span.cur { min-width: 34px; height: 34px; padding: 0 .65rem; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--tk-border);
+    background: var(--tk-surface); color: var(--tk-ink-2); text-decoration: none; font-weight: 600; }
+  .exl-pager a:hover { border-color: var(--tk-primary); color: var(--tk-ink); }
+  .exl-pager span.cur { background: var(--tk-primary); border-color: var(--tk-primary); color: #fff; }
+  .exl-pager .off { opacity: .45; pointer-events: none; }
+  .exl-lock { display: inline-flex; align-items: center; gap: .25rem; margin-top: .25rem; font-size: .75rem; color: var(--tk-ink-3); }
+  @media (max-width: 767.98px) { .exl-term > summary .sum-bar { margin-left: 0; flex-basis: 100%; } }
   .exl-help { margin-top: 1rem; font-size: .8125rem; color: var(--tk-ink-2); }
   .exl-help summary { cursor: pointer; font-weight: 600; }
   .exl-help ol { margin: .5rem 0 0; padding-left: 1.2rem; }
@@ -1000,9 +1022,30 @@
       </x-sp.empty>
     @endif
   @else
+    @php
+      $groups = $groups->sortBy(fn($list, $key) => array_search($key, $termPages->getCollection()->all(), true));
+      $anyCurrent = $groups->contains(fn($list) => $list->first()->term?->is_current);
+    @endphp
     @foreach ($groups as $termKey => $list)
-      @php $first = $list->first(); @endphp
-      <x-sp.box class="exl-term" :title="$termName($first) . ($first->term?->is_current ? ' · current term' : '') . ' · ' . $list->count() . ' ' . \Illuminate\Support\Str::plural('exam', $list->count())" :id="'exlTerm' . $termKey">
+      @php
+        $first = $list->first();
+        $entered = $list->sum(fn($e) => $progress[$e->id]['entered'] ?? 0);
+        $expected = $list->sum(fn($e) => $progress[$e->id]['expected'] ?? 0);
+        $tpc = $expected ? (int) floor($entered / $expected * 100) : 0;
+        $closed = $list->every(fn($e) => in_array($windows[$e->id]['code'] ?? '', ['closed', 'released'], true));
+        $open = $first->term?->is_current || $termId || (!$anyCurrent && $loop->first);
+      @endphp
+      <details class="exl-term" id="exlTerm{{ $termKey }}" @if ($open) open @endif>
+        <summary>
+          <i class="bx bx-chevron-right chev" aria-hidden="true"></i>
+          <h2>{{ $termName($first) }}</h2>
+          @if ($first->term?->is_current)<span class="sp-pill on">Current term</span>@endif
+          @if ($closed)<span class="sp-pill off"><i class="bx bx-lock-alt" aria-hidden="true"></i> Closed for marks</span>@endif
+          <span class="meta">{{ $list->count() }} {{ \Illuminate\Support\Str::plural('exam', $list->count()) }}</span>
+          @if ($expected)
+            <span class="sum-bar"><span class="b" aria-hidden="true"><i style="width: {{ $tpc }}%"></i></span>{{ $tpc }}% of marks in</span>
+          @endif
+        </summary>
         <div class="exl-wrap">
           <table class="exl-table">
             <thead>
@@ -1054,13 +1097,21 @@
                     @if ($exam->is_published && $exam->status !== 'results_released')
                       <div class="exl-muted" style="margin-top: .2rem;">Results published</div>
                     @endif
+                    @php $w = $windows[$exam->id] ?? null; @endphp
+                    @if ($w && $w['code'] === 'closed')
+                      <div class="exl-lock"><i class="bx bx-lock-alt" aria-hidden="true"></i>Closed for marks</div>
+                    @elseif ($w && $w['code'] === 'reopened')
+                      <div class="exl-lock" title="{{ $exam->reopen_reason }}"><i class="bx bx-lock-open-alt" aria-hidden="true"></i>Reopened until {{ $w['reopened_until']->format('j M') }}</div>
+                    @endif
                   </td>
                   <td class="exl-acts">
                     @if ($exam->classes->isNotEmpty())
                       <a class="sp-button sp-quiet sp-sm" href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id]) }}">Marks</a>
                     @endif
                     @can('manage exams')
-                      <button type="button" class="exl-icon" onclick="showEditModal({{ $exam->id }})" aria-label="Edit {{ $exam->name }}" title="Edit"><i class="bx bx-edit" aria-hidden="true"></i></button>
+                      @if (($windows[$exam->id]['code'] ?? '') !== 'closed')
+                        <button type="button" class="exl-icon" onclick="showEditModal({{ $exam->id }})" aria-label="Edit {{ $exam->name }}" title="Edit"><i class="bx bx-edit" aria-hidden="true"></i></button>
+                      @endif
                     @endcan
                     @canany(['manage exams', 'publish exam results'])
                       <div class="dropdown d-inline-block">
@@ -1075,7 +1126,14 @@
                             @endif
                           @endcan
                           @can('manage exams')
-                            <li><button type="button" class="dropdown-item" onclick="duplicateExam({{ $exam->id }})"><i class="bx bx-copy me-2" aria-hidden="true"></i>Make a copy</button></li>
+                            @if (($w['code'] ?? '') === 'closed')
+                              <li><button type="button" class="dropdown-item" onclick="reopenEntry({{ $exam->id }}, @js($exam->name))"><i class="bx bx-lock-open-alt me-2" aria-hidden="true"></i>Reopen marks for {{ \App\Services\exams\MarkEntryWindow::REOPEN_DAYS }} days</button></li>
+                            @elseif (($w['code'] ?? '') === 'reopened')
+                              <li><button type="button" class="dropdown-item" onclick="closeEntry({{ $exam->id }})"><i class="bx bx-lock-alt me-2" aria-hidden="true"></i>Close marks now</button></li>
+                            @endif
+                            @if (($w['code'] ?? '') !== 'closed')
+                              <li><button type="button" class="dropdown-item" onclick="duplicateExam({{ $exam->id }})"><i class="bx bx-copy me-2" aria-hidden="true"></i>Make a copy</button></li>
+                            @endif
                             @if ($exam->canBeDeleted())
                               <li><hr class="dropdown-divider"></li>
                               <li><button type="button" class="dropdown-item text-danger" onclick="confirmDelete({{ $exam->id }}, @js($exam->name))"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete</button></li>
@@ -1090,8 +1148,27 @@
             </tbody>
           </table>
         </div>
-      </x-sp.box>
+      </details>
     @endforeach
+
+    @if ($termPages->lastPage() > 1)
+      <div class="exl-pager">
+        <span>Terms {{ $termPages->firstItem() }}–{{ $termPages->lastItem() }} of {{ $termPages->total() }}</span>
+        <nav aria-label="Pages of terms">
+          <a href="{{ $termPages->previousPageUrl() ?? '#' }}" class="{{ $termPages->onFirstPage() ? 'off' : '' }}" aria-label="Newer terms"><i class="bx bx-chevron-left" aria-hidden="true"></i></a>
+          @foreach ($termPages->getUrlRange(1, $termPages->lastPage()) as $n => $url)
+            @if ($n === $termPages->currentPage())
+              <span class="cur" aria-current="page">{{ $n }}</span>
+            @elseif ($n === 1 || $n === $termPages->lastPage() || abs($n - $termPages->currentPage()) <= 1)
+              <a href="{{ $url }}">{{ $n }}</a>
+            @elseif (abs($n - $termPages->currentPage()) === 2)
+              <span>…</span>
+            @endif
+          @endforeach
+          <a href="{{ $termPages->nextPageUrl() ?? '#' }}" class="{{ $termPages->hasMorePages() ? '' : 'off' }}" aria-label="Older terms"><i class="bx bx-chevron-right" aria-hidden="true"></i></a>
+        </nav>
+      </div>
+    @endif
   @endif
 
   <details class="exl-help">
@@ -1808,6 +1885,29 @@
         failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     });
+
+    async function reopenEntry(id, name) {
+      const reason = prompt(`Reopen marks for ${name} for {{ \App\Services\exams\MarkEntryWindow::REOPEN_DAYS }} days.\nWhy does it need reopening?`);
+      if (reason === null) return;
+      const r = await fetch(`/exams/${id}/reopen`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+        body: JSON.stringify({ reason })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) { pageSay(d.message); setTimeout(() => location.reload(), 900); }
+      else failSay(d.message || (d.errors?.reason?.[0]) || 'It could not be reopened.');
+    }
+
+    async function closeEntry(id) {
+      const r = await fetch(`/exams/${id}/close-entry`, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.success) { pageSay(d.message); setTimeout(() => location.reload(), 900); }
+      else failSay(d.message || 'It could not be closed.');
+    }
 
     async function duplicateExam(id) {
       try {
