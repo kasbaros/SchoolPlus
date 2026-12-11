@@ -174,12 +174,14 @@ class YearClosureService
         $summary = $academicYear->generateClosureSummary();
 
         // Check for warnings (non-blocking issues)
-        $warnings = $this->getClosureWarnings($schoolId, $year);
+        $warningChecks = $this->getClosureWarnings($academicYear, $summary);
 
         return [
             'can_close' => $validation['can_close'],
             'issues' => $validation['issues'],
-            'warnings' => $warnings,
+            'warnings' => collect($warningChecks)->where(1, 'warn')->map(fn ($c) => $c[2] . '. ' . $c[3])->values()->all(),
+            // Every check, blocking or not, for the preview page: [key, pass|fail|warn|note, title, detail]
+            'checks' => array_merge($validation['checks'] ?? [], $warningChecks),
             'summary' => $summary,
             'year' => $year,
             'school_id' => $schoolId,
@@ -187,35 +189,34 @@ class YearClosureService
     }
 
     /**
-     * Get non-blocking warnings for year closure
-     *
-     * @param int $schoolId
-     * @param string $year
-     * @return array
+     * Non-blocking checks for year closure, in the same shape as AcademicYear::canBeClosed()['checks'].
      */
-    private function getClosureWarnings(int $schoolId, string $year): array
+    private function getClosureWarnings(AcademicYear $academicYear, array $summary): array
     {
-        $warnings = [];
+        $checks = [];
 
-        // Check for outstanding balances
-        $terms = Term::where('school_id', $schoolId)
-            ->where('academic_year', $year)
-            ->pluck('id');
-
-        $outstandingBalance = DB::table('fees')
-            ->whereIn('term_id', $terms)
-            ->sum('amount_due');
-
-        if ($outstandingBalance > 0) {
-            $warnings[] = "There are outstanding fees totaling " . number_format($outstandingBalance) . " UGX.";
+        $outstanding = (float) ($summary['outstanding_balance'] ?? 0);
+        if ($outstanding > 0) {
+            $checks[] = ['fees', 'warn', number_format($outstanding) . ' UGX in fees is still unpaid',
+                'Closing does not clear it: the balances carry on with each student.'];
+        } else {
+            $checks[] = ['fees', 'pass', 'No unpaid fees for this year', 'Every billed fee is settled.'];
         }
 
-        // Current students with no promotion, repeat or graduation into next year.
-        // Promotion rows are saved under the year students move INTO.
-        if (is_numeric($year)) {
-            $nextYear = (string) ((int) $year + 1);
+        // Promotion rows are saved under the year students move INTO: the next year that has terms,
+        // which is not always year + 1 (a school can skip a year and come back).
+        $nextYear = $summary['next_year'] ?? $academicYear->nextYearWithTerms();
+        $enrolled = $academicYear->enrolledStudentIds();
+
+        if ($enrolled->isEmpty()) {
+            $checks[] = ['moves', 'note', 'No students were billed this year', 'There is no one to promote, keep back or graduate.'];
+        } elseif (!$nextYear) {
+            $checks[] = ['moves', 'warn', 'Next year is not set up yet',
+                'Promotions are saved against next year, so they can only be recorded once its terms exist.'];
+        } else {
             $notMoved = DB::table('students')
-                ->where('school_id', $schoolId)
+                ->where('school_id', $academicYear->school_id)
+                ->whereIn('id', $enrolled)
                 ->where('deactivated', 0)
                 ->where('alumni', 0)
                 ->whereNotExists(function ($q) use ($nextYear) {
@@ -226,11 +227,14 @@ class YearClosureService
                 ->count();
 
             if ($notMoved > 0) {
-                $warnings[] = "{$notMoved} current student(s) have not been promoted, kept back or graduated for {$nextYear}.";
+                $checks[] = ['moves', 'warn', number_format($notMoved) . ' ' . ($notMoved === 1 ? 'student has' : 'students have') . " no move into {$nextYear}",
+                    "They were here in {$academicYear->year} but have not been promoted, kept back or graduated."];
+            } else {
+                $checks[] = ['moves', 'pass', "Every student has a move into {$nextYear}", 'Promoted, kept back or graduated.'];
             }
         }
 
-        return $warnings;
+        return $checks;
     }
 
     /**

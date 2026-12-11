@@ -32,13 +32,13 @@ class AcademicYearController extends Controller
     {
         $schoolId = Auth::user()->school_id;
 
-        // Get all years from terms
-        $years = Term::where('school_id', $schoolId)
-            ->distinct()
-            ->pluck('academic_year')
-            ->filter()
-            ->sort()
-            ->values();
+        // All of the school's terms in one query; the page draws each year's terms on a calendar strip.
+        $allTerms = Term::where('school_id', $schoolId)
+            ->orderBy('start_date')
+            ->get(['id', 'type', 'academic_year', 'start_date', 'end_date', 'is_current', 'is_provisional']);
+
+        $termsByYear = $allTerms->filter(fn ($term) => filled($term->academic_year))->groupBy('academic_year');
+        $years = $termsByYear->keys()->sort()->values();
 
         // Get academic year records
         $academicYears = AcademicYear::where('school_id', $schoolId)
@@ -48,12 +48,9 @@ class AcademicYearController extends Controller
             ->keyBy('year');
 
         // Combine with years from terms
-        $yearsList = $years->map(function ($year) use ($academicYears, $schoolId) {
+        $yearsList = $years->map(function ($year) use ($academicYears, $termsByYear) {
             $academicYear = $academicYears->get($year);
-
-            $termsCount = Term::where('school_id', $schoolId)
-                ->where('academic_year', $year)
-                ->count();
+            $terms = $termsByYear->get($year, collect())->values();
 
             return [
                 'year' => $year,
@@ -61,7 +58,8 @@ class AcademicYearController extends Controller
                 'closed_at' => $academicYear?->closed_at,
                 'closed_by' => $academicYear?->closedBy?->name,
                 'closure_summary' => $academicYear?->closure_summary,
-                'terms_count' => $termsCount,
+                'terms_count' => $terms->count(),
+                'terms' => $terms,
                 'can_manage' => true, // Add permission check if needed
             ];
         });
@@ -69,6 +67,8 @@ class AcademicYearController extends Controller
         return view('content.academic-years.index', [
             'years' => $yearsList,
             'schoolId' => $schoolId,
+            'currentTerm' => $allTerms->firstWhere('is_current', true),
+            'unassignedTerms' => $allTerms->filter(fn ($term) => blank($term->academic_year))->count(),
         ]);
     }
 
