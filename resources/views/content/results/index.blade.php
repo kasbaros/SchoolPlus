@@ -182,7 +182,11 @@
               <a href="{{ route('results.index', ['term' => $term->id, 'exam' => $e->id]) }}" @if ($exam && $exam->id === $e->id) aria-current="page" @endif>
                 <i class="bx {{ \App\Services\exams\AssessmentRules::icon($e->type) }}" aria-hidden="true"></i>
                 <b>{{ $e->name }}</b>
-                <small>{{ $typeLabel($e) }} · {{ $howMarked($e) }} · {{ $progress[$e->id] ?? 0 }}% in@if (!($windows[$e->id]['open'] ?? true)) · closed for marks@endif</small>
+                @php
+                  $wc = $windows[$e->id]['code'] ?? 'open';
+                  $lockNote = ['closed' => ' · closed for marks', 'released' => ' · results released', 'not_started' => ' · opens ' . ($e->start_date?->format('j M') ?? 'later')][$wc] ?? '';
+                @endphp
+                <small>{{ $typeLabel($e) }} · {{ $howMarked($e) }} · {{ $progress[$e->id] ?? 0 }}% in{{ $lockNote }}</small>
                 <span class="bar" aria-hidden="true"><span style="width: {{ $progress[$e->id] ?? 0 }}%"></span></span>
               </a>
             </li>
@@ -210,11 +214,11 @@
     @else
       <div class="rb-now {{ $partOf($exam) === 'exam' ? 'is-exam' : '' }}">
         <div>
-          <span class="k">{{ ($windows[$exam->id]['open'] ?? true) ? 'Entering marks for' : 'Marks for (closed)' }}</span>
+          <span class="k">{{ ['closed' => 'Marks for (closed)', 'released' => 'Marks for (results released)', 'not_started' => 'Marks for (not open yet)'][$windows[$exam->id]['code'] ?? ''] ?? 'Entering marks for' }}</span>
           <h2>{{ $exam->name }} <span>· {{ $typeLabel($exam) }}</span></h2>
         </div>
       @if (!($windows[$exam->id]['open'] ?? true))
-        <p class="sp-hint" style="margin: 0; flex: 1 1 100%;"><i class="bx bx-lock-alt" aria-hidden="true"></i> {{ $windows[$exam->id]['message'] }} Marks can be viewed but not changed.</p>
+        <p class="sp-hint" style="margin: 0; flex: 1 1 100%;"><i class="bx {{ ($windows[$exam->id]['code'] ?? '') === 'not_started' ? 'bx-time-five' : 'bx-lock-alt' }}" aria-hidden="true"></i> {{ $windows[$exam->id]['message'] }}{{ ($windows[$exam->id]['code'] ?? '') === 'not_started' ? '' : ' Marks can be viewed but not changed.' }}</p>
       @elseif (($windows[$exam->id]['code'] ?? '') === 'reopened')
         <p class="sp-hint" style="margin: 0; flex: 1 1 100%;"><i class="bx bx-lock-open-alt" aria-hidden="true"></i> {{ $windows[$exam->id]['message'] }}</p>
       @endif

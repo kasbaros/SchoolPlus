@@ -156,7 +156,7 @@
   <div class="ms-now {{ $part === 'exam' ? 'is-exam' : '' }}">
     <i class="bx {{ \App\Services\exams\AssessmentRules::icon($exam->type) }}" aria-hidden="true"></i>
     <div class="txt">
-      <span class="k">{{ $window['open'] ? 'Entering marks for' : 'Marks for (read only)' }}</span>
+      <span class="k">{{ $window['open'] ? 'Entering marks for' : ($window['code'] === 'not_started' ? 'Marks for (not open yet)' : 'Marks for (read only)') }}</span>
       <b>{{ $exam->name }}</b> <span>· {{ $exam->type_label }} · {{ $howMarked($exam) }}</span>
     </div>
     @if ($termExams->count() > 1)
@@ -172,7 +172,7 @@
     <div class="sp-note is-warn ms-closed" role="status">
       <i class="bx bx-lock-alt" aria-hidden="true"></i>
       <div>
-        <strong>Mark entry is closed.</strong> {{ $window['message'] }}
+        <strong>{{ $window['code'] === 'not_started' ? 'Not open yet.' : 'Mark entry is closed.' }}</strong> {{ $window['message'] }}
         @if ($window['code'] === 'closed')
           @can('manage exams')
             <form class="ms-reopen" onsubmit="reopenExam(event)">
