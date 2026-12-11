@@ -24,10 +24,9 @@
     {
       "name": "Subjects",
       "icon": "menu-icon tf-icons bx bx-book-open",
-      "slug": "subjects",
+      "slug": ["subjects.index", "subjects.show", "subjects.assign", "subjects.changes"],
       "submenu": [
-        { "url": "/subjects", "name": "Subjects", "slug": "subjects.index", "permission": "view subjects" },
-        { "url": "/subjects/combinations", "name": "Combinations", "slug": "subjects.combinations.index", "permission": "view subjects" }
+        { "url": "/subjects", "name": "Subjects", "slug": "subjects.index", "permission": "view subjects" }
       ]
     },
     {
@@ -167,6 +166,15 @@
         { "url": "/terms", "name": "Terms", "slug": "terms", "permission": "view terms" },
         { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grading-scales" },
         { "url": "/attendance/plans", "name": "Attendance Plans", "slug": "attendance.plans", "permission": "view attendance plans" }
+      ]
+    },
+    {
+      "name": "Subjects setup",
+      "icon": "menu-icon tf-icons bx bx-layer",
+      "slug": ["subjects.combinations"],
+      "hint": "Combinations, subsidiary rules, electives",
+      "submenu": [
+        { "url": "/subjects/combinations", "name": "Combinations", "slug": "subjects.combinations.index", "permission": "view subjects" }
       ]
     },
     {

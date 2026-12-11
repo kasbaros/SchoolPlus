@@ -189,7 +189,7 @@
                 <p class="sp-hint mt-0">Everyone ticked goes on the same combination. General Paper and the class's compulsory subjects come with it.</p>
 
                 @if ($combinations->isEmpty())
-                  <p class="sp-hint mb-0">No combinations are open for this class. <a href="{{ route('subjects.combinations.index') }}">Add one</a>.</p>
+                  <p class="sp-hint mb-0">No combinations are open for this class. Add one under <a href="{{ route('subjects.combinations.index') }}">Settings › Subjects setup</a>.</p>
                 @else
                   <div class="sp-picks" id="asg-combos">
                     @foreach ($combinations as $c)

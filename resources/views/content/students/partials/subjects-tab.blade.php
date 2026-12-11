@@ -173,7 +173,7 @@
         </div>
         <div class="pf-card-body">
           @if ($sub['combinations']->isEmpty())
-            <p class="mb-0 sj-muted">No combinations are open to this class. Set them up under <a href="{{ route('subjects.combinations.index') }}">Combinations</a>.</p>
+            <p class="mb-0 sj-muted">No combinations are open to this class. Set them up under <a href="{{ route('subjects.combinations.index') }}">Settings › Subjects setup</a>.</p>
           @else
             <div class="sj-pick">
               @foreach ($sub['combinations'] as $c)

@@ -150,7 +150,7 @@
 
 <div class="sp-page">
 
-  <x-sp.page-header eyebrow="Subjects" title="A-level combinations" lede="The subject combinations S5 and S6 students can take, and the rules that set each one's second subsidiary.">
+  <x-sp.page-header eyebrow="Settings · Subjects setup" title="A-level combinations" lede="The subject combinations S5 and S6 students can take, and the rules that set each one's second subsidiary.">
     @if ($canManage)
     <x-slot:actions>
       <a href="{{ route('subjects.assign') }}" class="sp-button sp-quiet"><i class="bx bx-user-check" aria-hidden="true"></i> Assign to students</a>
