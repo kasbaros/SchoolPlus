@@ -124,8 +124,13 @@ class ResultController extends Controller
     // A-level subjects with two or more papers are marked per paper (UNEB rules).
     $paperCount = Result::paperMode((int) $examId, (int) $subjectId);
 
+    // The class's other subjects in this exam, with how far each has got, for the switcher.
+    $siblings = collect($this->getEntryStatus((int) $examId, (int) $classId))
+      ->filter(fn($r) => $r['total_students'] > 0)->values();
+
     return view('content.results.results-entry', compact(
       'paperCount',
+      'siblings',
       'exam',
       'class',
       'subject',

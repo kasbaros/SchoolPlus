@@ -75,6 +75,14 @@ class ExamController extends Controller
       $exam->updateStatusFromDates();
     }
 
+    // Marks entered so far for each exam listed (same counting as the results board).
+    $boards = app(\App\Services\exams\ResultsBoard::class);
+    $progress = [];
+    foreach ($exams as $exam) {
+      $b = $boards->board($exam);
+      $progress[$exam->id] = ['entered' => $b['entered'], 'expected' => $b['expected']];
+    }
+
     // Get statistics
     $stats = [
       'total' => Exam::where('school_id', $schoolId)->count(),
@@ -171,6 +179,7 @@ class ExamController extends Controller
 
     return view('content.exams.index', compact(
       'exams',
+      'progress',
       'stats',
       'terms',
       'currentTerm',

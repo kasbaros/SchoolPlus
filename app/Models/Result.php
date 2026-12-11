@@ -287,6 +287,7 @@ class Result extends Model
         'student_id' => $student->id,
         'student_name' => self::studentName($student),
         'admission_no' => $student->admission_number ?? $student->id,
+        'student_code' => $student->student_code,
         'score' => $result?->score,
         'grade' => $result?->grade,
         'grade_label' => $result?->grade_label,
@@ -361,6 +362,9 @@ class Result extends Model
 
     [, $map] = self::roster($examId, $classId);
     $enrolled = self::enrolledCount($map, $subjectId);
+    // Only learners on the class list now count: marks stored for the class by
+    // learners who have since moved class stay out of the figures.
+    $results = $results->filter(fn($r) => isset($map[(int) $r->student_id]))->values();
     // Only marks for students who take the subject count towards progress.
     $enteredTaking = $results->filter(fn($r) => EnrolmentService::takes($map, (int) $r->student_id, $subjectId))->count();
 

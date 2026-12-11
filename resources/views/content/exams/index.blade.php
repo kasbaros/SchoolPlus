@@ -1,6 +1,6 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Examinations')
+@section('title', 'Exams - Academics')
 
 @section('vendor-style')
   <style>
@@ -885,247 +885,220 @@
 @endsection
 
 @section('content')
+<style>
+  .exl-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+  .exl-bar label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
+  .exl-bar .sp-ctl { min-width: 190px; }
+  .exl-bar .clear { font-size: .8125rem; font-weight: 600; color: var(--tk-primary); text-decoration: none; padding-bottom: .55rem; }
+  @media (max-width: 767.98px) { .exl-bar form > div, .exl-bar .sp-ctl { width: 100%; } }
+
+  .exl-table { width: 100%; font-size: .875rem; margin: 0; }
+  .exl-table th, .exl-table td { padding: .75rem .9rem; border-bottom: 1px solid var(--tk-border); vertical-align: middle; }
+  .exl-table thead th { font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); background: var(--tk-surface-2); white-space: nowrap; }
+  .exl-table tbody tr:last-child td { border-bottom: 0; }
+  .exl-table tbody tr:hover td { background: var(--tk-surface-2); }
+  .exl-name strong { display: block; font-weight: 700; color: var(--tk-ink); }
+  .exl-name span { font-size: .75rem; color: var(--tk-ink-3); }
+  .exl-muted { color: var(--tk-ink-3); font-size: .8125rem; }
+  .exl-classes { display: flex; flex-wrap: wrap; gap: .25rem; max-width: 220px; }
+  .exl-classes span { font-size: .6875rem; font-weight: 700; padding: .1rem .4rem; border-radius: 5px; background: var(--tk-surface-2); color: var(--tk-ink-2); }
+  .exl-prog { min-width: 130px; }
+  .exl-prog .bar { height: 6px; border-radius: 999px; background: var(--tk-surface-2); overflow: hidden; margin-bottom: .3rem; }
+  .exl-prog .bar span { display: block; height: 100%; border-radius: 999px; background: var(--tk-warn); }
+  .exl-prog .bar span.full { background: var(--tk-ok); }
+  .exl-prog small { font-size: .75rem; color: var(--tk-ink-3); font-variant-numeric: tabular-nums; }
+  .exl-acts { white-space: nowrap; text-align: right; }
+  .exl-acts .sp-button { vertical-align: middle; }
+  .exl-icon { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--tk-border); background: var(--tk-surface); color: var(--tk-ink-2); vertical-align: middle; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+  .exl-icon:hover { color: var(--tk-ink); border-color: var(--tk-primary); }
+  .exl-icon:active { transform: scale(.96); }
+  .exl-wrap { overflow-x: auto; }
+  .exl-term + .exl-term { margin-top: 1rem; }
+  .exl-help { margin-top: 1rem; font-size: .8125rem; color: var(--tk-ink-2); }
+  .exl-help summary { cursor: pointer; font-weight: 600; }
+  .exl-help ol { margin: .5rem 0 0; padding-left: 1.2rem; }
+  .exl-help li { margin-bottom: .25rem; }
+</style>
+
+@php
+  $pill = ['draft' => 'off', 'scheduled' => 'hod', 'in_progress' => 'warn', 'marking' => 'warn', 'completed' => 'on', 'results_released' => 'on'];
+  $filtered = $termId || $type || $status || $academicYear || $educationLevel;
+  $groups = $exams->groupBy(fn($e) => $e->term_id ?: 0);
+  $termName = fn($e) => $e->term ? trim($e->term->type . ' ' . $e->term->academic_year) : ($e->academic_year ?: 'No term');
+@endphp
+
 <div class="sp-page ex-hub">
-  <x-sp.page-header eyebrow="Academics" title="Examination Sessions" lede="Create and manage exam periods for your school">
-    <p class="sp-lede sp-head-meta">
-      <i class='bx bx-buildings'></i>
-      <span>{{ $schoolInfo['type_label'] }} School</span>
-      <span style="opacity: 0.7;">•</span>
-      <span>{{ implode(', ', $schoolInfo['level_labels']) }}</span>
-      </p>
+  <x-sp.page-header eyebrow="Academics" title="Exams"
+    lede="Each exam is one sitting, such as a mid-term or an activity of integration, with its classes, subjects and dates. Marks for it are entered on the Results board.">
     <x-slot:actions>
-        <button class="sp-button sp-go" onclick="showAddModal()">
-        <i class='bx bx-plus'></i>
-        <span>Create Exam Session</span>
-        </button>
+      <a href="{{ route('results.index') }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
+      @can('manage exams')
+        <button type="button" class="sp-button sp-go" onclick="showAddModal()"><i class="bx bx-plus" aria-hidden="true"></i> New exam</button>
+      @endcan
     </x-slot:actions>
   </x-sp.page-header>
-  <!-- How It Works Info Card -->
-  <div class="ex-info-card">
-    <div class="ex-info-card-header">
-      <div class="ex-info-card-title">
-        <i class='bx bx-info-circle'></i>
-        <span>What is an Exam Session?</span>
-      </div>
-      <button class="ex-info-toggle" onclick="toggleInfoCard()">
-        <span id="toggleText">Hide</span>
-        <i class='bx bx-chevron-up' id="toggleIcon"></i>
-      </button>
-    </div>
-    <div class="ex-info-content" id="infoContent">
-      <p class="ex-info-text">
-        An <strong>Exam Session</strong> is an examination period like "End of Term 1 Exams 2025" — not individual test
-        papers.
-        You create a session, assign which classes and subjects are involved, set the dates, and then teachers can enter
-        marks for each student.
-      </p>
-      <div class="ex-journey">
-        <div class="ex-journey-step active">
-          <span class="ex-journey-num">1</span>
-          <span>Create Session</span>
-        </div>
-        <div class="ex-journey-step">
-          <span class="ex-journey-num">2</span>
-          <span>Assign Classes & Subjects</span>
-        </div>
-        <div class="ex-journey-step">
-          <span class="ex-journey-num">3</span>
-          <span>Exams Take Place</span>
-        </div>
-        <div class="ex-journey-step">
-          <span class="ex-journey-num">4</span>
-          <span>Enter Marks</span>
-        </div>
-        <div class="ex-journey-step">
-          <span class="ex-journey-num">5</span>
-          <span>Publish Results</span>
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <div class="ex-stats-grid">
-    <div class="ex-stat-card">
-      <div class="ex-stat-icon total"><i class='bx bx-file'></i></div>
-      <div class="ex-stat-info">
-        <h4>{{ $stats['total'] }}</h4>
-        <p>Total Sessions</p>
-      </div>
-    </div>
-    <div class="ex-stat-card">
-      <div class="ex-stat-icon upcoming"><i class='bx bx-calendar'></i></div>
-      <div class="ex-stat-info">
-        <h4>{{ $stats['upcoming'] }}</h4>
-        <p>Upcoming</p>
-      </div>
-    </div>
-    <div class="ex-stat-card">
-      <div class="ex-stat-icon ongoing"><i class='bx bx-loader-circle'></i></div>
-      <div class="ex-stat-info">
-        <h4>{{ $stats['ongoing'] }}</h4>
-        <p>In Progress</p>
-      </div>
-    </div>
-    <div class="ex-stat-card">
-      <div class="ex-stat-icon completed"><i class='bx bx-check-circle'></i></div>
-      <div class="ex-stat-info">
-        <h4>{{ $stats['completed'] }}</h4>
-        <p>Completed</p>
-      </div>
-    </div>
-  </div>
+  <section class="sp-stats" aria-label="Summary">
+    <x-sp.stat :value="$stats['total']" label="Exams set" />
+    <x-sp.stat :value="$stats['upcoming']" label="Coming up" />
+    <x-sp.stat :value="$stats['ongoing']" label="Being sat now" />
+    <x-sp.stat :value="$stats['completed']" label="Finished or released" />
+  </section>
 
-  <div class="ex-filters-card">
-    <form method="GET" action="{{ route('exams.index') }}">
-      <div class="ex-filters-grid">
-        <div class="ex-form-group">
-          <label>Academic Year</label>
-          <select name="academic_year" class="ex-form-control" onchange="this.form.submit()">
-            <option value="">All Years</option>
-            @foreach($academicYears as $year)
-              <option value="{{ $year }}" {{ $academicYear == $year ? 'selected' : '' }}>{{ $year }}</option>
-            @endforeach
-          </select>
-        </div>
-        <div class="ex-form-group">
-          <label>Term</label>
-          <select name="term_id" class="ex-form-control" onchange="this.form.submit()">
-            <option value="">All Terms</option>
-            @foreach($terms as $term)
-              <option value="{{ $term->id }}" {{ $termId == $term->id ? 'selected' : '' }}>
-                {{ $term->type }} - {{ $term->academic_year }}
-              </option>
-            @endforeach
-          </select>
-        </div>
-        <div class="ex-form-group">
-          <label>Exam Type</label>
-          <select name="type" class="ex-form-control" onchange="this.form.submit()">
-            <option value="">All Types</option>
-            @foreach($examTypes as $key => $label)
-              <option value="{{ $key }}" {{ $type == $key ? 'selected' : '' }}>{{ $label }}</option>
-            @endforeach
-          </select>
-        </div>
-        <div class="ex-form-group">
-          <label>Status</label>
-          <select name="status" class="ex-form-control" onchange="this.form.submit()">
-            <option value="">All Statuses</option>
-            @foreach($examStatuses as $key => $label)
-              <option value="{{ $key }}" {{ $status == $key ? 'selected' : '' }}>{{ $label }}</option>
-            @endforeach
-          </select>
-        </div>
+  <div class="exl-bar">
+    <form method="GET" action="{{ route('exams.index') }}" class="d-flex flex-wrap gap-2 align-items-end">
+      <div>
+        <label for="exlTerm">Term</label>
+        <select id="exlTerm" name="term_id" class="sp-ctl form-select" onchange="this.form.submit()">
+          <option value="">All terms</option>
+          @foreach ($terms as $t)
+            <option value="{{ $t->id }}" @selected($termId == $t->id)>{{ trim($t->type . ' ' . $t->academic_year) }}{{ $t->is_current ? ' (current)' : '' }}</option>
+          @endforeach
+        </select>
       </div>
+      <div>
+        <label for="exlType">Kind of exam</label>
+        <select id="exlType" name="type" class="sp-ctl form-select" onchange="this.form.submit()">
+          <option value="">All kinds</option>
+          @foreach ($examTypes as $key => $label)
+            <option value="{{ $key }}" @selected($type == $key)>{{ $label }}</option>
+          @endforeach
+        </select>
+      </div>
+      <div>
+        <label for="exlStatus">Status</label>
+        <select id="exlStatus" name="status" class="sp-ctl form-select" onchange="this.form.submit()">
+          <option value="">Any status</option>
+          @foreach ($examStatuses as $key => $label)
+            <option value="{{ $key }}" @selected($status == $key)>{{ $label }}</option>
+          @endforeach
+        </select>
+      </div>
+      @if ($filtered)
+        <a class="clear" href="{{ route('exams.index') }}">Clear filters</a>
+      @endif
     </form>
   </div>
 
-  @if($exams->isEmpty())
-    <div class="ex-empty-state">
-      <i class='bx bx-calendar-event'></i>
-      <h3>No Exam Sessions Yet</h3>
-      <p>Create your first exam session to start managing examinations. An exam session groups together the classes,
-        subjects, and dates for an examination period.</p>
-      <button class="sp-button sp-go" onclick="showAddModal()">
-        <i class='bx bx-plus'></i> Create Exam Session
-      </button>
-    </div>
+  @if ($exams->isEmpty())
+    @if ($filtered)
+      <x-sp.empty icon="bx-filter-alt" title="No exams match these filters" text="Try another term, kind or status.">
+        <a href="{{ route('exams.index') }}" class="sp-button sp-quiet">Clear filters</a>
+      </x-sp.empty>
+    @else
+      <x-sp.empty icon="bx-calendar-plus" title="Set your first exam" text="An exam groups the classes, subjects and dates of one sitting. Once it exists, teachers can enter its marks.">
+        @can('manage exams')
+          <button type="button" class="sp-button sp-go" onclick="showAddModal()"><i class="bx bx-plus" aria-hidden="true"></i> New exam</button>
+        @endcan
+      </x-sp.empty>
+    @endif
   @else
-    @foreach($exams as $exam)
-      <div class="ex-exam-card" data-id="{{ $exam->id }}">
-        <div class="ex-exam-header">
-          <div class="ex-exam-main">
-            <div class="ex-exam-icon">
-              <i class='bx {{ $exam->type_icon }}'></i>
-            </div>
-            <div class="ex-exam-info">
-              <h4>{{ $exam->name }}</h4>
-              <p>
-                {{ $exam->code }} &bull; {{ $exam->term ? $exam->term->type . ' ' . $exam->academic_year : $exam->academic_year }}</p>
-              <div class="ex-exam-meta">
-              <span class="ex-exam-meta-item">
-                <i class='bx bx-calendar'></i>
-                {{ $exam->date_range }}
-              </span>
-                <span class="ex-exam-meta-item">
-                <i class='bx bx-time'></i>
-                {{ $exam->duration_days }} day{{ $exam->duration_days > 1 ? 's' : '' }}
-              </span>
-                <span class="ex-exam-meta-item">
-                <i class='bx bx-group'></i>
-                {{ $exam->classes->count() }} class{{ $exam->classes->count() != 1 ? 'es' : '' }}
-              </span>
-                <span class="ex-exam-meta-item">
-                <i class='bx bx-book'></i>
-                {{ $exam->subjects->count() }} subject{{ $exam->subjects->count() != 1 ? 's' : '' }}
-              </span>
-              </div>
-            </div>
-          </div>
-          <div class="ex-exam-badges">
-          <span class="ex-badge ex-badge-status" style="background: {{ $exam->status_color }}">
-            {{ $exam->status_label }}
-          </span>
-            <span class="ex-badge ex-badge-type">{{ $exam->type_label }}</span>
-            <span class="ex-badge ex-badge-level">{{ $exam->education_level_label }}</span>
-          </div>
+    @foreach ($groups as $termKey => $list)
+      @php $first = $list->first(); @endphp
+      <x-sp.box class="exl-term" :title="$termName($first) . ($first->term?->is_current ? ' · current term' : '') . ' · ' . $list->count() . ' ' . \Illuminate\Support\Str::plural('exam', $list->count())" :id="'exlTerm' . $termKey">
+        <div class="exl-wrap">
+          <table class="exl-table">
+            <thead>
+              <tr>
+                <th scope="col">Exam</th>
+                <th scope="col">Classes</th>
+                <th scope="col">Dates</th>
+                <th scope="col">Marks entered</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach ($list as $exam)
+                @php
+                  $p = $progress[$exam->id] ?? ['entered' => 0, 'expected' => 0];
+                  $pc = $p['expected'] ? (int) floor($p['entered'] / $p['expected'] * 100) : 0;
+                @endphp
+                <tr data-id="{{ $exam->id }}">
+                  <td class="exl-name">
+                    <strong>{{ $exam->name }}</strong>
+                    <span>{{ $exam->type_label }} · out of {{ rtrim(rtrim(number_format((float) $exam->max_score, 1), '0'), '.') }}{{ $exam->code ? ' · ' . $exam->code : '' }}</span>
+                  </td>
+                  <td>
+                    @if ($exam->classes->isEmpty())
+                      <span class="exl-muted">None yet</span>
+                    @else
+                      <div class="exl-classes">
+                        @foreach ($exam->classes->sortBy('level') as $c)<span>{{ $c->display_name }}</span>@endforeach
+                      </div>
+                      <span class="exl-muted">{{ $exam->subjects->count() }} {{ \Illuminate\Support\Str::plural('subject', $exam->subjects->count()) }}</span>
+                    @endif
+                  </td>
+                  <td class="exl-muted" style="white-space: nowrap;">{{ $exam->date_range ?: '—' }}</td>
+                  <td class="exl-prog">
+                    @if ($p['expected'])
+                      <div class="bar" aria-hidden="true"><span class="{{ $pc >= 100 ? 'full' : '' }}" style="width: {{ $pc }}%"></span></div>
+                      <small>{{ $pc === 0 && $p['entered'] > 0 ? 'Under 1%' : $pc . '%' }} · {{ number_format($p['entered']) }} of {{ number_format($p['expected']) }}</small>
+                    @else
+                      <small>—</small>
+                    @endif
+                  </td>
+                  <td>
+                    <span class="sp-pill {{ $pill[$exam->status] ?? 'off' }}">{{ $exam->status_label }}</span>
+                    @if ($exam->is_published && $exam->status !== 'results_released')
+                      <div class="exl-muted" style="margin-top: .2rem;">Results published</div>
+                    @endif
+                  </td>
+                  <td class="exl-acts">
+                    @if ($exam->classes->isNotEmpty())
+                      <a class="sp-button sp-quiet sp-sm" href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id]) }}">Marks</a>
+                    @endif
+                    @can('manage exams')
+                      <button type="button" class="exl-icon" onclick="showEditModal({{ $exam->id }})" aria-label="Edit {{ $exam->name }}" title="Edit"><i class="bx bx-edit" aria-hidden="true"></i></button>
+                    @endcan
+                    @canany(['manage exams', 'publish exam results'])
+                      <div class="dropdown d-inline-block">
+                        <button type="button" class="exl-icon" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More for {{ $exam->name }}"><i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                          @can('publish exam results')
+                            @if ($exam->status === 'completed' && !$exam->is_published)
+                              <li><button type="button" class="dropdown-item" onclick="publishResults({{ $exam->id }})"><i class="bx bx-show me-2" aria-hidden="true"></i>Publish results</button></li>
+                            @endif
+                            @if ($exam->is_published)
+                              <li><button type="button" class="dropdown-item" onclick="unpublishResults({{ $exam->id }})"><i class="bx bx-hide me-2" aria-hidden="true"></i>Unpublish results</button></li>
+                            @endif
+                          @endcan
+                          @can('manage exams')
+                            <li><button type="button" class="dropdown-item" onclick="duplicateExam({{ $exam->id }})"><i class="bx bx-copy me-2" aria-hidden="true"></i>Make a copy</button></li>
+                            @if ($exam->canBeDeleted())
+                              <li><hr class="dropdown-divider"></li>
+                              <li><button type="button" class="dropdown-item text-danger" onclick="confirmDelete({{ $exam->id }}, @js($exam->name))"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete</button></li>
+                            @endif
+                          @endcan
+                        </ul>
+                      </div>
+                    @endcanany
+                  </td>
+                </tr>
+              @endforeach
+            </tbody>
+          </table>
         </div>
-
-        <div class="ex-exam-body">
-          <div class="ex-exam-details">
-            <div class="ex-detail-item">
-              <span class="ex-detail-label">Max Score</span>
-              <span class="ex-detail-value">{{ number_format($exam->max_score, 0) }}</span>
-            </div>
-            <div class="ex-detail-item">
-              <span class="ex-detail-label">Pass Score</span>
-              <span class="ex-detail-value">{{ number_format($exam->pass_score, 0) }}</span>
-            </div>
-            <div class="ex-detail-item">
-              <span class="ex-detail-label">Weight</span>
-              <span class="ex-detail-value">{{ number_format($exam->weight, 0) }}%</span>
-            </div>
-            <div class="ex-detail-item">
-              <span class="ex-detail-label">Grading Scale</span>
-              <span class="ex-detail-value">{{ $exam->gradingScale->name ?? 'Default' }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="ex-exam-footer">
-          @if($exam->status === 'completed')
-            <button class="ex-action-btn success" onclick="publishResults({{ $exam->id }})" title="Publish Results">
-              <i class='bx bx-show'></i> Publish
-            </button>
-          @endif
-          @if($exam->is_published)
-            <button class="ex-action-btn" onclick="unpublishResults({{ $exam->id }})" title="Unpublish Results">
-              <i class='bx bx-hide'></i> Unpublish
-            </button>
-          @endif
-          <button class="ex-action-btn" onclick="duplicateExam({{ $exam->id }})" title="Duplicate">
-            <i class='bx bx-copy'></i>
-          </button>
-          <button class="ex-action-btn" onclick="showEditModal({{ $exam->id }})" title="Edit">
-            <i class='bx bx-edit'></i>
-          </button>
-          @if($exam->canBeDeleted())
-            <button class="ex-action-btn delete"
-                    onclick="confirmDelete({{ $exam->id }}, '{{ addslashes($exam->name) }}')" title="Delete">
-              <i class='bx bx-trash'></i>
-            </button>
-          @endif
-        </div>
-      </div>
+      </x-sp.box>
     @endforeach
   @endif
+
+  <details class="exl-help">
+    <summary>How exams work</summary>
+    <ol>
+      <li>Set an exam for the term: its kind, dates, the mark it is out of, and the classes and subjects that sit it.</li>
+      <li>Its status follows the dates: scheduled before it starts, being sat while it runs, marking afterwards.</li>
+      <li>Teachers enter marks on the Results board, one square per class and subject.</li>
+      <li>When marking is complete, publish the results so they show on report cards and to parents.</li>
+    </ol>
+  </details>
 
   <!-- Add/Edit Exam Modal -->
   <div class="modal fade sp-dialog ex-modal" id="examModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="modalTitle">Create Exam Session</h5>
+          <h5 class="modal-title" id="modalTitle">New exam</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <form id="examForm">
@@ -1136,7 +1109,7 @@
             <div class="ex-modal-info">
               <div class="ex-modal-info-title">
                 <i class='bx bx-bulb'></i>
-                <span>Creating an Exam Session</span>
+                <span>Creating an exam</span>
               </div>
               <p class="ex-modal-info-text">
                 You're creating an examination period (e.g., "End of Term 1 Exams"). Select the education level first,
@@ -1305,7 +1278,7 @@
           <div class="modal-footer">
             <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
             <button type="submit" class="sp-button sp-go" id="submitBtn">
-              <i class='bx bx-save'></i> Save Exam Session
+              <i class='bx bx-save'></i> Save exam
             </button>
           </div>
         </form>
@@ -1318,7 +1291,7 @@
     <div class="modal-dialog modal-sm">
       <div class="modal-content">
         <div class="modal-header" style="background: var(--ex-danger);">
-          <h5 class="modal-title">Delete Exam Session</h5>
+          <h5 class="modal-title">Delete exam</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body text-center">
@@ -1347,24 +1320,6 @@
     // Filter data from server
     const filterData = @json($filterData);
     const educationLevelLabels = @json($educationLevelLabels);
-
-    // Toggle info card
-    function toggleInfoCard() {
-      const content = document.getElementById('infoContent');
-      const text = document.getElementById('toggleText');
-      const icon = document.getElementById('toggleIcon');
-
-      content.classList.toggle('collapsed');
-      if (content.classList.contains('collapsed')) {
-        text.textContent = 'Show';
-        icon.classList.remove('bx-chevron-up');
-        icon.classList.add('bx-chevron-down');
-      } else {
-        text.textContent = 'Hide';
-        icon.classList.remove('bx-chevron-down');
-        icon.classList.add('bx-chevron-up');
-      }
-    }
 
     // Education level change handler - cascading filters
     document.getElementById('educationLevel').addEventListener('change', function() {
@@ -1589,7 +1544,7 @@
     }
 
     function showAddModal() {
-      document.getElementById('modalTitle').textContent = 'Create Exam Session';
+      document.getElementById('modalTitle').textContent = 'New exam';
       document.getElementById('examForm').reset();
       document.getElementById('examId').value = '';
       document.getElementById('academicYear').value = '{{ $currentTerm?->academic_year ?? date("Y") }}';
@@ -1604,7 +1559,7 @@
         const data = await response.json();
         if (data.success) {
           const exam = data.exam;
-          document.getElementById('modalTitle').textContent = 'Edit Exam Session';
+          document.getElementById('modalTitle').textContent = 'Edit exam';
           document.getElementById('examId').value = exam.id;
           document.getElementById('examName').value = exam.name;
           document.getElementById('academicYear').value = exam.academic_year;

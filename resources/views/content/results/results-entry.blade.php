@@ -1,931 +1,284 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Marks Entry - ' . $subject->name)
-
-@section('vendor-style')
-  <style>
-    :root {
-      --me-primary: #10b981;
-      --me-primary-light: #34d399;
-      --me-primary-soft: rgba(16, 185, 129, 0.08);
-      --me-primary-glow: rgba(16, 185, 129, 0.15);
-      --me-success: #12b886;
-      --me-success-soft: rgba(18, 184, 134, 0.1);
-      --me-danger: #fa5252;
-      --me-danger-soft: rgba(250, 82, 82, 0.1);
-      --me-warning: #fab005;
-      --me-warning-soft: rgba(250, 176, 5, 0.1);
-      --me-info: #228be6;
-      --me-info-soft: rgba(34, 139, 230, 0.1);
-      --me-surface: #ffffff;
-      --me-surface-secondary: #f8f9fa;
-      --me-border: #e9ecef;
-      --me-text-primary: #212529;
-      --me-text-secondary: #495057;
-      --me-text-muted: #868e96;
-      --me-shadow-focus: 0 0 0 3px var(--me-primary-glow);
-      --me-radius-sm: 8px;
-      --me-radius-md: 12px;
-      --me-radius-lg: 16px;
-      --me-transition: all 0.2s ease;
-    }
-
-    .me-breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      font-size: 0.875rem;
-    }
-
-    .me-breadcrumb a {
-      color: var(--me-text-muted);
-      text-decoration: none;
-    }
-
-    .me-breadcrumb a:hover {
-      color: var(--me-primary);
-    }
-
-    .me-breadcrumb span {
-      color: var(--me-text-muted);
-    }
-
-    .me-breadcrumb .current {
-      color: var(--me-text-primary);
-      font-weight: 500;
-    }
-
-    .me-page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .me-page-title-section {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .me-page-icon {
-      width: 52px;
-      height: 52px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--me-primary-soft);
-      border-radius: var(--me-radius-md);
-      color: var(--me-primary);
-      font-size: 1.6rem;
-    }
-
-    .me-page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--me-text-primary);
-      margin: 0;
-    }
-
-    .me-page-subtitle {
-      font-size: 0.9rem;
-      color: var(--me-text-muted);
-      margin: 4px 0 0 0;
-    }
-
-    .me-page-meta {
-      display: flex;
-      gap: 16px;
-      margin-top: 6px;
-      font-size: 0.8rem;
-      color: var(--me-text-secondary);
-    }
-
-    .me-page-meta span {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .me-header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .me-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: none;
-      border-radius: var(--me-radius-sm);
-      cursor: pointer;
-      transition: var(--me-transition);
-      text-decoration: none;
-    }
-
-    .me-btn-primary {
-      color: white;
-      background: var(--me-primary);
-    }
-
-    .me-btn-primary:hover {
-      background: var(--me-primary-light);
-      color: white;
-    }
-
-    .me-btn-secondary {
-      color: var(--me-text-secondary);
-      background: var(--me-surface);
-      border: 1px solid var(--me-border);
-    }
-
-    .me-btn-secondary:hover {
-      background: var(--me-surface-secondary);
-    }
-
-    .me-btn-success {
-      color: white;
-      background: var(--me-success);
-    }
-
-    .me-btn-success:hover {
-      background: #0ca678;
-      color: white;
-    }
-
-    .me-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .me-stats-bar {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-
-    @media (max-width: 1199px) {
-      .me-stats-bar {
-        grid-template-columns: repeat(4, 1fr);
-      }
-    }
-
-    @media (max-width: 767px) {
-      .me-stats-bar {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    .me-stat-card {
-      background: var(--me-surface);
-      border: 1px solid var(--me-border);
-      border-radius: var(--me-radius-md);
-      padding: 14px 16px;
-      text-align: center;
-    }
-
-    .me-stat-value {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--me-text-primary);
-      line-height: 1;
-    }
-
-    .me-stat-label {
-      font-size: 0.75rem;
-      color: var(--me-text-muted);
-      margin-top: 4px;
-    }
-
-    .me-stat-card.success .me-stat-value {
-      color: var(--me-success);
-    }
-
-    .me-stat-card.warning .me-stat-value {
-      color: var(--me-warning);
-    }
-
-    .me-stat-card.danger .me-stat-value {
-      color: var(--me-danger);
-    }
-
-    .me-stat-card.info .me-stat-value {
-      color: var(--me-info);
-    }
-
-    .me-table-container {
-      background: var(--me-surface);
-      border: 1px solid var(--me-border);
-      border-radius: var(--me-radius-lg);
-      overflow: hidden;
-    }
-
-    .me-table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--me-border);
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .me-table-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--me-text-primary);
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .me-table-title i {
-      color: var(--me-text-muted);
-    }
-
-    .me-table-actions {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .me-count-badge {
-      padding: 4px 10px;
-      background: var(--me-surface-secondary);
-      color: var(--me-text-secondary);
-      font-size: 0.8rem;
-      font-weight: 600;
-      border-radius: 20px;
-    }
-
-    .me-unsaved-badge {
-      padding: 4px 10px;
-      background: var(--me-warning-soft);
-      color: var(--me-warning);
-      font-size: 0.8rem;
-      font-weight: 600;
-      border-radius: 20px;
-      display: none;
-    }
-
-    .me-unsaved-badge.visible {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .me-table-wrapper {
-      overflow-x: auto;
-    }
-
-    .me-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .me-table th {
-      padding: 12px 16px;
-      text-align: left;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--me-text-secondary);
-      text-transform: uppercase;
-      background: var(--me-surface-secondary);
-      border-bottom: 1px solid var(--me-border);
-    }
-
-    .me-table th.center {
-      text-align: center;
-    }
-
-    .me-table td {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--me-border);
-      font-size: 0.9rem;
-      color: var(--me-text-primary);
-    }
-
-    .me-table tr:last-child td {
-      border-bottom: none;
-    }
-
-    .me-table tr:hover {
-      background: var(--me-surface-secondary);
-    }
-
-    .me-table tr.modified {
-      background: var(--me-warning-soft);
-    }
-
-    .me-student-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .me-student-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--me-primary-soft);
-      color: var(--me-primary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 600;
-      font-size: 0.875rem;
-    }
-
-    .me-student-name {
-      font-weight: 500;
-    }
-
-    .me-student-adm {
-      font-size: 0.75rem;
-      color: var(--me-text-muted);
-    }
-
-    .me-dropped-tag {
-      display: inline-block;
-      margin-left: .35rem;
-      padding: 0 .4rem;
-      border-radius: 99px;
-      font-size: .68rem;
-      font-weight: 600;
-      color: var(--me-text-muted);
-      border: 1px solid currentColor;
-    }
-
-    tr.is-not-taking .me-student-name,
-    tr.is-not-taking .me-score-input { opacity: .6; }
-
-    .me-score-input {
-      width: 70px;
-      padding: 8px 10px;
-      border: 2px solid var(--me-border);
-      border-radius: var(--me-radius-sm);
-      font-size: 1rem;
-      font-weight: 600;
-      text-align: center;
-      transition: var(--me-transition);
-    }
-
-    .me-score-input:focus {
-      border-color: var(--me-primary);
-      outline: none;
-      box-shadow: var(--me-shadow-focus);
-    }
-
-    .me-score-input.has-value {
-      border-color: var(--me-success);
-      background: var(--me-success-soft);
-    }
-
-    .me-score-input.modified {
-      border-color: var(--me-warning);
-      background: var(--me-warning-soft);
-    }
-
-    .me-score-input.invalid {
-      border-color: var(--me-danger);
-      background: var(--me-danger-soft);
-    }
-
-    .me-paper-grade {
-      min-height: 1rem;
-      margin-top: 3px;
-      font-size: .72rem;
-      font-weight: 600;
-      color: var(--me-text-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .me-avg {
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--me-text-muted);
-    }
-
-    .me-grade-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 32px;
-      padding: 4px 10px;
-      border-radius: 16px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: white;
-    }
-
-    .me-rank {
-      font-weight: 600;
-    }
-
-    .me-rank-total {
-      color: var(--me-text-muted);
-      font-size: 0.75rem;
-      font-weight: 400;
-    }
-
-    /* Unsaved Changes Bar */
-    .me-unsaved-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 14px 24px;
-      background: var(--me-warning);
-      color: #000;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 1000;
-      transform: translateY(100%);
-      transition: transform 0.3s ease;
-    }
-
-    .me-unsaved-bar.visible {
-      transform: translateY(0);
-    }
-
-    .me-unsaved-bar-text {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 500;
-    }
-
-    .me-unsaved-bar-actions {
-      display: flex;
-      gap: 12px;
-    }
-
-    /* Saving Bar */
-    .me-saving-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 14px 24px;
-      background: var(--me-text-primary);
-      color: white;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      z-index: 1001;
-      transform: translateY(100%);
-      transition: transform 0.3s ease;
-    }
-
-    .me-saving-bar.visible {
-      transform: translateY(0);
-    }
-
-    .me-saving-bar i {
-      animation: spin 1s linear infinite;
-    }
-
-    @keyframes spin {
-      from {
-        transform: rotate(0deg);
-      }
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    /* Bulk Upload Modal */
-    .me-modal-backdrop {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.5);
-      z-index: 1050;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .me-modal-backdrop.visible {
-      display: flex;
-    }
-
-    .me-modal {
-      background: var(--me-surface);
-      border-radius: var(--me-radius-lg);
-      width: 100%;
-      max-width: 520px;
-      animation: modalIn 0.3s ease;
-    }
-
-    @keyframes modalIn {
-      from {
-        transform: translateY(-20px);
-        opacity: 0;
-      }
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
-    .me-modal-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--me-border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .me-modal-title {
-      font-size: 1.1rem;
-      font-weight: 600;
-      margin: 0;
-    }
-
-    .me-modal-close {
-      background: none;
-      border: none;
-      font-size: 1.5rem;
-      color: var(--me-text-muted);
-      cursor: pointer;
-      line-height: 1;
-    }
-
-    .me-modal-close:hover {
-      color: var(--me-text-primary);
-    }
-
-    .me-modal-body {
-      padding: 24px;
-    }
-
-    .me-modal-footer {
-      padding: 16px 24px;
-      border-top: 1px solid var(--me-border);
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-    }
-
-    .me-upload-zone {
-      border: 2px dashed var(--me-border);
-      border-radius: var(--me-radius-md);
-      padding: 40px 24px;
-      text-align: center;
-      cursor: pointer;
-      transition: var(--me-transition);
-    }
-
-    .me-upload-zone:hover, .me-upload-zone.dragover {
-      border-color: var(--me-primary);
-      background: var(--me-primary-soft);
-    }
-
-    .me-upload-zone i {
-      font-size: 3rem;
-      color: var(--me-text-muted);
-      margin-bottom: 12px;
-    }
-
-    .me-upload-zone h4 {
-      font-size: 1rem;
-      margin: 0 0 8px 0;
-    }
-
-    .me-upload-zone p {
-      font-size: 0.85rem;
-      color: var(--me-text-muted);
-      margin: 0;
-    }
-
-    .me-upload-zone input {
-      display: none;
-    }
-
-    .me-template-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--me-primary);
-      font-size: 0.85rem;
-      margin-top: 16px;
-      cursor: pointer;
-    }
-
-    .me-template-link:hover {
-      text-decoration: underline;
-    }
-
-    .me-toast {
-      position: fixed;
-      bottom: 80px;
-      right: 24px;
-      padding: 14px 20px;
-      border-radius: var(--me-radius-sm);
-      color: white;
-      font-size: 0.875rem;
-      font-weight: 500;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      animation: slideIn 0.3s ease;
-    }
-
-    .me-toast.success {
-      background: var(--me-success);
-    }
-
-    .me-toast.error {
-      background: var(--me-danger);
-    }
-
-    @keyframes slideIn {
-      from {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-      to {
-        transform: translateX(0);
-        opacity: 1;
-      }
-    }
-
-    /* Kit bridge: inside the SP kit the --me-* names follow the --tk-* tokens,
-       so this page matches the rest of the app in light and dark mode. */
-    .sp-page, .sp-dialog {
-      --me-border: var(--tk-border);
-      --me-danger: var(--tk-bad);
-      --me-danger-soft: var(--tk-bad-soft);
-      --me-primary: var(--tk-primary);
-      --me-primary-glow: var(--tk-primary-soft);
-      --me-primary-light: var(--tk-primary-strong);
-      --me-primary-soft: var(--tk-primary-soft);
-      --me-radius-md: var(--tk-radius);
-      --me-success: var(--tk-ok);
-      --me-success-soft: var(--tk-ok-soft);
-      --me-surface: var(--tk-surface);
-      --me-surface-secondary: var(--tk-surface-2);
-      --me-text-muted: var(--tk-ink-3);
-      --me-text-primary: var(--tk-ink);
-      --me-text-secondary: var(--tk-ink-2);
-      --me-warning: var(--tk-warn);
-      --me-warning-soft: var(--tk-warn-soft);
-    }
-    body[data-theme="dark"] .sp-page, body[data-theme="dark"] .sp-dialog {
-      --me-info: #93c5fd;
-      --me-info-soft: rgba(59, 130, 246, .14);
-      --me-shadow-focus: 0 4px 12px rgba(0, 0, 0, .3);
-    }
-    .sp-page.me-hub { max-width: none; }
-    @media (max-width: 767.98px) {
-      .me-hub .sp-head-actions > .sp-button { width: auto; flex: 1 1 auto; }
-    }
-
-  </style>
-@endsection
+@section('title', 'Marks - ' . $subject->name . ' - ' . ($class->display_name ?? $class->name))
 
 @section('content')
-<div class="sp-page me-hub">
-  <div class="container-xxl flex-grow-1 container-p-y">
-    <!-- Breadcrumb -->
-    
+<style>
+  .ms-switch { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-bottom: 1rem; }
+  .ms-switch label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
+  .ms-switch .sp-ctl { min-width: 280px; }
+  .ms-switch .nav-btns { display: flex; gap: .4rem; }
+  @media (max-width: 767.98px) { .ms-switch > div:first-child, .ms-switch .sp-ctl { width: 100%; } }
 
-  <x-sp.page-header eyebrow="Academics" title="{{ $subject->name }}" lede="{{ $exam->name }} • {{ $class->name_level ?? $class->name ?? '' }}">
-    <p class="sp-lede sp-head-meta">
-      <span><i class='bx bx-calendar'></i> {{ $exam->date_range ?? '' }}</span>
-      <span><i class='bx bx-target-lock'></i> Max: {{ number_format($exam->max_score ?? 100) }} | Pass: {{ number_format($exam->pass_score ?? 40) }}</span>
-      </p>
+  .ms-bar { height: 6px; border-radius: 999px; background: var(--tk-surface-2); overflow: hidden; margin-top: .45rem; }
+  .ms-bar span { display: block; height: 100%; border-radius: 999px; background: var(--tk-warn); transition: width 240ms cubic-bezier(.23, 1, .32, 1); }
+  .ms-bar span.full { background: var(--tk-ok); }
+  .sp-stats.ms-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media (max-width: 991.98px) { .sp-stats.ms-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 575.98px) { .sp-stats.ms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .ms-tools { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .75rem 1rem; border-bottom: 1px solid var(--tk-border); }
+  .ms-tools .search { position: relative; flex: 0 1 280px; }
+  .ms-tools .search i { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--tk-ink-3); }
+  .ms-tools .search input { padding-left: 2rem; }
+  .ms-tools .sp-check { height: auto; font-weight: 500; font-size: .8125rem; }
+  .ms-state { margin-left: auto; font-size: .8125rem; color: var(--tk-ink-3); }
+  .ms-state.is-ok { color: var(--tk-ok); }
+  .ms-state.is-bad { color: var(--tk-bad); font-weight: 600; }
+  .ms-state.is-warn { color: var(--tk-warn); font-weight: 600; }
+
+  .ms-wrap { overflow: auto; max-height: calc(100vh - 220px); }
+  .ms-table { width: 100%; font-size: .875rem; margin: 0; border-collapse: separate; border-spacing: 0; }
+  .ms-table th, .ms-table td { padding: .5rem .9rem; border-bottom: 1px solid var(--tk-border); vertical-align: middle; }
+  .ms-table thead th { position: sticky; top: 0; z-index: 1; font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); background: var(--tk-surface-2); white-space: nowrap; }
+  .ms-table tbody tr:last-child td { border-bottom: 0; }
+  .ms-table tbody tr:focus-within td { background: var(--tk-primary-soft); }
+  .ms-table tbody tr.is-changed td:first-child { box-shadow: inset 3px 0 0 var(--tk-warn); }
+  .ms-table .c { text-align: center; }
+  .ms-table .n { width: 44px; color: var(--tk-ink-3); font-variant-numeric: tabular-nums; }
+  .ms-who strong { display: block; font-weight: 600; color: var(--tk-ink); }
+  .ms-who span { font-size: .75rem; color: var(--tk-ink-3); }
+  .ms-tag { display: inline-block; margin-left: .35rem; font-size: .6875rem; font-weight: 600; padding: 0 .4rem; border-radius: 5px; background: var(--tk-surface-2); color: var(--tk-ink-2); }
+  tr.is-not-taking .ms-who strong, tr.is-not-taking .ms-in { opacity: .55; }
+
+  .ms-score { display: inline-flex; align-items: center; gap: .35rem; }
+  .ms-score .of { font-size: .75rem; color: var(--tk-ink-3); font-variant-numeric: tabular-nums; }
+  .ms-in { width: 76px; height: 36px; padding: 0 .5rem; text-align: center; font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tk-ink); background: var(--tk-surface); border: 1px solid var(--tk-border); border-radius: 8px; transition: border-color 140ms ease, box-shadow 140ms ease; -moz-appearance: textfield; }
+  .ms-in::-webkit-outer-spin-button, .ms-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .ms-in:focus { outline: none; border-color: var(--tk-primary); box-shadow: 0 0 0 3px var(--tk-primary-soft); }
+  .ms-in.is-changed { border-color: var(--tk-warn); background: var(--tk-warn-soft); }
+  .ms-in.is-bad { border-color: var(--tk-bad); background: var(--tk-bad-soft, rgba(220, 38, 38, .08)); }
+  .ms-in:disabled { cursor: not-allowed; }
+  .ms-pgrade { font-size: .6875rem; font-weight: 600; color: var(--tk-ink-3); min-height: 1rem; margin-top: .15rem; }
+
+  .ms-grade { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 .4rem; border-radius: 7px; font-size: .8125rem; font-weight: 700; color: var(--tk-ink); background: color-mix(in srgb, var(--g, #94a3b8) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g, #94a3b8) 45%, transparent); }
+  .ms-grade.is-empty { visibility: hidden; }
+  .ms-dim { color: var(--tk-ink-3); font-variant-numeric: tabular-nums; }
+  .ms-num { font-variant-numeric: tabular-nums; color: var(--tk-ink-2); }
+  .ms-none { padding: 1.5rem; text-align: center; color: var(--tk-ink-3); font-size: .875rem; }
+  @media (max-width: 575.98px) {
+    .ms-table th, .ms-table td { padding: .45rem .5rem; }
+    .ms-table th:nth-last-child(-n+2), .ms-table td:nth-last-child(-n+2) { display: none; }
+    .ms-table .n { width: 28px; }
+    .ms-score .of { display: none; }
+    .ms-tools .search { flex: 1 1 100%; }
+  }
+
+  /* Unsaved bar: slides up from the bottom while there are changes. */
+  .ms-save { position: fixed; left: 50%; bottom: 1rem; z-index: 1050; display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 12px; background: var(--tk-raised, var(--tk-surface)); border: 1px solid var(--tk-border); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); font-size: .875rem; color: var(--tk-ink); transform: translate(-50%, 140%); opacity: 0; transition: transform 220ms cubic-bezier(.23, 1, .32, 1), opacity 220ms ease; }
+  .ms-save.is-on { transform: translate(-50%, 0); opacity: 1; }
+  .ms-save kbd { font-size: .6875rem; padding: .05rem .3rem; border-radius: 4px; background: var(--tk-surface-2); color: var(--tk-ink-2); border: 1px solid var(--tk-border); }
+  @media (max-width: 575.98px) { .ms-save { left: .5rem; right: .5rem; transform: translateY(140%); } .ms-save.is-on { transform: none; } .ms-save .hint { display: none; } }
+
+  .ms-drop { display: block; padding: 1.5rem 1rem; border: 1.5px dashed var(--tk-border); border-radius: var(--tk-radius); text-align: center; cursor: pointer; color: var(--tk-ink-2); transition: border-color 140ms ease, background 140ms ease; }
+  .ms-drop:hover, .ms-drop.is-over { border-color: var(--tk-primary); background: var(--tk-primary-soft); }
+  .ms-drop i { font-size: 2rem; color: var(--tk-primary); }
+  .ms-drop b { display: block; color: var(--tk-ink); margin: .25rem 0; }
+  .ms-drop small { color: var(--tk-ink-3); }
+  .ms-import-out { margin-top: .75rem; font-size: .8125rem; }
+</style>
+
+@php
+  $max = (float) ($exam->max_score ?: 100);
+  $fmt = fn($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+  $papers = (int) ($paperCount ?? 0);
+  $className = $class->display_name ?? $class->name;
+  $idx = $siblings->search(fn($r) => (int) $r['subject_id'] === (int) $subject->id);
+  $prev = $idx !== false && $idx > 0 ? $siblings[$idx - 1] : null;
+  $next = $idx !== false && $idx < $siblings->count() - 1 ? $siblings[$idx + 1] : null;
+  $sheet = fn($sid) => route('results.marks-entry', ['exam_id' => $exam->id, 'class_id' => $class->id, 'subject_id' => $sid]);
+  $total = (int) ($stats['total_students'] ?? 0);
+  $entered = (int) ($stats['entered'] ?? 0);
+  $pc = $total ? (int) floor($entered / $total * 100) : 0;
+@endphp
+
+<div class="sp-page">
+  <x-sp.page-header :eyebrow="'Results · ' . $exam->name" :title="$subject->name . ' · ' . $className"
+    :lede="'Marked out of ' . $fmt($max) . ($exam->pass_score ? ', pass mark ' . $fmt($exam->pass_score) : '') . '. Type each mark and press Enter to go down the list. Nothing is saved until you press Save.'">
     <x-slot:actions>
-        <a href="{{ route('results.index', ['exam_id' => $exam->id, 'class_id' => $class->id]) }}"
-        class="sp-button sp-quiet">
-        <i class='bx bx-arrow-back'></i> Back
-        </a>
-        <button class="sp-button sp-quiet" onclick="openBulkUploadModal()">
-        <i class='bx bx-upload'></i> Bulk Upload
-        </button>
-        <button class="sp-button sp-go" id="saveAllBtn" onclick="saveAllMarks()" disabled>
-        <i class='bx bx-save'></i> Save All
-        </button>
+      <a href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id, 'class_id' => $class->id]) }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
+      @if (count($marksData))
+        <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#msImport"><i class="bx bx-spreadsheet" aria-hidden="true"></i> Excel</button>
+      @endif
+      <button type="button" class="sp-button sp-go" id="saveAllBtn" onclick="saveAllMarks()" disabled><i class="bx bx-save" aria-hidden="true"></i> Save</button>
     </x-slot:actions>
   </x-sp.page-header>
 
-    <!-- Stats Bar -->
-    <div class="me-stats-bar">
-      <div class="me-stat-card">
-        <div class="me-stat-value" id="statTotal">{{ $stats['total_students'] ?? 0 }}</div>
-        <div class="me-stat-label">Total</div>
+  @if ($siblings->count() > 1)
+    <div class="ms-switch">
+      <div>
+        <label for="msSubject">Subject in {{ $className }}</label>
+        <select id="msSubject" class="sp-ctl form-select" onchange="location.href = this.value">
+          @foreach ($siblings as $s)
+            <option value="{{ $sheet($s['subject_id']) }}" @selected((int) $s['subject_id'] === (int) $subject->id)>{{ $s['subject_name'] }} — {{ $s['is_complete'] ? 'done' : $s['entered'] . ' of ' . $s['total_students'] }}</option>
+          @endforeach
+        </select>
       </div>
-      <div class="me-stat-card success">
-        <div class="me-stat-value" id="statEntered">{{ $stats['entered'] ?? 0 }}</div>
-        <div class="me-stat-label">Entered</div>
-      </div>
-      <div class="me-stat-card warning">
-        <div class="me-stat-value" id="statPending">{{ $stats['pending'] ?? 0 }}</div>
-        <div class="me-stat-label">Pending</div>
-      </div>
-      <div class="me-stat-card info">
-        <div class="me-stat-value" id="statAverage">{{ $stats['average'] ?? '-' }}</div>
-        <div class="me-stat-label">Average</div>
-      </div>
-      <div class="me-stat-card success">
-        <div class="me-stat-value" id="statPassRate">{{ $stats['pass_rate'] ?? 0 }}%</div>
-        <div class="me-stat-label">Pass Rate</div>
-      </div>
-      <div class="me-stat-card">
-        <div class="me-stat-value" id="statHighest">{{ $stats['highest'] ?? '-' }}</div>
-        <div class="me-stat-label">Highest</div>
-      </div>
-      <div class="me-stat-card danger">
-        <div class="me-stat-value" id="statLowest">{{ $stats['lowest'] ?? '-' }}</div>
-        <div class="me-stat-label">Lowest</div>
+      <div class="nav-btns">
+        @if ($prev)<a class="sp-button sp-quiet" href="{{ $sheet($prev['subject_id']) }}" title="{{ $prev['subject_name'] }}"><i class="bx bx-chevron-left" aria-hidden="true"></i> Previous</a>@endif
+        @if ($next)<a class="sp-button sp-quiet" href="{{ $sheet($next['subject_id']) }}" title="{{ $next['subject_name'] }}">Next <i class="bx bx-chevron-right" aria-hidden="true"></i></a>@endif
       </div>
     </div>
+  @endif
 
-    <!-- Marks Table -->
-    <div class="me-table-container">
-      <div class="me-table-header">
-        <h3 class="me-table-title"><i class='bx bx-list-ul'></i> Student Marks</h3>
-        <div class="me-table-actions">
-          <span class="me-unsaved-badge" id="unsavedBadge"><i class='bx bx-error-circle'></i> Unsaved changes</span>
-          <span class="me-count-badge">{{ count($marksData) }} students</span>
+  <section class="sp-stats ms-stats" aria-label="This subject so far">
+    <x-sp.stat :value="$entered . ' / ' . $total" label="Marks entered" id="statEnteredBox">
+      <div class="ms-bar" aria-hidden="true"><span id="statBar" class="{{ $pc >= 100 ? 'full' : '' }}" style="width: {{ $pc }}%"></span></div>
+    </x-sp.stat>
+    <x-sp.stat :value="$fmt($stats['average'] ?? null) ?: '–'" label="Average" />
+    <x-sp.stat :value="($fmt($stats['pass_rate'] ?? 0) ?: '0') . '%'" label="Passed" />
+    <x-sp.stat :value="$fmt($stats['highest'] ?? null) ?: '–'" label="Highest" />
+    <x-sp.stat :value="$fmt($stats['lowest'] ?? null) ?: '–'" label="Lowest" />
+  </section>
+
+  <x-sp.box :title="count($marksData) . ' ' . \Illuminate\Support\Str::plural('learner', count($marksData)) . ' take ' . $subject->name" id="msListH">
+    @if (empty($marksData))
+      <div class="ms-none">No learner in {{ $className }} takes {{ $subject->name }} this year.</div>
+    @else
+      <div class="ms-tools">
+        <div class="search">
+          <i class="bx bx-search" aria-hidden="true"></i>
+          <input type="search" id="msFind" class="sp-ctl form-control" placeholder="Find a learner" aria-label="Find a learner by name or number">
         </div>
+        <label class="sp-check"><input type="checkbox" id="msMissing"> Only learners without a mark</label>
+        <span class="ms-state" id="msState" role="status" aria-live="polite"></span>
       </div>
-      <div class="me-table-wrapper">
-        <table class="me-table">
+      <div class="ms-wrap">
+        <table class="ms-table">
           <thead>
-          <tr>
-            <th style="width: 50px;">#</th>
-            <th>Student</th>
-            @if(($paperCount ?? 0) > 0)
-              @for($p = 1; $p <= $paperCount; $p++)
-                <th class="center" style="width: 96px;">Paper {{ $p }}</th>
-              @endfor
-              <th class="center" style="width: 70px;" title="Average of the entered papers">Avg</th>
-            @else
-              <th class="center" style="width: 120px;">Score</th>
-            @endif
-            <th class="center" style="width: 80px;">Grade</th>
-            <th class="center" style="width: 70px;">Points</th>
-            <th class="center" style="width: 90px;">Rank</th>
-          </tr>
+            <tr>
+              <th scope="col" class="n">#</th>
+              <th scope="col">Learner</th>
+              @if ($papers > 0)
+                @for ($p = 1; $p <= $papers; $p++)
+                  <th scope="col" class="c">Paper {{ $p }}</th>
+                @endfor
+                <th scope="col" class="c" title="Average of the papers entered">Average</th>
+              @else
+                <th scope="col" class="c">Mark</th>
+              @endif
+              <th scope="col" class="c">Grade</th>
+              <th scope="col" class="c">Points</th>
+              <th scope="col" class="c">Position</th>
+            </tr>
           </thead>
           <tbody id="marksTableBody">
-          @foreach($marksData as $index => $student)
-            @php $notTaking = ($student['enrolment'] ?? 'taking') !== 'taking'; @endphp
-            <tr data-student-id="{{ $student['student_id'] }}" class="{{ $notTaking ? 'is-not-taking' : '' }}">
-              <td>{{ $index + 1 }}</td>
-              <td>
-                <div class="me-student-info">
-                  <div class="me-student-avatar">{{ strtoupper(substr($student['student_name'], 0, 1)) }}</div>
-                  <div>
-                    <div class="me-student-name">{{ $student['student_name'] }}</div>
-                    <div class="me-student-adm">{{ $student['admission_no'] }}
-                      @if($notTaking)
-                        <span class="me-dropped-tag" title="No longer takes this subject. The old mark is kept but can't be changed here.">{{ $student['enrolment'] === 'dropped' ? 'Dropped' : 'Not taking' }}</span>
-                      @endif
-                    </div>
-                  </div>
-                </div>
-              </td>
-              @if(($paperCount ?? 0) > 0)
-                @for($p = 1; $p <= $paperCount; $p++)
-                  @php $paper = $student['papers'][$p] ?? null; @endphp
-                  <td class="center">
-                    <input type="number"
-                           class="me-score-input me-paper-input {{ $paper ? 'has-value' : '' }}"
-                           data-student-id="{{ $student['student_id'] }}"
-                           data-paper="{{ $p }}"
-                           data-key="{{ $student['student_id'] }}:{{ $p }}"
-                           data-original="{{ $paper['score'] ?? '' }}"
-                           value="{{ $paper['score'] ?? '' }}"
-                           min="0" max="100" step="0.5"
-                           aria-label="Paper {{ $p }} score for {{ $student['student_name'] }}"
-                           @if($notTaking) disabled @endif
-                           oninput="onScoreInput(this)"
-                           onkeydown="handleKeyNav(event, this)">
-                    <div class="me-paper-grade" data-key="{{ $student['student_id'] }}:{{ $p }}">{{ $paper['grade'] ?? '' }}</div>
+            @foreach ($marksData as $i => $st)
+              @php
+                $notTaking = ($st['enrolment'] ?? 'taking') !== 'taking';
+                $number = $st['student_code'] ?: $st['admission_no'];
+              @endphp
+              <tr data-student-id="{{ $st['student_id'] }}" data-find="{{ \Illuminate\Support\Str::lower($st['student_name'] . ' ' . $number) }}" @class(['is-not-taking' => $notTaking])>
+                <td class="n">{{ $i + 1 }}</td>
+                <td class="ms-who">
+                  <strong>{{ $st['student_name'] }}</strong>
+                  <span class="ms-number">{{ $number }}</span>
+                  @if ($notTaking)
+                    <span class="ms-tag" title="No longer takes this subject. The old mark is kept but can't be changed here.">{{ $st['enrolment'] === 'dropped' ? 'Dropped' : 'Not taking' }}</span>
+                  @endif
+                </td>
+                @if ($papers > 0)
+                  @for ($p = 1; $p <= $papers; $p++)
+                    @php $paper = $st['papers'][$p] ?? null; @endphp
+                    <td class="c">
+                      <input type="number" inputmode="decimal" class="ms-in me-score-input me-paper-input"
+                        data-student-id="{{ $st['student_id'] }}" data-paper="{{ $p }}" data-key="{{ $st['student_id'] }}:{{ $p }}"
+                        data-original="{{ $fmt($paper['score'] ?? null) }}" value="{{ $fmt($paper['score'] ?? null) }}"
+                        min="0" max="100" step="0.5" aria-label="Paper {{ $p }} mark for {{ $st['student_name'] }}, out of 100"
+                        @disabled($notTaking) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
+                      <div class="ms-pgrade me-paper-grade" data-key="{{ $st['student_id'] }}:{{ $p }}">{{ $paper['grade'] ?? '' }}</div>
+                    </td>
+                  @endfor
+                  <td class="c"><span class="ms-num me-avg" data-student-id="{{ $st['student_id'] }}">{{ $st['score'] !== null ? $fmt($st['score']) : '–' }}</span></td>
+                @else
+                  <td class="c">
+                    <span class="ms-score">
+                      <input type="number" inputmode="decimal" class="ms-in me-score-input"
+                        data-student-id="{{ $st['student_id'] }}" data-original="{{ $fmt($st['score']) }}" value="{{ $fmt($st['score']) }}"
+                        min="0" max="{{ $max }}" step="0.5" aria-label="Mark for {{ $st['student_name'] }}, out of {{ $fmt($max) }}"
+                        @disabled($notTaking) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
+                      <span class="of">/ {{ $fmt($max) }}</span>
+                    </span>
                   </td>
-                @endfor
-                <td class="center"><span class="me-avg" data-student-id="{{ $student['student_id'] }}">{{ $student['score'] !== null ? rtrim(rtrim(number_format($student['score'], 1), '0'), '.') : '-' }}</span></td>
-              @else
-              <td class="center">
-                <input type="number"
-                       class="me-score-input {{ $student['score'] !== null ? 'has-value' : '' }}"
-                       data-student-id="{{ $student['student_id'] }}"
-                       data-original="{{ $student['score'] }}"
-                       value="{{ $student['score'] }}"
-                       min="0" max="{{ $exam->max_score ?? 100 }}" step="0.5"
-                       @if($notTaking) disabled aria-label="Mark kept from before the subject was dropped" @endif
-                       oninput="onScoreInput(this)"
-                       onkeydown="handleKeyNav(event, this)">
-              </td>
-              @endif
-              <td class="center">
-                  <span class="me-grade-badge" data-student-id="{{ $student['student_id'] }}"
-                        @if(!empty($student['grade_label'])) title="{{ $student['grade_label'] }}" @endif
-                        style="background: {{ $student['color'] ?? '#e2e8f0' }}; {{ !$student['grade'] ? 'visibility: hidden;' : '' }}">
-                    {{ $student['grade'] ?? '-' }}
-                  </span>
-              </td>
-              <td class="center"><span class="points-display"
-                                       data-student-id="{{ $student['student_id'] }}">{{ $student['points'] ?? '-' }}</span>
-              </td>
-              <td class="center">
-                <span class="me-rank"
-                      data-student-id="{{ $student['student_id'] }}">{{ $student['rank'] ?? '-' }}</span>
-                @if($student['total_students'] ?? false)
-                  <span class="me-rank-total">/ {{ $student['total_students'] }}</span>
                 @endif
-              </td>
-            </tr>
-          @endforeach
+                <td class="c">
+                  <span class="ms-grade me-grade-badge {{ $st['grade'] ? '' : 'is-empty' }}" data-student-id="{{ $st['student_id'] }}"
+                    style="--g: {{ $st['color'] ?? '#94a3b8' }}" @if (!empty($st['grade_label'])) title="{{ $st['grade_label'] }}" @endif>{{ $st['grade'] ?? '–' }}</span>
+                </td>
+                <td class="c"><span class="ms-num points-display" data-student-id="{{ $st['student_id'] }}">{{ $st['points'] ?? '–' }}</span></td>
+                <td class="c">
+                  <span class="ms-num me-rank" data-student-id="{{ $st['student_id'] }}">{{ $st['rank'] ?? '–' }}</span>@if ($st['total_students'] ?? false)<span class="ms-dim"> of {{ $st['total_students'] }}</span>@endif
+                </td>
+              </tr>
+            @endforeach
           </tbody>
         </table>
+        <div class="ms-none" id="msNoMatch" hidden>No learner matches.</div>
+      </div>
+    @endif
+  </x-sp.box>
+
+  {{-- Import from Excel --}}
+  <div class="modal fade sp-dialog" id="msImport" tabindex="-1" aria-labelledby="msImportH" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="msImportH">Marks from Excel</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="sp-hint" style="margin-top: 0;">Download the sheet with this class's learners, fill in the
+            {{ $papers > 0 ? 'p1–p' . $papers . ' columns' : 'score column' }}, then pick it here. Marks go into the list for you to check; press Save to keep them.</p>
+          <button type="button" class="sp-button sp-quiet" onclick="downloadTemplate()" style="margin-bottom: .75rem;"><i class="bx bx-download" aria-hidden="true"></i> Download the sheet</button>
+          <label class="ms-drop" id="uploadZone">
+            <i class="bx bx-cloud-upload" aria-hidden="true"></i>
+            <b>Choose the filled sheet</b>
+            <small>.xlsx, .xls or .csv — or drop it here</small>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="visually-hidden" onchange="handleFileSelect(event)">
+          </label>
+          <div class="ms-import-out" id="uploadPreview" hidden></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="sp-button sp-go" id="importBtn" onclick="importMarks()" disabled>Put marks in the list</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Bulk Upload Modal -->
-  <div class="me-modal-backdrop" id="bulkUploadModal">
-    <div class="me-modal">
-      <div class="me-modal-header">
-        <h3 class="me-modal-title">Bulk Upload Marks</h3>
-        <button class="me-modal-close" onclick="closeBulkUploadModal()">&times;</button>
-      </div>
-      <div class="me-modal-body">
-        <div class="me-upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
-          <i class='bx bx-cloud-upload'></i>
-          <h4>Upload Excel or CSV File</h4>
-          <p>Click to browse or drag & drop</p>
-          <p style="margin-top: 8px; font-size: 0.75rem;">.xlsx, .xls, .csv accepted</p>
-          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFileSelect(event)">
-        </div>
-        <div class="me-template-link" onclick="downloadTemplate()">
-          <i class='bx bx-download'></i> Download template with student list
-        </div>
-        <div id="uploadPreview"
-             style="display: none; margin-top: 16px; padding: 12px; background: var(--me-success-soft); border-radius: 8px;">
-          <strong style="color: var(--me-success);"><i class='bx bx-check-circle'></i> <span id="uploadFileName"></span></strong>
-          <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--me-text-muted);"><span
-              id="uploadRowCount">0</span> rows detected</p>
-        </div>
-      </div>
-      <div class="me-modal-footer">
-        <button class="sp-button sp-quiet" onclick="closeBulkUploadModal()">Cancel</button>
-        <button class="sp-button sp-go" id="importBtn" onclick="importMarks()" disabled>
-          <i class='bx bx-import'></i> Import Marks
-        </button>
-      </div>
-    </div>
+  <div class="ms-save" id="unsavedBar" role="region" aria-label="Unsaved marks">
+    <span><strong id="unsavedCount">0</strong> <span id="unsavedWord">marks</span> not saved</span>
+    <span class="hint ms-dim"><kbd>Ctrl</kbd> + <kbd>S</kbd></span>
+    <button type="button" class="sp-button sp-quiet sp-sm" onclick="discardChanges()">Undo</button>
+    <button type="button" class="sp-button sp-go sp-sm" id="saveBarBtn" onclick="saveAllMarks()"><i class="bx bx-save" aria-hidden="true"></i> Save</button>
   </div>
-
-  <!-- Unsaved Changes Bar -->
-  <div class="me-unsaved-bar" id="unsavedBar">
-    <div class="me-unsaved-bar-text"><i class='bx bx-error-circle'></i> You have <strong id="unsavedCount">0</strong>
-      unsaved changes
-    </div>
-    <div class="me-unsaved-bar-actions">
-      <button class="sp-button sp-quiet" onclick="discardChanges()">Discard</button>
-      <button class="sp-button sp-go" onclick="saveAllMarks()"><i class='bx bx-save'></i> Save All</button>
-    </div>
-  </div>
-
-  <!-- Saving Bar -->
-  <div class="me-saving-bar" id="savingBar"><i class='bx bx-loader-alt'></i> Saving marks...</div>
 </div>
 @endsection
 
 @section('page-script')
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
-    const examId = {{ $exam->id }};
-    const classId = {{ $class->id }};
-    const subjectId = {{ $subject->id }};
-    const maxScore = {{ $exam->max_score ?? 100 }};
+    const examId = {{ (int) $exam->id }};
+    const classId = {{ (int) $class->id }};
+    const subjectId = {{ (int) $subject->id }};
+    const maxScore = {{ $max }};
     const subjectName = @json($subject->name);
     // UACE principal subjects with 2+ papers are marked per paper (0 = one score).
-    const paperCount = @json($paperCount ?? 0);
+    const paperCount = @json($papers);
     const inputMax = input => parseFloat(input.max) || maxScore;
-
+    const token = document.querySelector('meta[name="csrf-token"]').content;
     const modifiedInputs = new Set();
     let uploadedData = null;
+    let saving = false;
 
-    // ========== KEYBOARD NAVIGATION ==========
+    const stateEl = document.getElementById('msState');
+    function say(text, kind) {
+      if (!stateEl) return;
+      stateEl.textContent = text;
+      stateEl.className = 'ms-state' + (kind ? ' is-' + kind : '');
+    }
+
+    // ---------- Keyboard ----------
     function handleKeyNav(event, input) {
       if (event.key === 'Enter' || event.key === 'ArrowDown') {
         event.preventDefault();
@@ -936,206 +289,209 @@
       }
     }
 
-    function moveToRow(currentInput, direction) {
-      const paper = currentInput.dataset.paper;
-      const inputs = Array.from(document.querySelectorAll(
-        paper ? `.me-paper-input[data-paper="${paper}"]` : '.me-score-input'));
-      const idx = inputs.indexOf(currentInput);
-      const next = idx + direction;
-      if (next >= 0 && next < inputs.length) {
-        inputs[next].focus();
-        inputs[next].select();
-      }
+    function moveToRow(current, direction) {
+      const paper = current.dataset.paper;
+      const inputs = Array.from(document.querySelectorAll(paper ? `.me-paper-input[data-paper="${paper}"]` : '.me-score-input'))
+        .filter(i => !i.disabled && i.closest('tr').offsetParent !== null);
+      const next = inputs[inputs.indexOf(current) + direction];
+      if (next) { next.focus(); next.select(); }
     }
 
-    // ========== SCORE INPUT (NO AUTO-SAVE) ==========
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (modifiedInputs.size) saveAllMarks();
+      }
+    });
+
+    // ---------- Typing ----------
+    function isBad(input) {
+      const v = input.value;
+      return v !== '' && (isNaN(v) || parseFloat(v) < 0 || parseFloat(v) > inputMax(input));
+    }
+
     function onScoreInput(input) {
       const key = input.dataset.key || input.dataset.studentId;
-      const original = input.dataset.original || '';
-      const current = input.value;
-
-      // Validate
-      if (current !== '' && (isNaN(current) || parseFloat(current) < 0 || parseFloat(current) > inputMax(input))) {
-        input.classList.add('invalid');
-        input.classList.remove('has-value', 'modified');
-        return;
-      }
-      input.classList.remove('invalid');
-
-      // Track if modified
-      const isModified = current !== original;
-      if (isModified) {
-        input.classList.add('modified');
-        input.classList.remove('has-value');
-        modifiedInputs.add(key);
-      } else {
-        input.classList.remove('modified');
-        if (current !== '') input.classList.add('has-value');
-        modifiedInputs.delete(key);
-      }
+      const bad = isBad(input);
+      input.classList.toggle('is-bad', bad);
+      const changed = input.value !== (input.dataset.original || '');
+      input.classList.toggle('is-changed', changed && !bad);
+      changed ? modifiedInputs.add(key) : modifiedInputs.delete(key);
       const row = input.closest('tr');
-      row.classList.toggle('modified', !!row.querySelector('.me-score-input.modified'));
-
+      row.classList.toggle('is-changed', !!row.querySelector('.ms-in.is-changed, .ms-in.is-bad'));
+      if (bad) say(`Marks go from 0 to ${inputMax(input)}.`, 'bad');
+      else if (stateEl && stateEl.classList.contains('is-bad') && !document.querySelector('.ms-in.is-bad')) say('');
       updateUnsavedUI();
     }
 
     function updateUnsavedUI() {
-      const count = modifiedInputs.size;
-      document.getElementById('unsavedCount').textContent = count;
-      document.getElementById('unsavedBar').classList.toggle('visible', count > 0);
-      document.getElementById('unsavedBadge').classList.toggle('visible', count > 0);
-      document.getElementById('saveAllBtn').disabled = count === 0;
+      const n = modifiedInputs.size;
+      document.getElementById('unsavedCount').textContent = n;
+      document.getElementById('unsavedWord').textContent = n === 1 ? 'mark' : 'marks';
+      document.getElementById('unsavedBar').classList.toggle('is-on', n > 0);
+      document.getElementById('saveAllBtn').disabled = n === 0 || saving;
     }
 
-    async function discardChanges() {
+    function discardChanges() {
       document.querySelectorAll('.me-score-input').forEach(input => {
         input.value = input.dataset.original || '';
-        input.classList.remove('modified', 'invalid');
-        input.classList.toggle('has-value', input.value !== '');
-        input.closest('tr').classList.remove('modified');
+        input.classList.remove('is-changed', 'is-bad');
+        input.closest('tr').classList.remove('is-changed');
       });
       modifiedInputs.clear();
       updateUnsavedUI();
+      say('Changes undone.');
     }
 
-    // ========== SAVE ALL MARKS ==========
+    // ---------- Save ----------
     async function saveAllMarks() {
-      // Rows for students who dropped the subject are read-only and never sent.
-      const inputs = document.querySelectorAll('.me-score-input:not([disabled])');
-      const marks = [];
-      let hasErrors = false;
+      if (saving) return;
+      const inputs = Array.from(document.querySelectorAll('.me-score-input:not([disabled])'));
+      const bad = inputs.filter(isBad);
+      if (bad.length) {
+        bad.forEach(i => i.classList.add('is-bad'));
+        bad[0].focus();
+        say(`${bad.length} ${bad.length === 1 ? 'mark is' : 'marks are'} outside 0–${inputMax(bad[0])}. Fix ${bad.length === 1 ? 'it' : 'them'} first.`, 'bad');
+        return;
+      }
 
+      // Only send learners whose marks changed.
+      const changedIds = new Set(inputs.filter(i => i.classList.contains('is-changed')).map(i => i.dataset.studentId));
+      const marks = [];
       const byStudent = {};
-      inputs.forEach(input => {
-        const score = input.value;
-        if (score !== '' && (isNaN(score) || parseFloat(score) < 0 || parseFloat(score) > inputMax(input))) {
-          hasErrors = true;
-          input.classList.add('invalid');
-          return;
-        }
-        const value = score === '' ? null : parseFloat(score);
+      inputs.filter(i => changedIds.has(i.dataset.studentId)).forEach(input => {
+        const value = input.value === '' ? null : parseFloat(input.value);
         if (input.dataset.paper) {
-          // One row per student, with every paper's score.
           const id = input.dataset.studentId;
-          if (!byStudent[id]) {
-            byStudent[id] = { student_id: id, papers: {}, remarks: null };
-            marks.push(byStudent[id]);
-          }
+          if (!byStudent[id]) { byStudent[id] = { student_id: id, papers: {}, remarks: null }; marks.push(byStudent[id]); }
           byStudent[id].papers[input.dataset.paper] = value;
         } else {
           marks.push({ student_id: input.dataset.studentId, score: value, remarks: null });
         }
       });
+      if (!marks.length) return;
 
-      if (hasErrors) {
-        return;
-      }
-
-      document.getElementById('savingBar').classList.add('visible');
-      document.getElementById('unsavedBar').classList.remove('visible');
+      saving = true;
+      updateUnsavedUI();
+      const btn = document.getElementById('saveBarBtn');
+      btn.disabled = true;
+      say('Saving…');
 
       try {
-        const response = await fetch('/results/save-marks', {
+        const response = await fetch(@json(route('results.save-marks')), {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            'Accept': 'application/json'
-          },
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
           body: JSON.stringify({ exam_id: examId, class_id: classId, subject_id: subjectId, results: marks })
         });
-
-        const data = await response.json();
-
-        if (data.success) {
-
-          // Update original values (no reload!)
-          inputs.forEach(input => {
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.success) {
+          inputs.filter(i => changedIds.has(i.dataset.studentId)).forEach(input => {
             input.dataset.original = input.value;
-            input.classList.remove('modified');
-            input.classList.toggle('has-value', input.value !== '');
-            input.closest('tr').classList.remove('modified');
+            input.classList.remove('is-changed');
+            input.closest('tr').classList.remove('is-changed');
           });
-
           modifiedInputs.clear();
-          updateUnsavedUI();
-
-          // Refresh grades/ranks via AJAX
+          const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const skipped = (data.skipped || []).length;
+          say(`Saved ${marks.length} ${marks.length === 1 ? 'learner' : 'learners'} at ${time}.` + (skipped ? ' ' + data.skipped.join(' ') : ''), skipped ? 'warn' : 'ok');
           await refreshData();
         } else {
+          const msg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : null) || 'The marks were not saved.';
+          say(msg + ' Nothing was lost on this page: try Save again.', 'bad');
         }
-      } catch (error) {
-        console.error('Save error:', error);
+      } catch (e) {
+        say('No connection. The marks are still on this page: try Save again.', 'bad');
       }
+      saving = false;
+      btn.disabled = false;
+      updateUnsavedUI();
+    }
 
-      document.getElementById('savingBar').classList.remove('visible');
+    function setStat(label, value) {
+      document.querySelectorAll('.ms-stats .sp-stat').forEach(box => {
+        if (box.querySelector('.sp-lbl')?.textContent.trim() === label) box.querySelector('.sp-num').textContent = value;
+      });
     }
 
     async function refreshData() {
       try {
-        const response = await fetch(`/results/api/marks-data?exam_id=${examId}&class_id=${classId}&subject_id=${subjectId}`);
+        const response = await fetch(`{{ route('results.api.marks-data') }}?exam_id=${examId}&class_id=${classId}&subject_id=${subjectId}`, { headers: { 'Accept': 'application/json' } });
         const data = await response.json();
-        if (data.success) {
-          // Update stats
-          document.getElementById('statEntered').textContent = data.stats.entered ?? 0;
-          document.getElementById('statPending').textContent = data.stats.pending ?? 0;
-          document.getElementById('statAverage').textContent = data.stats.average ?? '-';
-          document.getElementById('statPassRate').textContent = (data.stats.pass_rate ?? 0) + '%';
-          document.getElementById('statHighest').textContent = data.stats.highest ?? '-';
-          document.getElementById('statLowest').textContent = data.stats.lowest ?? '-';
+        if (!data.success) return;
+        const s = data.stats || {};
+        setStat('Marks entered', `${s.entered ?? 0} / ${s.total_students ?? 0}`);
+        const num = v => v === null || v === undefined || v === '' ? '–' : String(Math.round(parseFloat(v) * 10) / 10);
+        setStat('Average', num(s.average));
+        setStat('Passed', (num(s.pass_rate ?? 0)) + '%');
+        setStat('Highest', num(s.highest));
+        setStat('Lowest', num(s.lowest));
+        const pc = s.total_students ? Math.floor((s.entered || 0) / s.total_students * 100) : 0;
+        const bar = document.getElementById('statBar');
+        bar.style.width = pc + '%';
+        bar.classList.toggle('full', pc >= 100);
 
-          // Update grades/points/ranks
-          for (const s of data.results) {
-            const gradeBadge = document.querySelector(`.me-grade-badge[data-student-id="${s.student_id}"]`);
-            if (gradeBadge) {
-              gradeBadge.textContent = s.grade || '-';
-              gradeBadge.style.background = s.color || '#e2e8f0';
-              gradeBadge.style.visibility = s.grade ? 'visible' : 'hidden';
-              gradeBadge.title = s.grade_label || '';
-            }
-            if (paperCount > 0) {
-              const avg = document.querySelector(`.me-avg[data-student-id="${s.student_id}"]`);
-              if (avg) avg.textContent = s.score !== null && s.score !== undefined ? Math.round(s.score * 10) / 10 : '-';
-              for (let p = 1; p <= paperCount; p++) {
-                const cell = document.querySelector(`.me-paper-grade[data-key="${s.student_id}:${p}"]`);
-                if (cell) cell.textContent = s.papers?.[p]?.grade ?? '';
-              }
-            }
-            const pts = document.querySelector(`.points-display[data-student-id="${s.student_id}"]`);
-            if (pts) pts.textContent = s.points ?? '-';
-            const rank = document.querySelector(`.me-rank[data-student-id="${s.student_id}"]`);
-            if (rank) rank.textContent = s.rank ?? '-';
+        for (const r of data.results) {
+          const g = document.querySelector(`.me-grade-badge[data-student-id="${r.student_id}"]`);
+          if (g) {
+            g.textContent = r.grade || '–';
+            g.style.setProperty('--g', r.color || '#94a3b8');
+            g.classList.toggle('is-empty', !r.grade);
+            g.title = r.grade_label || '';
           }
+          if (paperCount > 0) {
+            const avg = document.querySelector(`.me-avg[data-student-id="${r.student_id}"]`);
+            if (avg) avg.textContent = r.score !== null && r.score !== undefined ? Math.round(r.score * 10) / 10 : '–';
+            for (let p = 1; p <= paperCount; p++) {
+              const cell = document.querySelector(`.me-paper-grade[data-key="${r.student_id}:${p}"]`);
+              if (cell) cell.textContent = r.papers?.[p]?.grade ?? '';
+            }
+          }
+          const pts = document.querySelector(`.points-display[data-student-id="${r.student_id}"]`);
+          if (pts) pts.textContent = r.points ?? '–';
+          const rank = document.querySelector(`.me-rank[data-student-id="${r.student_id}"]`);
+          if (rank) rank.textContent = r.rank ?? '–';
         }
       } catch (e) {
         console.error('Refresh error:', e);
       }
     }
 
-    // ========== BULK UPLOAD ==========
-    function openBulkUploadModal() {
-      document.getElementById('bulkUploadModal').classList.add('visible');
+    // ---------- Find and filter ----------
+    const find = document.getElementById('msFind');
+    const missing = document.getElementById('msMissing');
+    function applyFilter() {
+      const q = (find?.value || '').trim().toLowerCase();
+      const only = missing?.checked;
+      let shown = 0;
+      document.querySelectorAll('#marksTableBody tr').forEach(tr => {
+        const ins = Array.from(tr.querySelectorAll('.ms-in'));
+        const hasMark = ins.length && ins.every(i => i.value !== '');
+        const ok = (!q || tr.dataset.find.includes(q)) && (!only || !hasMark);
+        tr.hidden = !ok;
+        if (ok) shown++;
+      });
+      const none = document.getElementById('msNoMatch');
+      if (none) none.hidden = shown > 0;
+    }
+    find?.addEventListener('input', applyFilter);
+    missing?.addEventListener('change', applyFilter);
+
+    // ---------- Excel ----------
+    const uploadZone = document.getElementById('uploadZone');
+    if (uploadZone) {
+      uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('is-over'); });
+      uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('is-over'));
+      uploadZone.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadZone.classList.remove('is-over');
+        if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+      });
+    }
+    document.getElementById('msImport')?.addEventListener('show.bs.modal', () => {
       uploadedData = null;
-      document.getElementById('uploadPreview').style.display = 'none';
+      document.getElementById('uploadPreview').hidden = true;
       document.getElementById('importBtn').disabled = true;
       document.getElementById('fileInput').value = '';
-    }
-
-    function closeBulkUploadModal() {
-      document.getElementById('bulkUploadModal').classList.remove('visible');
-    }
-
-    // Drag and drop
-    const uploadZone = document.getElementById('uploadZone');
-    uploadZone.addEventListener('dragover', e => {
-      e.preventDefault();
-      uploadZone.classList.add('dragover');
-    });
-    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
-    uploadZone.addEventListener('drop', e => {
-      e.preventDefault();
-      uploadZone.classList.remove('dragover');
-      if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
     });
 
     function handleFileSelect(event) {
@@ -1143,25 +499,27 @@
     }
 
     function processFile(file) {
+      const out = document.getElementById('uploadPreview');
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = function (e) {
         try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          const json = XLSX.utils.sheet_to_json(sheet);
-
-          if (json.length === 0) {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          out.hidden = false;
+          if (!json.length) {
+            out.textContent = `${file.name} has no rows.`;
+            out.style.color = 'var(--tk-bad)';
+            document.getElementById('importBtn').disabled = true;
             return;
           }
-
           uploadedData = json;
-          document.getElementById('uploadFileName').textContent = file.name;
-          document.getElementById('uploadRowCount').textContent = json.length;
-          document.getElementById('uploadPreview').style.display = 'block';
+          out.textContent = `${file.name}: ${json.length} rows found.`;
+          out.style.color = 'var(--tk-ok)';
           document.getElementById('importBtn').disabled = false;
         } catch (err) {
-          console.error('Parse error:', err);
+          out.hidden = false;
+          out.textContent = 'That file could not be read. Use the downloaded sheet, saved as Excel or CSV.';
+          out.style.color = 'var(--tk-bad)';
         }
       };
       reader.readAsArrayBuffer(file);
@@ -1169,51 +527,37 @@
 
     function importMarks() {
       if (!uploadedData) return;
-
       let matched = 0, notFound = 0;
       const rows = Array.from(document.querySelectorAll('#marksTableBody tr[data-student-id]'));
+      const numberOf = r => r.querySelector('.ms-number')?.textContent.trim().toUpperCase();
 
       uploadedData.forEach(row => {
         const studentId = row.student_id || row.StudentID || row.ID;
-        const admNo = row.admission_no || row.AdmissionNo || row.Adm || row.adm;
-
-        // Match by student_id, then by admission number (first word of the adm cell).
+        const no = row.learner_no || row.student_code || row.admission_no || row.AdmissionNo || row.Adm || row.adm;
         let tr = studentId ? rows.find(r => r.dataset.studentId === String(studentId)) : null;
-        if (!tr && admNo) {
-          tr = rows.find(r => {
-            const adm = r.querySelector('.me-student-adm');
-            return adm && adm.firstChild && adm.firstChild.textContent.trim() === String(admNo).trim();
-          });
-        }
+        if (!tr && no) tr = rows.find(r => numberOf(r) === String(no).trim().toUpperCase());
 
-        // Paper mode reads p1..pN columns; otherwise one score column.
         const pairs = paperCount > 0
-          ? Array.from({ length: paperCount }, (_, i) => [
-              tr?.querySelector(`.me-paper-input[data-paper="${i + 1}"]`),
-              row[`p${i + 1}`] ?? row[`P${i + 1}`] ?? row[`paper_${i + 1}`]])
-          : [[tr?.querySelector('.me-score-input'),
-              row.score ?? row.Score ?? row.marks ?? row.Marks ?? row[subjectName]]];
-
+          ? Array.from({ length: paperCount }, (_, i) => [tr?.querySelector(`.me-paper-input[data-paper="${i + 1}"]`), row[`p${i + 1}`] ?? row[`P${i + 1}`] ?? row[`paper_${i + 1}`]])
+          : [[tr?.querySelector('.me-score-input'), row.score ?? row.Score ?? row.mark ?? row.Mark ?? row.marks ?? row.Marks ?? row[subjectName]]];
         if (pairs.every(([, v]) => v === undefined || v === null || v === '')) return;
         if (!tr) { notFound++; return; }
 
         let used = false;
         pairs.forEach(([input, value]) => {
           if (!input || input.disabled || value === undefined || value === null || value === '') return;
-          const scoreNum = parseFloat(value);
-          if (!isNaN(scoreNum) && scoreNum >= 0 && scoreNum <= inputMax(input)) {
-            input.value = scoreNum;
-            onScoreInput(input);
-            used = true;
-          }
+          const n = parseFloat(value);
+          if (!isNaN(n) && n >= 0 && n <= inputMax(input)) { input.value = n; onScoreInput(input); used = true; }
         });
         if (used) matched++;
       });
 
-      closeBulkUploadModal();
-
-      if (matched > 0) {
+      bootstrap.Modal.getInstance(document.getElementById('msImport'))?.hide();
+      applyFilter();
+      if (matched) {
+        say(`${matched} ${matched === 1 ? 'learner' : 'learners'} filled from Excel${notFound ? `, ${notFound} not found in this class` : ''}. Check them, then press Save.`, notFound ? 'warn' : 'ok');
       } else {
+        say(notFound ? `None of the ${notFound} rows matched a learner in this class.` : 'The sheet had no marks to put in.', 'bad');
       }
     }
 
@@ -1221,34 +565,25 @@
       const data = [];
       document.querySelectorAll('#marksTableBody tr[data-student-id]').forEach(row => {
         const entry = {
-          'student_id': row.dataset.studentId,
-          'admission_no': row.querySelector('.me-student-adm')?.firstChild?.textContent.trim() || '',
-          'student_name': row.querySelector('.me-student-name')?.textContent.trim() || '',
+          student_id: row.dataset.studentId,
+          learner_no: row.querySelector('.ms-number')?.textContent.trim() || '',
+          learner_name: row.querySelector('.ms-who strong')?.textContent.trim() || '',
         };
         if (paperCount > 0) {
-          for (let p = 1; p <= paperCount; p++) {
-            entry[`p${p}`] = row.querySelector(`.me-paper-input[data-paper="${p}"]`)?.value || '';
-          }
+          for (let p = 1; p <= paperCount; p++) entry[`p${p}`] = row.querySelector(`.me-paper-input[data-paper="${p}"]`)?.value || '';
         } else {
           entry.score = row.querySelector('.me-score-input')?.value || '';
         }
         data.push(entry);
       });
-
       const ws = XLSX.utils.json_to_sheet(data);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Marks');
-      XLSX.writeFile(wb, `marks_template_${subjectName.replace(/\s+/g, '_')}.xlsx`);
+      XLSX.writeFile(wb, `marks_${subjectName.replace(/\s+/g, '_')}_${@json(\Illuminate\Support\Str::slug($className, '_'))}.xlsx`);
     }
 
-    // ========== TOAST ==========
-
-    // Warn before leaving with unsaved changes
     window.addEventListener('beforeunload', e => {
-      if (modifiedInputs.size > 0) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
+      if (modifiedInputs.size > 0) { e.preventDefault(); e.returnValue = ''; }
     });
   </script>
 @endsection
