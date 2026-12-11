@@ -44,7 +44,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   ExamController,
   GradingScaleController,
   NotificationController,
-  ReportCardController,
+  TermReportCardController,
   ReportController,
   ResultController,
   TopicScoreController,
@@ -141,6 +141,9 @@ Route::get('/account/setup/{token}', [AccountSetupController::class, 'show'])->m
 Route::post('/account/setup/{token}', [AccountSetupController::class, 'store'])->middleware('throttle:10,1')->name('account.setup.store');
 // Links from the retired invitation emails now land on the "link no longer works" page.
 Route::get('/invitation/{token}', [AccountSetupController::class, 'show'])->middleware('throttle:30,1')->name('invitation.show');
+
+// A report card's QR code opens this: proof the card came from the school (public).
+Route::get('/verify/report/{code}', [\App\Http\Controllers\others\TermReportCardController::class, 'verify'])->middleware('throttle:30,1')->name('report-card-verify');
 
 // Admin Setup (Public with token)
 Route::middleware('web')->group(function () {
@@ -700,18 +703,20 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   // ==================================================================
   // REPORT CARDS MODULE
   // ==================================================================
-  Route::prefix('report-cards')->name('report-cards.')->group(function () {
-    Route::get('/', [ReportCardController::class, 'index'])->name('index')->middleware('can:view report cards');
-    Route::get('/preview', [ReportCardController::class, 'preview'])->name('preview')->middleware('can:view report cards');
-    Route::get('/download', [ReportCardController::class, 'generateSingle'])->name('download')->middleware('can:view report cards');
-    Route::get('/stream', [ReportCardController::class, 'stream'])->name('stream')->middleware('can:view report cards');
-    Route::get('/bulk', [ReportCardController::class, 'generateBulk'])->name('bulk')->middleware('can:view report cards');
-    Route::get('/status', [ReportCardController::class, 'classStatus'])->name('status')->middleware('can:view report cards');
-    Route::get('/term', [ReportCardController::class, 'termPreview'])->name('term.preview')->middleware('can:view report cards');
-    Route::get('/term/stream', [ReportCardController::class, 'termPdf'])->name('term.stream')->middleware('can:view report cards');
-    Route::get('/term/download', [ReportCardController::class, 'termPdf'])->name('term.download')->middleware('can:view report cards');
-    Route::get('/term/bulk', [ReportCardController::class, 'termBulk'])->name('term.bulk')->middleware('can:view report cards');
-    Route::get('/term/status', [ReportCardController::class, 'termStatus'])->name('term.status')->middleware('can:view report cards');
+  // Term report cards for every level (TermReportCardController). Route names
+  // stay report-cards.* for the page; term-cards.* for the rest.
+  Route::get('/report-cards', [TermReportCardController::class, 'index'])->name('report-cards.index')->middleware('can:view report cards');
+  Route::prefix('report-cards')->name('term-cards.')->group(function () {
+    Route::get('/learner/{student}', [TermReportCardController::class, 'show'])->name('show')->middleware('can:view report cards');
+    Route::get('/learner/{student}/pdf', [TermReportCardController::class, 'pdf'])->name('pdf')->middleware('can:view report cards');
+    Route::get('/class/{class}/pdf', [TermReportCardController::class, 'classPdf'])->name('class-pdf')->middleware('can:view report cards');
+    Route::get('/class/{class}/summary', [TermReportCardController::class, 'summary'])->name('summary')->middleware('can:view report cards');
+    Route::get('/comments', [TermReportCardController::class, 'comments'])->name('comments')->middleware('can:enter marks');
+    Route::post('/comments', [TermReportCardController::class, 'saveRemark'])->name('comments.save')->middleware('can:enter marks');
+    Route::post('/class/{class}/fill-comments', [TermReportCardController::class, 'fillSuggestions'])->name('comments.fill')->middleware('can:enter marks');
+    Route::post('/learner/{student}/photo', [TermReportCardController::class, 'uploadPhoto'])->name('photo')->middleware('can:edit students');
+    Route::delete('/learner/{student}/photo', [TermReportCardController::class, 'removePhoto'])->name('photo.remove')->middleware('can:edit students');
+    Route::post('/settings', [TermReportCardController::class, 'saveSettings'])->name('settings')->middleware('can:edit school settings');
   });
 
   // ==================================================================

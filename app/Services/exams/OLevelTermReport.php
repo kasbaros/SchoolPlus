@@ -196,7 +196,10 @@ class OLevelTermReport
         'name' => $subject->name,
         'code' => $subject->code,
         'compulsory' => ($subject->category ?? '') === 'compulsory',
+        'subject_id' => (int) $subjectId,
         'ca_count' => count($ca),
+        // Each activity/project mark as a % (the card shows them on the 1–3 scale).
+        'activities' => array_map(fn($p) => ['name' => $p['exam'], 'pct' => $p['pct']], array_merge($ca, $project)),
         'topics' => $topics ? [
           'average' => round($topics['average'], 1),
           'band' => AssessmentRules::topicBand($topics['average']),

@@ -26,6 +26,7 @@ class School extends Model
   protected $casts = [
     'levels' => 'array',
     'brand_updated_at' => 'datetime',
+    'report_card_settings' => 'array',
   ];
 
   protected $attributes = [
