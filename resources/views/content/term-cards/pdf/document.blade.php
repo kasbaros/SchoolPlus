@@ -20,7 +20,12 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif; font-size: 9.5px; line-height: 1.35; color: #1d2330; background: {{ $pdf ? '#fff' : '#e9ecf2' }}; }
     table { border-collapse: collapse; width: 100%; }
-    .rc { position: relative; background: #fff; width: 190mm; margin: 0 auto; padding: {{ $pdf ? '0' : '10mm' }}; }
+    .rc { position: relative; background: #fff; margin: 0 auto; {{ $pdf ? '' : 'width: 210mm; height: 297mm; padding: 9mm 10mm; box-shadow: 0 2px 14px rgba(20, 28, 45, .18); overflow: hidden;' }} }
+    /* The sheet: content from the top, comments and signatures held at the foot of the A4 page. */
+    .rc-frame > tbody > tr > td, .rc-frame > tr > td { padding: 0; }
+    /* At least this tall, so the foot block lands at the bottom of the page; longer content just pushes it down. */
+    .rc-top { vertical-align: top; height: 212mm; }
+    .rc-bottom { vertical-align: bottom; }
     .rc + .rc { page-break-before: always; }
     .rc-wm { position: absolute; top: 95mm; left: 0; width: 100%; text-align: center; opacity: .06; }
 
@@ -105,7 +110,7 @@
     @media print {
       body { background: #fff; }
       .rc-bar, .rc-gap { display: none; }
-      .rc { padding: 0; width: auto; }
+      .rc { padding: 0; width: auto; height: auto; box-shadow: none; }
     }
   </style>
 </head>

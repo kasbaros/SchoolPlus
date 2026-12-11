@@ -23,6 +23,7 @@
   @if ($watermark)
     <div class="rc-wm"><img src="{{ $crest }}" alt="" style="width: 300px; height: auto;"></div>
   @endif
+  <table class="rc-frame"><tr><td class="rc-top">
 
   <table class="rc-head">
     <tr>
@@ -145,6 +146,8 @@
     </table>
   @endif
 
+  </td></tr><tr><td class="rc-bottom">
+
   {{-- Comments --}}
   <table class="rc-remarks">
     <tr>
@@ -194,4 +197,5 @@
       <td>Printed {{ now()->format('j M Y, H:i') }}</td>
     </tr>
   </table>
+  </td></tr></table>
 </div>
