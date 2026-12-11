@@ -1664,19 +1664,35 @@
         forms.forEach(f => f.hidden = f.dataset.level !== b.dataset.wtSec);
         say.hidden = true;
       }));
-      document.getElementById('wtSave').addEventListener('click', async () => {
+      const saveBtn = document.getElementById('wtSave');
+      const fail = text => { say.hidden = false; say.textContent = text; say.style.color = 'var(--tk-bad)'; say.style.fontWeight = '600'; };
+      saveBtn.addEventListener('click', async () => {
         const f = shown();
-        if (!sum(f)) return;
+        if (!sum(f)) {
+          fail('The weights must add up to 100% before they can be saved.');
+          f.querySelector('input')?.focus();
+          return;
+        }
         const weights = Object.fromEntries([...f.querySelectorAll('input')].map(i => [i.name, parseFloat(i.value) || 0]));
-        const r = await fetch(@json(route('exams.weights')), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-          body: JSON.stringify({ level: f.dataset.level, weights })
-        });
-        const d = await r.json().catch(() => ({}));
-        say.hidden = false;
-        say.textContent = d.message || 'The weights could not be saved.';
-        say.style.color = d.success ? '' : 'var(--tk-bad)';
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving…';
+        try {
+          const r = await fetch(@json(route('exams.weights')), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            body: JSON.stringify({ level: f.dataset.level, weights })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.success) throw new Error(d.message || (r.status === 419 ? 'Your session expired. Reload the page and try again.' : 'The weights could not be saved.'));
+          bootstrap.Modal.getInstance(modal)?.hide();
+          pageSay('Saved. ' + d.message);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(() => location.reload(), 1400);
+        } catch (e) {
+          fail(e.message);
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save weights';
+        }
       });
       if (location.hash === '#weights') bootstrap.Modal.getOrCreateInstance(modal).show();
     })();
