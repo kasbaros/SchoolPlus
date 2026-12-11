@@ -731,6 +731,43 @@
     .fc-icon-btn.is-pay:hover { background: var(--fc-good-soft); border-color: color-mix(in srgb, var(--fc-good) 25%, transparent); color: var(--fc-good); }
     .fc-empty { padding: 48px 20px; text-align: center; color: var(--fc-text-muted); }
     .fc-empty i { font-size: 36px; display: block; margin-bottom: 8px; }
+    /* Filter bar */
+    .fcf { position: sticky; top: var(--fcf-top, 0px); z-index: 5; padding: 12px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+      background: var(--fc-surface); border-bottom: 1px solid var(--fc-border); border-radius: var(--fc-radius-lg) var(--fc-radius-lg) 0 0; }
+    /* Solid when stuck, so rows don't show through the glass card. */
+    .fcf { background-color: #fff; box-shadow: 0 6px 12px -10px rgba(15, 23, 42, .35); }
+    body[data-theme="dark"] .fcf, html[data-theme="dark"] .fcf { background-color: rgb(17, 24, 39); }
+    .fcf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 560px; margin: 0; }
+    .fcf-term { display: inline-flex; align-items: center; gap: .35rem; height: 36px; padding: 0 .75rem; border-radius: 9px; background: var(--fc-accent-soft); color: var(--fc-accent);
+      font-weight: 600; font-size: .8125rem; white-space: nowrap; }
+    .fcf-field { margin: 0; }
+    .fcf-ctl { height: 36px; border-radius: 9px; border: 1px solid var(--fc-border); background: var(--fc-surface); color: var(--fc-text); font-size: .8125rem; padding: 0 .6rem; }
+    select.fcf-ctl { padding-right: 1.6rem; }
+    .fcf-ctl:focus { outline: none; border-color: var(--fc-accent); box-shadow: 0 0 0 3px var(--fc-accent-soft); }
+    .fcf-dates { display: inline-flex; align-items: center; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+    .fcf-legend { float: left; width: auto; margin: 0 2px 0 0; font-size: .75rem; font-weight: 600; color: var(--fc-text-muted); padding: 0; }
+    .fcf-range { display: inline-flex; align-items: center; gap: 6px; color: var(--fc-text-muted); }
+    .fcf-range[hidden] { display: none; }
+    .fcf .fc-search { margin-left: auto; width: 220px; }
+    .fcf-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .fcf-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 10px; border-radius: 99px; background: var(--fc-accent-soft); color: var(--fc-accent);
+      font-size: .8125rem; font-weight: 600; text-decoration: none; transition: background-color 140ms ease; }
+    .fcf-chip i { font-size: 1rem; border-radius: 99px; }
+    .fcf-chip:hover { background: var(--fc-accent); color: #fff; }
+    .fcf-clear { font-size: .8125rem; font-weight: 600; color: var(--fc-text-muted); margin-left: 4px; }
+    .fcf-clear:hover { color: var(--fc-text); }
+    .fcf-export { margin-left: auto; }
+    .fc-scope { margin: 0 0 10px; font-size: .8125rem; color: var(--fc-text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .fc-scope i { color: var(--fc-accent); }
+    .fc-scope a { font-weight: 600; color: var(--fc-accent); text-decoration: underline; text-underline-offset: 2px; }
+    /* overflow: hidden would make the card the sticky container; clip keeps the corners without that. */
+    #fcTableCard { overflow: clip; }
+    .fc-eyebrow-note { text-transform: none; letter-spacing: 0; font-weight: 500; }
+    @media (max-width: 767.98px) {
+      .fcf { position: static; }
+      .fcf .fc-search { width: 100%; margin-left: 0; }
+      .fcf-dates { flex-wrap: wrap; }
+    }
     .fc-only-note { display: none; padding: 8px 18px; font-size: .8125rem; background: var(--fc-warn-soft); color: var(--fc-warn); border-bottom: 1px solid var(--fc-warn-border); }
     .fc-table-card.only-unbilled .fc-only-note { display: block; }
     .fc .sp-table-footer { border-top: 1px solid var(--fc-border); background: var(--fc-surface); }
@@ -793,14 +830,9 @@
 
     <x-sp.page-header eyebrow="Payments" title="Fees collections" lede="What each student was billed, has paid and still owes this term.">
       <x-slot:actions>
-        @if($currentTerm)
-          <span class="fc-term"><i class="bx bx-calendar"></i> {{ $currentTerm->type }} · {{ $currentTerm->academic_year }}</span>
-        @else
+        @unless($currentTerm)
           <span class="fc-term is-missing"><i class="bx bx-error-circle"></i> No term set</span>
-        @endif
-        <button class="sp-button sp-quiet" type="button" id="toggleFilters">
-          <i class="bx bx-filter-alt"></i> Filters
-        </button>
+        @endunless
         @can('can_upload_bulk_payments')
           <button class="sp-button sp-go" type="button" data-bs-toggle="modal" data-bs-target="#bulkPaymentUploadModal">
             <i class="bx bx-upload"></i> Bulk upload
@@ -974,35 +1006,39 @@
       </div>
     @endif
 
-    {{-- Term bar --}}
-    @if(isset($allTerms) && $allTerms->count() > 1)
-      <div class="sp-term-selector fc-termbar">
-        <label class="fc-termbar-label" for="fcTermSelect">
-          <i class="bx bx-calendar"></i> Viewing fees for
-          @if(isset($isViewingHistorical) && $isViewingHistorical)
-            <span class="fc-tag is-warning"><i class="bx bx-history"></i> Historical view</span>
-          @endif
-        </label>
-        <form action="{{ route('fees.index') }}" method="GET" id="termSelectorForm">
-          @foreach(request()->except(['view_term_id', 'page']) as $key => $value)
-            @if(is_array($value))
-              @foreach($value as $v)
-                <input type="hidden" name="{{ $key }}[]" value="{{ $v }}">
-              @endforeach
-            @else
-              <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-            @endif
-          @endforeach
-          <select id="fcTermSelect" name="view_term_id" class="sp-form-control" onchange="this.form.submit()">
-            @foreach($allTerms as $term)
-              <option value="{{ $term->id }}" {{ ($currentTerm && $currentTerm->id == $term->id) ? 'selected' : '' }}>
-                {{ $term->type }} ({{ $term->academic_year }})@if($term->is_current) - Current @endif
-              </option>
-            @endforeach
-          </select>
-        </form>
-      </div>
-    @endif
+    @php
+      // Active filters, as removable chips. Each chip's link drops its own keys.
+      $fcClassPick = (string) request('class', '');
+      $fcClassLabel = null;
+      foreach ($classPicker ?? [] as $lvl => $g) {
+        if ($fcClassPick === $g['value']) { $fcClassLabel = 'All ' . $lvl; }
+        elseif (isset($g['streams'][$fcClassPick])) { $fcClassLabel = $g['streams'][$fcClassPick]; }
+      }
+      $fcStatusLabels = ['not_billed' => 'Not billed', 'not_paid_yet' => 'Not paid', 'partial' => 'Partly paid', 'paid' => 'Paid'];
+      $fcFmtDate = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('j M') : null;
+      $fcChips = [];
+      if ($fcClassLabel) { $fcChips[] = ['label' => $fcClassLabel, 'drop' => ['class']]; }
+      if (isset($fcStatusLabels[$fcStatus ?? ''])) { $fcChips[] = ['label' => $fcStatusLabels[$fcStatus], 'drop' => ['status']]; }
+      if (request('start_date') || request('end_date')) {
+        $fcChips[] = ['label' => 'Paid ' . (request('start_date') && request('end_date') ? $fcFmtDate(request('start_date')) . ' – ' . $fcFmtDate(request('end_date'))
+          : (request('start_date') ? 'from ' . $fcFmtDate(request('start_date')) : 'up to ' . $fcFmtDate(request('end_date')))), 'drop' => ['start_date', 'end_date']];
+      }
+      if (filled(request('search'))) { $fcChips[] = ['label' => '“' . request('search') . '”', 'drop' => ['search']]; }
+      // Older links still work: level_name / name from the old filter panel.
+      if (filled(request('level_name'))) { $fcChips[] = ['label' => request('level_name'), 'drop' => ['level_name']]; }
+      if (filled(request('name'))) { $fcChips[] = ['label' => 'Stream ' . request('name'), 'drop' => ['name']]; }
+      $fcDrop = fn (array $keys) => route('fees.index', collect(request()->query())->except(array_merge($keys, ['page']))->filter(fn ($v) => filled($v))->all());
+      $fcScope = collect($fcChips)->pluck('label')->implode(' · ');
+    @endphp
+
+    <p class="fc-scope" role="status">
+      @if($fcChips)
+        <i class="bx bx-filter-alt" aria-hidden="true"></i> Figures and the chart below are for <strong>{{ $fcScope }}</strong> in {{ $fcTermLabel }}.
+        <a href="{{ route('fees.index', collect(request()->query())->only(['per_page'])->all()) }}">Show the whole school</a>
+      @else
+        <i class="bx bx-buildings" aria-hidden="true"></i> Whole school · {{ $fcTermLabel }}
+      @endif
+    </p>
 
     {{-- Collection summary --}}
     <section class="fc-card fc-summary" aria-label="Collection summary">
@@ -1045,7 +1081,7 @@
         </div>
       </div>
       <div class="fc-metric">
-        <div class="fc-eyebrow">Students</div>
+        <div class="fc-eyebrow">Students @if($fcChips)<span class="fc-eyebrow-note">· whole school</span>@endif</div>
         <div class="fc-metric-value num">{{ number_format($fcHealth['active'] ?? $studentsCount) }}</div>
         @if($fcHealth)
           <div class="fc-split">
@@ -1162,102 +1198,75 @@
         </section>
     @endif
 
-    {{-- Search & filter --}}
-    <div class="sp-filter-panel" id="filterPanel">
-      <div class="sp-filter-header" id="filterHeader">
-        <div class="sp-filter-header-left">
-          <div class="sp-filter-header-icon"><i class="bx bx-slider-alt"></i></div>
-          <div>
-            <h3>More filters @if($fcActiveFilters)<span class="fc-active-count">{{ $fcActiveFilters }} active</span>@endif</h3>
-            <span>Class level, stream, payment status and payment dates</span>
-          </div>
-        </div>
-        <div class="sp-filter-toggle"><i class="bx bx-chevron-down"></i></div>
-      </div>
-      <div class="sp-filter-body">
-        <form id="combinedFilterForm" method="GET" action="{{ route('fees.index') }}">
-          @if(request('view_term_id'))
-            <input type="hidden" name="view_term_id" value="{{ request('view_term_id') }}">
-          @endif
-          <div class="sp-filter-grid">
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">Search Students</label>
-              <input type="text" class="sp-form-control" name="search" placeholder="Name or code..." value="{{ request('search') }}">
-            </div>
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">Class Level</label>
-              <select class="sp-form-control sp-form-select" name="level_name">
-                <option value="">All Levels</option>
-                @foreach($classes['classLevels'] as $classLevel)
-                  <option value="{{ $classLevel->level_name }}" {{ request('level_name') == $classLevel->level_name ? 'selected' : '' }}>{{ $classLevel->level_name }}</option>
-                @endforeach
-              </select>
-            </div>
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">Class/Stream</label>
-              <select class="sp-form-control sp-form-select" name="name">
-                <option value="">All Classes</option>
-                @foreach($classes['classNames'] as $className)
-                  <option value="{{ $className->name }}" {{ request('name') == $className->name ? 'selected' : '' }}>{{ $className->name }}</option>
-                @endforeach
-              </select>
-            </div>
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">Payment Status</label>
-              <select class="sp-form-control sp-form-select" name="status">
-                <option value="">All Statuses</option>
-                <option value="not_paid_yet" {{ request('status') == 'not_paid_yet' ? 'selected' : '' }}>Not Paid Yet</option>
-                <option value="partial" {{ request('status') == 'partial' ? 'selected' : '' }}>Partially Paid</option>
-                <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>Fully Paid</option>
-              </select>
-            </div>
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">Start Date</label>
-              <input type="date" class="sp-form-control" name="start_date" value="{{ request('start_date') }}">
-            </div>
-            <div class="sp-form-group sp-mb-0">
-              <label class="sp-form-label">End Date</label>
-              <input type="date" class="sp-form-control" name="end_date" value="{{ request('end_date') }}">
-            </div>
-          </div>
-          <div class="sp-filter-actions">
-            <button type="submit" class="sp-button sp-go" name="action" value="filter"><i class="bx bx-search"></i> Search</button>
-            <button type="button" class="sp-button sp-quiet" onclick="handleExport()"><i class="bx bx-export"></i> Export Results</button>
-            <button type="button" class="sp-button sp-quiet" onclick="clearFilters()"><i class="bx bx-reset"></i> Reset</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
     {{-- Student fees table --}}
     <section class="fc-card fc-table-card" id="fcTableCard" aria-labelledby="fcTableTitle">
-      <div class="fc-toolbar">
-        <h2 class="fc-toolbar-title" id="fcTableTitle">Student fees <span class="num">{{ number_format($paginationInfo['total'] ?? $studentsCount) }} students</span></h2>
+      {{-- One filter bar: every change applies straight away and stays in the link. --}}
+      <div class="fcf" id="fcFilters">
+        <form class="fcf-row" method="GET" action="{{ route('fees.index') }}" id="fcFilterForm" role="search" aria-label="Filter students">
+          @foreach(request()->only(['status', 'per_page', 'sort', 'direction']) as $key => $value)
+            @if(filled($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
+          @endforeach
+          <span class="fcf-term" title="Fees on this page are for the current term"><i class="bx bx-calendar" aria-hidden="true"></i> {{ $fcTermLabel }}</span>
+          <label class="fcf-field">
+            <span class="visually-hidden">Class</span>
+            <select name="class" class="fcf-ctl" data-autosubmit>
+              <option value="">All classes</option>
+              @foreach($classPicker ?? [] as $lvl => $g)
+                <optgroup label="{{ $lvl }}">
+                  <option value="{{ $g['value'] }}" @selected($fcClassPick === $g['value'])>All {{ $lvl }}</option>
+                  @if(count($g['streams']) > 1)
+                    @foreach($g['streams'] as $id => $label)
+                      <option value="{{ $id }}" @selected($fcClassPick === (string) $id)>{{ $label }}</option>
+                    @endforeach
+                  @endif
+                </optgroup>
+              @endforeach
+            </select>
+          </label>
+          <fieldset class="fcf-dates">
+            <legend class="fcf-legend">Paid between</legend>
+            <select class="fcf-ctl fcf-preset" id="fcDatePreset" aria-label="Payment dates">
+              <option value="">Any time</option>
+              <option value="week">This week</option>
+              <option value="month">This month</option>
+              <option value="term">This term</option>
+              <option value="custom">Pick dates…</option>
+            </select>
+            <span class="fcf-range" id="fcDateRange" @if(!request('start_date') && !request('end_date')) hidden @endif>
+              <input type="date" name="start_date" class="fcf-ctl" value="{{ request('start_date') }}" aria-label="Paid from" data-autosubmit>
+              <span aria-hidden="true">–</span>
+              <input type="date" name="end_date" class="fcf-ctl" value="{{ request('end_date') }}" aria-label="Paid up to" data-autosubmit>
+            </span>
+          </fieldset>
+          <label class="fc-search">
+            <i class="bx bx-search" aria-hidden="true"></i>
+            <span class="visually-hidden">Search students</span>
+            <input type="search" name="search" value="{{ request('search') }}" placeholder="Name or code" autocomplete="off">
+          </label>
+        </form>
         <nav class="fc-segment" aria-label="Payment status">
-          @foreach(['' => 'All', 'not_paid_yet' => 'Not paid', 'partial' => 'Partial', 'paid' => 'Paid'] as $val => $lbl)
+          @foreach(['' => 'All', 'not_billed' => 'Not billed', 'not_paid_yet' => 'Not paid', 'partial' => 'Partly paid', 'paid' => 'Paid'] as $val => $lbl)
             <a href="{{ request()->fullUrlWithQuery(['status' => $val ?: null, 'page' => null]) }}"
                class="{{ (string) $fcStatus === (string) $val ? 'is-active' : '' }}"
                @if((string) $fcStatus === (string) $val) aria-current="page" @endif>{{ $lbl }}</a>
           @endforeach
         </nav>
-        @if($fcPageUnbilled > 0)
-          <button type="button" class="fc-btn" id="fcUnbilledToggle" aria-pressed="false">
-            <i class="bx bx-receipt"></i> Not billed on this page <span class="num">({{ $fcPageUnbilled }})</span>
-          </button>
+        @if($fcChips)
+          <div class="fcf-chips" aria-label="Active filters">
+            @foreach($fcChips as $chip)
+              <a class="fcf-chip" href="{{ $fcDrop($chip['drop']) }}" aria-label="Remove filter {{ $chip['label'] }}">{{ $chip['label'] }} <i class="bx bx-x" aria-hidden="true"></i></a>
+            @endforeach
+            <a class="fcf-clear" href="{{ route('fees.index', collect(request()->query())->only(['per_page'])->all()) }}">Clear all</a>
+          </div>
         @endif
-        <form class="fc-search" method="GET" action="{{ route('fees.index') }}" role="search">
-          @foreach(request()->except(['search', 'page']) as $key => $value)
-            @if(is_array($value))
-              @foreach($value as $v)<input type="hidden" name="{{ $key }}[]" value="{{ $v }}">@endforeach
-            @else
-              <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-            @endif
-          @endforeach
-          <i class="bx bx-search"></i>
-          <input type="search" name="search" value="{{ request('search') }}" placeholder="Search name or code" aria-label="Search students">
-        </form>
       </div>
-      <div class="fc-only-note"><i class="bx bx-filter"></i> Showing only students on this page with no fees posted for {{ $fcTermLabel }}.</div>
+
+      <div class="fc-toolbar">
+        <h2 class="fc-toolbar-title" id="fcTableTitle">Student fees <span class="num">{{ number_format($paginationInfo['total'] ?? $studentsCount) }} {{ \Illuminate\Support\Str::plural('student', $paginationInfo['total'] ?? $studentsCount) }}</span></h2>
+        <a class="fc-btn fcf-export" href="{{ route('fees.export-balances', request()->except(['page', 'per_page'])) }}">
+          <i class="bx bx-export" aria-hidden="true"></i> Export {{ $fcChips ? 'these' : 'all' }} {{ number_format($paginationInfo['total'] ?? $studentsCount) }}
+        </a>
+      </div>
 
       <div class="table-responsive">
         <table class="fc-table" id="fcTable">
@@ -1372,7 +1381,7 @@
           <label>Show:</label>
           <select id="pagination-length">
             @foreach($pageSizes as $size)
-              <option value="{{ $size }}" {{ request('per_page', 10) == $size ? 'selected' : '' }}>{{ $size === 'all' ? 'All' : $size }}</option>
+              <option value="{{ $size }}" {{ request('per_page', 25) == $size ? 'selected' : '' }}>{{ $size === 'all' ? 'All' : $size }}</option>
             @endforeach
           </select>
           <span>entries</span>
@@ -1933,82 +1942,69 @@
       // ========================================================================
 
       document.addEventListener('DOMContentLoaded', function() {
-        initFilterPanel();
+        initFilterBar();
         initTooltips();
         initPayFeesModals();
         initCreditDebitModal();
         initCustomAdjustments();
         initPagination();
         initBulkUpload();
-        initUnbilledToggle();
       });
 
       // ========================================================================
-      // FILTER PANEL
+      // FILTER BAR: every change applies at once and stays in the link
       // ========================================================================
 
-      function initFilterPanel() {
-        const filterPanel = document.getElementById('filterPanel');
-        const filterHeader = document.getElementById('filterHeader');
-        const toggleFiltersBtn = document.getElementById('toggleFilters');
-
-        // Check if filters are active
-        const hasActiveFilters = checkActiveFilters();
-        if (hasActiveFilters) {
-          filterPanel.classList.add('expanded');
-        }
-
-        // Toggle from header click
-        filterHeader?.addEventListener('click', function() {
-          filterPanel.classList.toggle('expanded');
-        });
-
-        // Toggle from header button
-        toggleFiltersBtn?.addEventListener('click', function() {
-          filterPanel.classList.toggle('expanded');
-          filterPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
-
-      function checkActiveFilters() {
-        const params = new URLSearchParams(window.location.search);
-        const filterParams = ['search', 'level_name', 'name', 'status', 'start_date', 'end_date'];
-        return filterParams.some(param => params.has(param) && params.get(param));
-      }
-
-      // ========================================================================
-      // FILTER FUNCTIONS
-      // ========================================================================
-
-      window.clearFilters = function() {
-        const form = document.getElementById('combinedFilterForm');
-        if (form) {
-          form.reset();
-          window.location.href = window.location.pathname;
-        }
-      };
-
-      window.handleExport = function() {
-        const form = document.getElementById('combinedFilterForm');
+      function initFilterBar() {
+        const form = document.getElementById('fcFilterForm');
         if (!form) return;
+        const go = () => {
+          // Drop empty fields so the link stays short.
+          [...form.elements].forEach(el => { if (el.name && !el.value) el.disabled = true; });
+          form.submit();
+        };
+        form.querySelectorAll('[data-autosubmit]').forEach(el => el.addEventListener('change', go));
+        form.addEventListener('submit', e => { e.preventDefault(); go(); });
 
-        let actionInput = form.querySelector('input[name="action"]');
-        if (!actionInput) {
-          actionInput = document.createElement('input');
-          actionInput.type = 'hidden';
-          actionInput.name = 'action';
-          form.appendChild(actionInput);
+        // Payment date shortcuts fill the two dates.
+        const preset = document.getElementById('fcDatePreset');
+        const range = document.getElementById('fcDateRange');
+        const from = form.querySelector('[name="start_date"]');
+        const to = form.querySelector('[name="end_date"]');
+        const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const termStart = @json(optional($currentTerm)->start_date ? \Carbon\Carbon::parse($currentTerm->start_date)->toDateString() : null);
+        const termEnd = @json(optional($currentTerm)->end_date ? \Carbon\Carbon::parse($currentTerm->end_date)->toDateString() : null);
+        const ranges = () => {
+          const now = new Date();
+          const monday = new Date(now); monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+          return {
+            week: [iso(monday), iso(now)],
+            month: [iso(new Date(now.getFullYear(), now.getMonth(), 1)), iso(now)],
+            term: [termStart, termEnd],
+          };
+        };
+        if (preset) {
+          // Show which shortcut the current dates match.
+          const r = ranges();
+          const match = Object.keys(r).find(k => r[k][0] === from.value && r[k][1] === to.value);
+          preset.value = match || (from.value || to.value ? 'custom' : '');
+          preset.addEventListener('change', () => {
+            if (preset.value === 'custom') { range.hidden = false; from.focus(); return; }
+            const pick = ranges()[preset.value];
+            from.value = pick ? pick[0] || '' : '';
+            to.value = pick ? pick[1] || '' : '';
+            range.hidden = !pick;
+            go();
+          });
         }
-        actionInput.value = 'export';
 
-        form.action = "{{ route('fees.export-balances') }}";
-        form.submit();
+        // Keep the sticky bar below the top navbar.
+        const nav = document.querySelector('.layout-navbar');
+        if (nav && getComputedStyle(nav).position !== 'static') {
+          document.documentElement.style.setProperty('--fcf-top', (nav.getBoundingClientRect().bottom + 4) + 'px');
+        }
+      }
 
-        setTimeout(() => {
-          form.action = "{{ route('fees.index') }}";
-          actionInput.value = 'filter';
-        }, 1000);
-      };
 
       // ========================================================================
       // TOOLTIPS
@@ -2300,18 +2296,6 @@
       setTimeout(checkFeesStructureSync, 1000);
 
     
-    function initUnbilledToggle() {
-      const btn = document.getElementById('fcUnbilledToggle');
-      if (!btn) return;
-      const table = document.getElementById('fcTable');
-      const card = document.getElementById('fcTableCard');
-      btn.addEventListener('click', function () {
-        const on = btn.getAttribute('aria-pressed') !== 'true';
-        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        table && table.classList.toggle('only-unbilled', on);
-        card && card.classList.toggle('only-unbilled', on);
-      });
-    }
 })();
 
   // Pay form: bank and SACCO payments need the slip or transaction number for the receipt.

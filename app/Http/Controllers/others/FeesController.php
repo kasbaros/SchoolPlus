@@ -108,6 +108,7 @@ class FeesController extends Controller
         'paginationInfo' => $paginationData['pagination_info'],
         'activeFilters' => $this->getActiveFilters($request),
         'weekly' => $weekly,
+        'classPicker' => $this->classPicker($schoolId),
       ];
 
       return view('content.fees.index', $viewData);
@@ -263,9 +264,11 @@ class FeesController extends Controller
     }
 
     // Date range filter
-    if ($request->filled('start_date') && $request->filled('end_date')) {
+    if ($request->filled('start_date') || $request->filled('end_date')) {
       $this->applyDateRangeFilter($query, $request);
     }
+
+    $this->applyClassAndBillingFilters($query, $request, $currentTerm);
 
     // Amount range filter
     if ($request->filled('min_amount') || $request->filled('max_amount')) {
@@ -280,6 +283,42 @@ class FeesController extends Controller
     }
   }
   
+
+  /**
+   * The page's class picker ("class" = "level-13" for a whole level, or a
+   * class id for one stream) and the "not billed" status: no term charge on
+   * the statement for the term.
+   */
+  private function applyClassAndBillingFilters($query, Request $request, $currentTerm): void
+  {
+    $pick = (string) $request->input('class', '');
+    if (preg_match('/^level-(\d+)$/', $pick, $m)) {
+      $query->whereHas('class', fn($q) => $q->where('level', (int) $m[1]));
+    } elseif (ctype_digit($pick)) {
+      $query->where('students.class_id', (int) $pick);
+    }
+
+    if ($request->input('status') === 'not_billed' && $currentTerm) {
+      $query->whereNotExists(function ($q) use ($currentTerm) {
+        $q->select(DB::raw(1))->from('student_statements as nb')
+          ->whereColumn('nb.student_id', 'students.id')
+          ->where('nb.term_id', $currentTerm->id)
+          ->where('nb.transaction_type', 'debit');
+      });
+    }
+  }
+
+  /** Options for the class picker: each level, then its streams. */
+  private function classPicker(int $schoolId): array
+  {
+    $out = [];
+    foreach (Classes::where('school_id', $schoolId)->orderBy('level')->orderBy('name')->get() as $c) {
+      $levelName = array_search((int) $c->level, self::LEVEL_TO_ACTUAL_NAME, true) ?: ('Level ' . $c->level);
+      $out[$levelName]['value'] ??= 'level-' . $c->level;
+      $out[$levelName]['streams'][(string) $c->id] = $c->display_name ?: trim($levelName . ' ' . $c->name);
+    }
+    return $out;
+  }
 
   /**
    * Apply payment status filter
@@ -326,8 +365,9 @@ class FeesController extends Controller
   private function applyDateRangeFilter($query, Request $request): void
   {
     try {
-      $startDate = Carbon::parse($request->input('start_date'))->startOfDay();
-      $endDate = Carbon::parse($request->input('end_date'))->endOfDay();
+      // Either end may be left open.
+      $startDate = $request->filled('start_date') ? Carbon::parse($request->input('start_date'))->startOfDay() : Carbon::create(2000, 1, 1);
+      $endDate = $request->filled('end_date') ? Carbon::parse($request->input('end_date'))->endOfDay() : now()->addYears(5);
 
       if ($startDate->gt($endDate)) {
         throw new InvalidArgumentException('Start date must be before end date.');
@@ -367,7 +407,7 @@ class FeesController extends Controller
    */
   private function getPaginatedStudents($query, Request $request, $currentTerm): array
   {
-    $perPage = $request->input('per_page', 10);
+    $perPage = $request->input('per_page', 25);
     $showAll = $perPage === 'all';
 
     // Calculate totals from current query
@@ -1042,12 +1082,13 @@ class FeesController extends Controller
   {
     $schoolId = auth()->user()->school_id;
     $query = $this->buildOptimizedQuery($schoolId);
-    $this->applyOptimizedFilters($query, $request, Term::where('is_current', 1)->first());
+    // The school's own current term (an unscoped lookup could pick another school's).
+    $currentTerm = $this->getCurrentTerm($schoolId);
+    $this->applyOptimizedFilters($query, $request, $currentTerm);
 
     $exportData = [];
-    $query->cursor()->each(function ($student) use (&$exportData, $request) {
+    $query->cursor()->each(function ($student) use (&$exportData, $request, $currentTerm) {
       try {
-        $currentTerm = Term::where('is_current', 1)->first();
         if (!$currentTerm) {
           return;
         }
@@ -1135,9 +1176,11 @@ class FeesController extends Controller
       $this->applyPaymentStatusFilter($query, $request->input('status'), $currentTerm);
     }
 
-    if ($request->filled('start_date') && $request->filled('end_date')) {
+    if ($request->filled('start_date') || $request->filled('end_date')) {
       $this->applyDateRangeFilter($query, $request);
     }
+
+    $this->applyClassAndBillingFilters($query, $request, $currentTerm);
 
     if ($request->filled('min_amount') || $request->filled('max_amount')) {
       $query->whereHas('currentTermFees', function ($q) use ($request) {

@@ -18,7 +18,7 @@
   $wkElapsed = collect($wkBars)->filter(fn ($b) => is_numeric($b['key']) && !$b['future'])->count();
 @endphp
 
-<section class="fc-card fc-weeks" aria-labelledby="fcWeeksTitle">
+<section class="fc-card fc-weeks" id="fcWeeks" aria-labelledby="fcWeeksTitle">
   <header class="fc-weeks-head">
     <div>
       <div class="fc-eyebrow" id="fcWeeksTitle">Collections by week</div>
@@ -89,10 +89,38 @@
     </table>
   @endif
 </section>
+<script>
+  // Fold the chart away; the choice is kept in this browser.
+  (function () {
+    const box = document.getElementById('fcWeeks');
+    const head = box && box.querySelector('.fc-weeks-head');
+    if (!head) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fc-weeks-fold';
+    head.append(btn);
+    const set = folded => {
+      box.classList.toggle('is-folded', folded);
+      btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+      btn.innerHTML = folded ? '<i class="bx bx-chevron-down" aria-hidden="true"></i> Show chart' : '<i class="bx bx-chevron-up" aria-hidden="true"></i> Hide chart';
+      try { localStorage.setItem('fc.weeks.folded', folded ? '1' : '0'); } catch (e) {}
+    };
+    let folded = false;
+    try { folded = localStorage.getItem('fc.weeks.folded') === '1'; } catch (e) {}
+    set(folded);
+    btn.addEventListener('click', () => set(!box.classList.contains('is-folded')));
+  })();
+</script>
 
 @once
   <style>
     .fc-weeks { padding: 16px 18px 12px; margin-bottom: 16px; }
+    .fc-weeks.is-folded > :not(.fc-weeks-head) { display: none; }
+    .fc-weeks.is-folded .fc-weeks-head { margin-bottom: 0; }
+    .fc-weeks.is-folded .fc-weeks-stats { display: none; }
+    .fc-weeks-fold { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: .25rem; height: 30px; padding: 0 .7rem; border-radius: 8px;
+      border: 1px solid var(--fc-border, var(--tk-border)); background: transparent; color: var(--fc-text-2, var(--tk-ink-2)); font-size: .8125rem; font-weight: 600; }
+    .fc-weeks-fold:hover { color: var(--fc-text, var(--tk-ink)); border-color: var(--fc-accent, var(--tk-primary)); }
     .fc-weeks-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 14px; }
     .fc-weeks-sub { margin: 4px 0 0; font-size: .8125rem; color: var(--fc-text-2); }
     .fc-weeks-filter { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: .6875rem; font-weight: 600; background: var(--fc-accent-soft); color: var(--fc-accent); }
