@@ -14,6 +14,15 @@ return [
     'exam_weight' => (float) env('O_LEVEL_EXAM_WEIGHT', 80),
 
     /*
+     * "Set up this term" on the Exams page creates this many activities of
+     * integration (A1, A2, A3 …) and one end-of-term exam out of
+     * term_exam_max. UNEB doesn't fix the number of activities; schools can
+     * add more (A4, A5 …) but only one end-of-term exam per term.
+     */
+    'activities_per_term' => (int) env('O_LEVEL_ACTIVITIES_PER_TERM', 3),
+    'term_exam_max' => (float) env('O_LEVEL_TERM_EXAM_MAX', 100),
+
+    /*
      * Topic-by-topic scores (continuous assessment). Teachers score each
      * learner 1, 2 or 3 per topic. A subject's topic average sits in a band
      * (from 'min' up); on the term report it counts as average / 3 × 100%,

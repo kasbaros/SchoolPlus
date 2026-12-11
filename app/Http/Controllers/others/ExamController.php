@@ -177,8 +177,12 @@ class ExamController extends Controller
       ]),
     ];
 
+    $termExams = Exam::where('school_id', $schoolId)->where('education_level', 'o_level')
+      ->where('type', 'term_assessment')->whereNotNull('term_id')->pluck('id', 'term_id');
+
     return view('content.exams.index', compact(
       'exams',
+      'termExams',
       'progress',
       'stats',
       'terms',
@@ -235,7 +239,7 @@ class ExamController extends Controller
    * class (e.g. no beginning-of-term exams for S1–S4, project work only in
    * S3–S4). Returns a message when something doesn't fit.
    */
-  private function typeRuleProblem(array $validated, int $schoolId): ?string
+  private function typeRuleProblem(array $validated, int $schoolId, ?int $examId = null): ?string
   {
     $type = $validated['type'];
     $level = $validated['education_level'];
@@ -260,7 +264,54 @@ class ExamController extends Controller
       return "{$label} doesn't apply to " . $misfits->pluck('name')->implode(', ') . '.';
     }
 
+    // O-level has one end-of-term exam per term; extra assessments are activities.
+    if ($level === 'o_level' && $type === 'term_assessment' && $this->termExamFor($schoolId, $validated['term_id'] ?? null, $examId)) {
+      return 'This term already has its end-of-term exam. Add another activity of integration instead.';
+    }
+
     return null;
+  }
+
+  /** The O-level end-of-term exam already set for a term, if any. */
+  private function termExamFor(int $schoolId, $termId, ?int $exceptId = null): ?Exam
+  {
+    if (!$termId) {
+      return null;
+    }
+    return Exam::withoutGlobalScopes()
+      ->where('school_id', $schoolId)
+      ->where('term_id', $termId)
+      ->where('education_level', 'o_level')
+      ->where('type', 'term_assessment')
+      ->when($exceptId, fn($q) => $q->whereKeyNot($exceptId))
+      ->first();
+  }
+
+  /** What "Set up this term" would add to a term (JSON). */
+  public function termSetupPlan(Request $request, \App\Services\exams\TermAssessmentSetup $setup): JsonResponse
+  {
+    $term = Term::where('school_id', Auth::user()->school_id)->findOrFail((int) $request->get('term_id'));
+    return response()->json(['success' => true, 'plan' => $setup->plan((int) $term->school_id, $term)]);
+  }
+
+  /** Create the term's standard O-level assessments that are missing. */
+  public function setupTerm(Request $request, \App\Services\exams\TermAssessmentSetup $setup): JsonResponse
+  {
+    $term = Term::where('school_id', Auth::user()->school_id)->findOrFail((int) $request->input('term_id'));
+    try {
+      $created = $setup->apply((int) $term->school_id, $term);
+    } catch (Exception $e) {
+      Log::error('Term assessment setup failed: ' . $e->getMessage());
+      return response()->json(['success' => false, 'message' => 'The assessments could not be created.'], 500);
+    }
+    $label = trim($term->type . ' ' . $term->academic_year);
+    return response()->json([
+      'success' => true,
+      'created' => $created,
+      'message' => $created
+        ? 'Added ' . implode(', ', $created) . ' to ' . $label . '.'
+        : $label . ' already has its assessments.',
+    ]);
   }
 
   /**
@@ -458,7 +509,7 @@ class ExamController extends Controller
       ], 422);
     }
 
-    if ($problem = $this->typeRuleProblem($validated, (int) $exam->school_id)) {
+    if ($problem = $this->typeRuleProblem($validated, (int) $exam->school_id, (int) $exam->id)) {
       return response()->json(['success' => false, 'message' => $problem], 422);
     }
 
@@ -620,6 +671,13 @@ class ExamController extends Controller
       // A copy of an exam type the level no longer uses becomes its replacement.
       if (!AssessmentRules::allows($exam->education_level, $exam->type)) {
         $newExam->type = AssessmentRules::REPLACED[$exam->education_level][$exam->type] ?? $exam->type;
+      }
+      if ($exam->education_level === 'o_level' && $newExam->type === 'term_assessment') {
+        DB::rollBack();
+        return response()->json(['success' => false, 'message' => 'A term has one end-of-term exam. Add an activity of integration instead.'], 422);
+      }
+      if (AssessmentRules::isActivity($exam->education_level, $newExam->type)) {
+        $newExam->name = AssessmentRules::nextActivityName((int) $exam->school_id, $exam->term_id);
       }
       $newExam->code = Exam::generateCode($newExam->type, $exam->academic_year, $exam->school_id);
       $newExam->status = 'draft';

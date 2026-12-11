@@ -934,10 +934,16 @@
     <x-slot:actions>
       <a href="{{ route('results.index') }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
       @can('manage exams')
+        @if (in_array('o_level', $schoolEducationLevels, true))
+          <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#setupModal"><i class="bx bx-layer-plus" aria-hidden="true"></i> Set up a term</button>
+        @endif
         <button type="button" class="sp-button sp-go" onclick="showAddModal()"><i class="bx bx-plus" aria-hidden="true"></i> New exam</button>
       @endcan
     </x-slot:actions>
   </x-sp.page-header>
+
+  <div class="sp-note" id="pageSay" role="status" aria-live="polite" @if (!session('success') && !session('error')) hidden @endif
+    style="margin-bottom: 1rem;">{{ session('success') ?? session('error') }}</div>
 
   <section class="sp-stats" aria-label="Summary">
     <x-sp.stat :value="$stats['total']" label="Exams set" />
@@ -1109,6 +1115,7 @@
         <form id="examForm">
           <div class="modal-body">
             <input type="hidden" id="examId" name="id">
+            <div class="sp-note" id="examFormError" role="alert" hidden style="margin-bottom: 1rem; border-color: var(--tk-bad); color: var(--tk-bad);"></div>
 
             <!-- Info Box -->
             <div class="ex-modal-info">
@@ -1166,12 +1173,12 @@
 
               <div class="ex-form-row">
                 <div class="ex-form-group">
-                  <label>Current Term</label>
+                  <label>Term</label>
                   <div class="ex-current-term-display">
                     @if($currentTerm)
                       <div class="ex-term-badge">
                         <i class='bx bx-calendar-check'></i>
-                        <span>{{ $currentTerm->type }} - {{ $currentTerm->academic_year }}</span>
+                        <span id="termBadgeText">{{ $currentTerm->type }} - {{ $currentTerm->academic_year }}</span>
                         <input type="hidden" id="termId" name="term_id" value="{{ $currentTerm->id }}">
                       </div>
                     @else
@@ -1292,6 +1299,36 @@
   </div>
 
   <!-- Delete Confirmation Modal -->
+  @if (in_array('o_level', $schoolEducationLevels, true))
+  <div class="modal fade sp-dialog" id="setupModal" tabindex="-1" aria-labelledby="setupModalH" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="setupModalH">Set up a term's O-level assessments</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="sp-hint" style="margin-top: 0;">Every O-level term gets {{ (int) config('assessment.o_level.activities_per_term', 3) }} activities of integration
+            (A1–A{{ (int) config('assessment.o_level.activities_per_term', 3) }}, scored 0.9–3.0, making the 20%) and one end-of-term exam out of
+            {{ rtrim(rtrim(number_format((float) config('assessment.o_level.term_exam_max', 100), 2), '0'), '.') }} (the 80%), for every S1–S4 class and O-level subject.
+            Only what the term is missing is added. You can add more activities later with New exam.</p>
+          <label for="setupTerm" class="form-label" style="font-weight: 600;">Term</label>
+          <select id="setupTerm" class="form-select">
+            @foreach ($terms as $t)
+              <option value="{{ $t->id }}" @selected($currentTerm && $t->id === $currentTerm->id)>{{ trim($t->type . ' ' . $t->academic_year) }}{{ $t->is_current ? ' (current)' : '' }}</option>
+            @endforeach
+          </select>
+          <div class="sp-note" id="setupPlan" style="margin-top: .85rem; flex-direction: column; align-items: flex-start; gap: .25rem;">Checking the term…</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="sp-button sp-go" id="setupGo" disabled>Add them</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  @endif
+
   <div class="modal fade sp-dialog ex-modal" id="deleteModal" tabindex="-1">
     <div class="modal-dialog modal-sm">
       <div class="modal-content">
@@ -1324,6 +1361,74 @@
 
     // Filter data from server
     const filterData = @json($filterData);
+    // O-level end-of-term exam per term (term id => exam id): one per term.
+    const termExams = @json($termExams);
+
+    function pageSay(text, kind = 'ok') {
+      const el = document.getElementById('pageSay');
+      el.hidden = false;
+      el.textContent = text;
+      el.style.color = kind === 'bad' ? 'var(--tk-bad)' : '';
+      el.style.borderColor = kind === 'bad' ? 'var(--tk-bad)' : '';
+    }
+    const failSay = text => pageSay(text, 'bad');
+    function formError(text) {
+      const el = document.getElementById('examFormError');
+      el.hidden = !text;
+      el.textContent = text || '';
+      if (text) el.scrollIntoView({ block: 'nearest' });
+    }
+
+    // ---------- Set up a term ----------
+    (function () {
+      const modal = document.getElementById('setupModal');
+      if (!modal) return;
+      const sel = document.getElementById('setupTerm');
+      const out = document.getElementById('setupPlan');
+      const go = document.getElementById('setupGo');
+      async function check() {
+        go.disabled = true;
+        out.textContent = 'Checking the term…';
+        try {
+          const r = await fetch(`{{ route('exams.term-setup.plan') }}?term_id=${sel.value}`, { headers: { 'Accept': 'application/json' } });
+          const d = await r.json();
+          if (!d.success) throw new Error();
+          const p = d.plan;
+          const have = [...p.activities, ...(p.has_exam ? ['End-of-term exam'] : [])];
+          const add = [...p.add_activities, ...(p.add_exam ? ['End-of-term exam'] : [])];
+          out.innerHTML = '';
+          const line = (label, text) => { const el = document.createElement('div'); el.innerHTML = `<b>${label}</b> `; el.append(text); out.append(el); };
+          line('Already set:', have.length ? have.join(', ') : 'nothing yet');
+          line('Will add:', add.length ? `${add.join(', ')} for ${p.classes} classes and ${p.subjects} subjects` : 'nothing; this term is set up');
+          go.disabled = !add.length || !p.classes || !p.subjects;
+          go.textContent = add.length ? `Add ${add.length}` : 'Add them';
+        } catch (e) {
+          out.textContent = 'Couldn\'t check that term. Try again.';
+        }
+      }
+      modal.addEventListener('show.bs.modal', check);
+      sel.addEventListener('change', check);
+      go.addEventListener('click', async () => {
+        go.disabled = true;
+        go.textContent = 'Adding…';
+        try {
+          const r = await fetch(@json(route('exams.term-setup')), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            body: JSON.stringify({ term_id: sel.value })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!d.success) throw new Error(d.message);
+          bootstrap.Modal.getInstance(modal)?.hide();
+          pageSay(d.message);
+          setTimeout(() => location.reload(), 900);
+        } catch (e) {
+          out.textContent = e.message || 'The assessments could not be added.';
+          go.disabled = false;
+          go.textContent = 'Try again';
+        }
+      });
+    })();
     const educationLevelLabels = @json($educationLevelLabels);
 
     // Education level change handler - cascading filters
@@ -1383,8 +1488,11 @@
       select.innerHTML = '';
       select.disabled = false;
 
+      const termNow = document.getElementById('termId').value;
+      const editing = document.getElementById('examId').value;
       Object.entries(filterData.examTypes).forEach(([key, data]) => {
-        if (data.levels.includes(level)) {
+        const taken = level === 'o_level' && key === 'term_assessment' && termExams[termNow] && String(termExams[termNow]) !== String(editing);
+        if (data.levels.includes(level) && !taken) {
           const option = document.createElement('option');
           option.value = key;
           option.textContent = data.label;
@@ -1577,6 +1685,9 @@
       document.getElementById('modalTitle').textContent = 'New exam';
       document.getElementById('examForm').reset();
       document.getElementById('examId').value = '';
+      document.getElementById('termId').value = @json($currentTerm?->id);
+      if (document.getElementById('termBadgeText')) document.getElementById('termBadgeText').textContent = @json($currentTerm ? $currentTerm->type . ' - ' . $currentTerm->academic_year : '');
+      formError('');
       document.getElementById('academicYear').value = '{{ $currentTerm?->academic_year ?? date("Y") }}';
       document.getElementById('educationLevel').value = '';
       resetFilters();
@@ -1591,6 +1702,10 @@
           const exam = data.exam;
           document.getElementById('modalTitle').textContent = 'Edit exam';
           document.getElementById('examId').value = exam.id;
+          formError('');
+          // Keep the exam in its own term (not the current one).
+          document.getElementById('termId').value = exam.term_id || '';
+          if (document.getElementById('termBadgeText')) document.getElementById('termBadgeText').textContent = exam.term ? `${exam.term.type} - ${exam.term.academic_year}` : 'No term';
           document.getElementById('examName').value = exam.name;
           document.getElementById('academicYear').value = exam.academic_year;
           document.getElementById('startDate').value = exam.start_date.split('T')[0];
@@ -1680,13 +1795,17 @@
           },
           body: JSON.stringify(data)
         });
-        const result = await response.json();
+        const result = await response.json().catch(() => ({}));
         if (result.success) {
           examModal.hide();
-          setTimeout(() => location.reload(), 1000);
+          pageSay(result.message || 'Saved.');
+          setTimeout(() => location.reload(), 700);
         } else {
+          const firstError = result.errors ? Object.values(result.errors)[0]?.[0] : null;
+          formError(result.message && !firstError ? result.message : (firstError || result.message || 'That didn\'t save. Try again.'));
         }
       } catch (error) {
+        failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     });
 
@@ -1703,8 +1822,10 @@
         if (result.success) {
           setTimeout(() => location.reload(), 1000);
         } else {
+          failSay(result.message || 'That didn\'t work. Try again.');
         }
       } catch (error) {
+        failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     }
 
@@ -1721,8 +1842,10 @@
         if (result.success) {
           setTimeout(() => location.reload(), 1000);
         } else {
+          failSay(result.message || 'That didn\'t work. Try again.');
         }
       } catch (error) {
+        failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     }
 
@@ -1739,8 +1862,10 @@
         if (result.success) {
           setTimeout(() => location.reload(), 1000);
         } else {
+          failSay(result.message || 'That didn\'t work. Try again.');
         }
       } catch (error) {
+        failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     }
 
@@ -1765,8 +1890,10 @@
           deleteModal.hide();
           setTimeout(() => location.reload(), 1000);
         } else {
+          failSay(result.message || 'That didn\'t work. Try again.');
         }
       } catch (error) {
+        failSay('Couldn\'t reach the server. Check your connection and try again.');
       }
     });
 
