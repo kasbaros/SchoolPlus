@@ -542,6 +542,11 @@
 @endsection
 
 @section('content')
+@php
+  // New-curriculum (CBC) scales give levels only, so there is no division column.
+  $summaryScale = $exam ? \App\Models\ResultSummary::scaleFor($exam) : null;
+  $showDivision = $exam && $exam->education_level !== 'nursery' && !($summaryScale?->isCompetencyBased());
+@endphp
 @include('_partials.print-school-header', ['title' => 'Class summary: ' . $class->name, 'subtitle' => 'Printed ' . now()->format('j M Y, H:i')])
 <div class="sp-page cs-hub">
   <div class="container-xxl flex-grow-1 container-p-y">
@@ -597,7 +602,7 @@
           @php
             $classAvg = count($students) > 0 ? collect($students)->avg('average') : 0;
           @endphp
-          <div class="cs-stat-value">{{ number_format($classAvg, 1) }}</div>
+          <div class="cs-stat-value">{{ number_format($classAvg, 1) }}%</div>
           <div class="cs-stat-label">Class Average</div>
         </div>
       </div>
@@ -608,7 +613,9 @@
         </div>
         <div>
           @php
-            $passCount = collect($students)->where('average', '>=', $exam->pass_score ?? 40)->count();
+            // Averages are percentages; the pass mark is out of the exam's maximum.
+            $passPct = $exam->max_score > 0 ? (float) ($exam->pass_score ?? 40) / (float) $exam->max_score * 100 : 40;
+            $passCount = collect($students)->where('average', '>=', $passPct)->count();
             $passRate = count($students) > 0 ? round(($passCount / count($students)) * 100) : 0;
           @endphp
           <div class="cs-stat-value">{{ $passRate }}%</div>
@@ -639,9 +646,9 @@
               </th>
             @endforeach
             <th>Total</th>
-            <th>Avg</th>
+            <th title="Average of the subject marks, as a percentage">Avg %</th>
             <th>Grade</th>
-            @if($exam->education_level !== 'nursery')
+            @if($showDivision)
               <th>Div</th>
             @endif
             <th>Rank</th>
@@ -661,8 +668,9 @@
                   $score = $subjectData['score'] ?? null;
                   $scoreClass = '';
                   if ($score !== null) {
-                    if ($score >= 70) $scoreClass = 'high';
-                    elseif ($score >= 50) $scoreClass = 'mid';
+                    $pct = (float) $score / \App\Models\Result::outOf($exam, (int) $subjectId) * 100;
+                    if ($pct >= 70) $scoreClass = 'high';
+                    elseif ($pct >= 50) $scoreClass = 'mid';
                     else $scoreClass = 'low';
                   }
                 @endphp
@@ -688,7 +696,7 @@
                   -
                 @endif
               </td>
-              @if($exam->education_level !== 'nursery')
+              @if($showDivision)
                 <td>
                   @if($student['division'])
                     @php
@@ -734,15 +742,15 @@
       <div class="cs-legend">
         <div class="cs-legend-item">
           <span class="cs-legend-dot" style="background: var(--cs-success);"></span>
-          <span>High (70+)</span>
+          <span>High (70%+)</span>
         </div>
         <div class="cs-legend-item">
           <span class="cs-legend-dot" style="background: var(--cs-warning);"></span>
-          <span>Mid (50-69)</span>
+          <span>Mid (50–69%)</span>
         </div>
         <div class="cs-legend-item">
           <span class="cs-legend-dot" style="background: var(--cs-danger);"></span>
-          <span>Low (&lt;50)</span>
+          <span>Low (under 50%)</span>
         </div>
       </div>
     </div>

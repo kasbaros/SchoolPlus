@@ -118,6 +118,7 @@ class Result extends Model
 
     $paperMode = self::paperMode($examId, $subjectId);
     $subject = $paperMode ? Subject::withoutGlobalScopes()->find($subjectId) : null;
+    $exam = Exam::withoutGlobalScopes()->find($examId);
 
     DB::beginTransaction();
     try {
@@ -160,9 +161,11 @@ class Result extends Model
           continue;
         }
 
-        // Validate score
-        if (!is_numeric($score) || $score < 0 || $score > 100) {
-          $errors[] = "Invalid score for student ID {$studentId}";
+        // Validate score against what the exam is out of (papers are out of 100).
+        $outOf = $paperMode ? 100.0 : (float) ($exam?->max_score ?: 100);
+        if (!is_numeric($score) || $score < 0 || $score > $outOf) {
+          $who = isset($names[$studentId]) ? self::studentName($names[$studentId]) : "learner {$studentId}";
+          $errors[] = "{$who}'s mark must be between 0 and " . rtrim(rtrim(number_format($outOf, 2), '0'), '.') . '.';
           continue;
         }
 
@@ -456,14 +459,45 @@ class Result extends Model
       return;
     }
 
-    $gradeData = $gradingScale->calculateGrade($this->score);
+    // Scales are in percent: a mark out of 20 is graded on its share of 20.
+    $gradeData = $gradingScale->calculateGrade($this->percentage());
 
     if ($gradeData) {
       $this->grade = $gradeData['grade'];
       $this->grade_label = $gradeData['label'];
-      $this->points = $gradeData['points'];
+      // The new curriculum has levels only; points would feed old-style aggregates.
+      $this->points = $gradingScale->isCompetencyBased() ? null : $gradeData['points'];
       $this->color = $gradeData['color'];
     }
+  }
+
+  /**
+   * The mark as a percentage of what it was out of: the exam's maximum, or
+   * 100 for A-level subjects marked paper by paper (papers are out of 100).
+   */
+  public function percentage(): ?float
+  {
+    if ($this->score === null) {
+      return null;
+    }
+    $exam = $this->exam;
+    $outOf = self::outOf($exam, (int) $this->subject_id);
+
+    return round((float) $this->score / $outOf * 100, 2);
+  }
+
+  /** What a mark in this exam and subject is out of. */
+  public static function outOf(?Exam $exam, int $subjectId): float
+  {
+    if (!$exam) {
+      return 100.0;
+    }
+    if (self::paperMode((int) $exam->id, $subjectId)) {
+      return 100.0;
+    }
+    $max = (float) $exam->max_score;
+
+    return $max > 0 ? $max : 100.0;
   }
 
   // ==========================================

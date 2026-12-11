@@ -147,14 +147,20 @@ class ResultSummary extends Model
 
     $subjectsTaken = $results->count();
     $totalMarks = $results->sum('score');
-    $average = $results->avg('score');
+    // The average is a percentage, so exams marked out of 20 and out of 100 read the same.
+    $average = $results->avg(fn($r) => $r->setRelation('exam', $exam)->percentage());
     $totalPoints = $results->sum('points');
     $uace = null;
+    $scale = self::scaleFor($exam);
 
     if ($exam->education_level === 'a_level') {
       $uace = self::uace($results);
       $division = $uace['complete'] ? $uace['points'] . ' Points' : 'Incomplete';
       $totalPoints = $uace['points'];
+    } elseif ($scale?->isCompetencyBased()) {
+      // New curriculum: a level per subject, no points, aggregate or division.
+      $division = null;
+      $totalPoints = null;
     } else {
       // Calculate division based on education level
       $division = self::calculateDivision($exam->education_level, $results);
@@ -238,8 +244,12 @@ class ResultSummary extends Model
   protected static function calculateDivision(string $educationLevel, $results): ?string
   {
     if ($educationLevel === 'primary') {
-      // PLE: Best 4 subjects aggregate
-      $bestFour = $results->sortBy('points')->take(4);
+      // PLE: aggregate of English, Maths, Science and SST when the learner has
+      // them all; otherwise the best four, as before.
+      $codes = Subject::withoutGlobalScopes()->whereIn('id', $results->pluck('subject_id'))->pluck('code', 'id')
+        ->map(fn($c) => strtoupper((string) $c));
+      $core = $results->filter(fn($r) => in_array($codes[$r->subject_id] ?? '', ['ENG', 'MTC', 'MAT', 'MATH', 'SCI', 'SST'], true));
+      $bestFour = ($core->count() >= 4 ? $core : $results)->sortBy('points')->take(4);
       $aggregate = $bestFour->sum('points');
 
       foreach (self::DIVISION_THRESHOLDS['ple'] as $threshold) {
@@ -275,15 +285,17 @@ class ResultSummary extends Model
   /**
    * Calculate overall grade based on average
    */
+  public static function scaleFor(Exam $exam): ?GradingScale
+  {
+    return $exam->grading_scale_id
+      ? $exam->gradingScale
+      : GradingScale::getDefaultForLevel($exam->school_id, $exam->education_level);
+  }
+
+  /** $average is a percentage. */
   protected static function calculateOverallGrade(float $average, Exam $exam): ?string
   {
-    $gradingScale = null;
-
-    if ($exam->grading_scale_id) {
-      $gradingScale = $exam->gradingScale;
-    } else {
-      $gradingScale = GradingScale::getDefaultForLevel($exam->school_id, $exam->education_level);
-    }
+    $gradingScale = self::scaleFor($exam);
 
     if (!$gradingScale) {
       return null;

@@ -383,12 +383,25 @@ class GradingScale extends Model
   /**
    * Get grade for a given score
    */
-  public function getGradeForScore(float $score): ?GradeBoundary
+  /**
+   * The band a percentage falls in. Boundaries are stored as percentages with
+   * gaps such as 79.99 → 80, so take the highest band whose minimum the
+   * percentage reaches rather than requiring it to sit between min and max.
+   */
+  public function getGradeForScore(float $percent): ?GradeBoundary
   {
-    return $this->boundaries()
-      ->where('min_score', '<=', $score)
-      ->where('max_score', '>=', $score)
-      ->first();
+    $percent = max(0.0, min(100.0, $percent));
+    $bands = $this->relationLoaded('boundaries') ? $this->boundaries : $this->boundaries()->get();
+
+    return $bands->sortByDesc(fn($b) => (float) $b->min_score)
+      ->first(fn($b) => round($percent, 2) >= (float) $b->min_score)
+      ?? $bands->sortBy(fn($b) => (float) $b->min_score)->first();
+  }
+
+  /** Competency-based (new curriculum) scales give a level only: no points, aggregates or divisions. */
+  public function isCompetencyBased(): bool
+  {
+    return $this->type === 'cbc';
   }
 
   public function boundaries(): HasMany

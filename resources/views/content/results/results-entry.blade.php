@@ -58,7 +58,7 @@
   .ms-none { padding: 1.5rem; text-align: center; color: var(--tk-ink-3); font-size: .875rem; }
   @media (max-width: 575.98px) {
     .ms-table th, .ms-table td { padding: .45rem .5rem; }
-    .ms-table th:nth-last-child(-n+2), .ms-table td:nth-last-child(-n+2) { display: none; }
+    .ms-table .pts, .ms-table .pos { display: none; }
     .ms-table .n { width: 28px; }
     .ms-score .of { display: none; }
     .ms-tools .search { flex: 1 1 100%; }
@@ -90,6 +90,8 @@
   $total = (int) ($stats['total_students'] ?? 0);
   $entered = (int) ($stats['entered'] ?? 0);
   $pc = $total ? (int) floor($entered / $total * 100) : 0;
+  // New-curriculum levels carry no points.
+  $showPoints = !($gradingScale?->isCompetencyBased());
 @endphp
 
 <div class="sp-page">
@@ -158,8 +160,8 @@
                 <th scope="col" class="c">Mark</th>
               @endif
               <th scope="col" class="c">Grade</th>
-              <th scope="col" class="c">Points</th>
-              <th scope="col" class="c">Position</th>
+              @if ($showPoints)<th scope="col" class="c pts">Points</th>@endif
+              <th scope="col" class="c pos">Position</th>
             </tr>
           </thead>
           <tbody id="marksTableBody">
@@ -205,8 +207,8 @@
                   <span class="ms-grade me-grade-badge {{ $st['grade'] ? '' : 'is-empty' }}" data-student-id="{{ $st['student_id'] }}"
                     style="--g: {{ $st['color'] ?? '#94a3b8' }}" @if (!empty($st['grade_label'])) title="{{ $st['grade_label'] }}" @endif>{{ $st['grade'] ?? '–' }}</span>
                 </td>
-                <td class="c"><span class="ms-num points-display" data-student-id="{{ $st['student_id'] }}">{{ $st['points'] ?? '–' }}</span></td>
-                <td class="c">
+                @if ($showPoints)<td class="c pts"><span class="ms-num points-display" data-student-id="{{ $st['student_id'] }}">{{ $st['points'] ?? '–' }}</span></td>@endif
+                <td class="c pos">
                   <span class="ms-num me-rank" data-student-id="{{ $st['student_id'] }}">{{ $st['rank'] ?? '–' }}</span>@if ($st['total_students'] ?? false)<span class="ms-dim"> of {{ $st['total_students'] }}</span>@endif
                 </td>
               </tr>
