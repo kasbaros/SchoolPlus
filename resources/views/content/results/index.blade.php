@@ -288,10 +288,9 @@
             @endif
           </x-sp.box>
 
-          @if ($hasOLevel)
+          @if ($hasOLevel && $hasUce)
             <x-sp.box title="Also this term (O-level)" id="rbMoreH" class="rb-more">
               <ul>
-                <li><a href="{{ route('topic-scores.index', ['term' => $term->id]) }}"><i class="bx bx-list-check" aria-hidden="true"></i><div><b>Topic scores</b><span>Each activity of integration, scored 1–3 per learner.</span></div></a></li>
                 @if ($hasUce)
                   <li><a href="{{ route('projects.index', ['term' => $term->id]) }}"><i class="bx bx-bulb" aria-hidden="true"></i><div><b>Projects (S3–S4)</b><span>The project score that counts towards UCE.</span></div></a></li>
                   <li><a href="{{ route('uneb-ca.index') }}"><i class="bx bx-upload" aria-hidden="true"></i><div><b>UNEB CA</b><span>The continuous assessment file to send to UNEB.</span></div></a></li>

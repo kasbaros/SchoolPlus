@@ -60,7 +60,6 @@
   <x-sp.page-header eyebrow="Academics · S3–S4" title="Projects"
     lede="Each learner does one integrated project across S3 and S4 on UNEB's theme. UNEB reports the project achievement separately and doesn't grade a candidate without one.">
     <x-slot:actions>
-      <a href="{{ route('topic-scores.index') }}" class="sp-button sp-quiet"><i class="bx bx-list-check" aria-hidden="true"></i> Topic scores</a>
     </x-slot:actions>
   </x-sp.page-header>
 

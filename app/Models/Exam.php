@@ -25,7 +25,7 @@ class Exam extends Model
   public const TYPES = [
     'activity_of_integration' => 'Activity of integration',
     'project_work' => 'Project work',
-    'term_assessment' => 'End-of-term assessment',
+    'term_assessment' => 'End-of-term exam',
     'bot' => 'Beginning of Term',
     'mid_term' => 'Mid-Term',
     'eot' => 'End of Term',

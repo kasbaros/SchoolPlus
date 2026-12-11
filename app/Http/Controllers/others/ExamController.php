@@ -286,7 +286,7 @@ class ExamController extends Controller
     $schoolId = Auth::user()->school_id;
 
     $validated = $request->validate([
-      'name' => ['required', 'string', 'max:255'],
+      'name' => ['nullable', 'string', 'max:255'],
       'type' => ['required', Rule::in(array_keys(Exam::TYPES))],
       'education_level' => ['required', Rule::in(['nursery', 'primary', 'o_level', 'a_level', 'all'])],
       'term_id' => ['nullable', 'exists:terms,id'],
@@ -318,6 +318,11 @@ class ExamController extends Controller
 
     if ($problem = $this->typeRuleProblem($validated, (int) $schoolId)) {
       return response()->json(['success' => false, 'message' => $problem], 422);
+    }
+
+    $validated = AssessmentRules::applyFormat($validated, (int) $schoolId);
+    if (blank($validated['name'] ?? null)) {
+      return response()->json(['success' => false, 'message' => 'Give the exam a name.'], 422);
     }
 
     try {
@@ -423,7 +428,7 @@ class ExamController extends Controller
   public function update(Request $request, Exam $exam): JsonResponse
   {
     $validated = $request->validate([
-      'name' => ['required', 'string', 'max:255'],
+      'name' => ['nullable', 'string', 'max:255'],
       'type' => ['required', Rule::in(array_keys(Exam::TYPES))],
       'education_level' => ['required', Rule::in(['nursery', 'primary', 'o_level', 'a_level', 'all'])],
       'term_id' => ['nullable', 'exists:terms,id'],
@@ -455,6 +460,20 @@ class ExamController extends Controller
 
     if ($problem = $this->typeRuleProblem($validated, (int) $exam->school_id)) {
       return response()->json(['success' => false, 'message' => $problem], 422);
+    }
+
+    $validated = AssessmentRules::applyFormat($validated, (int) $exam->school_id, (int) $exam->id);
+    if (blank($validated['name'] ?? null)) {
+      return response()->json(['success' => false, 'message' => 'Give the exam a name.'], 422);
+    }
+    // Marks already entered were typed against the old maximum.
+    $newMax = (float) ($validated['max_score'] ?? 100);
+    if (abs($newMax - (float) $exam->max_score) > 0.001 && \App\Models\Result::withoutGlobalScopes()->where('exam_id', $exam->id)->exists()) {
+      return response()->json([
+        'success' => false,
+        'message' => 'This exam already has marks out of ' . rtrim(rtrim(number_format((float) $exam->max_score, 2), '0'), '.')
+          . '. Its maximum (and whether it is an activity, scored out of 3) can\'t change now. Create a new exam instead.',
+      ], 422);
     }
 
     try {

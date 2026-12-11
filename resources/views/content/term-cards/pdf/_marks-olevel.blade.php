@@ -62,9 +62,5 @@
     </tr>
   </tfoot>
 </table>
-@if (collect($c['rows'])->contains(fn($r) => !$r['blended']))
-  <p class="rc-note">Where a subject has no end-of-term assessment yet, its total is the continuous assessment alone. Levels describe achievement; learners are not ranked.</p>
-@else
-  <p class="rc-note">Total = continuous assessment ({{ $n($w['ca_pct']) }}%) + end-of-term assessment ({{ $n($w['exam_pct']) }}%). Levels describe achievement; learners are not ranked.</p>
-@endif
+<p class="rc-note">Total = activities of integration ({{ $n($w['ca_pct']) }}%) + end-of-term exam ({{ $n($w['exam_pct']) }}%); a part with no marks yet adds nothing. Levels describe achievement; learners are not ranked.</p>
 @endif

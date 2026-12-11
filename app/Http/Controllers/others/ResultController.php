@@ -91,6 +91,51 @@ class ResultController extends Controller
   /**
    * Get results entry page for specific exam/class/subject
    */
+  /** The exam and class for whole-class bulk entry, checked to belong together. */
+  private function bulkTarget(Request $request): array
+  {
+    $exam = Exam::with('subjects', 'classes')->findOrFail((int) $request->input('exam_id'));
+    $class = Classes::findOrFail((int) $request->input('class_id'));
+    abort_unless($exam->classes->contains('id', $class->id), 404);
+    return [$exam, $class];
+  }
+
+  /** Excel sheet with every learner and subject in the class, for bulk entry. */
+  public function bulkTemplate(Request $request, \App\Services\exams\BulkMarks $bulk)
+  {
+    [$exam, $class] = $this->bulkTarget($request);
+    $book = $bulk->template($exam, $class);
+    $name = \Illuminate\Support\Str::slug($exam->name . ' ' . $class->name) . '-marks.xlsx';
+    return response()->streamDownload(function () use ($book) {
+      (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+    }, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+  }
+
+  /** Check a filled bulk sheet (save=0) or save it (save=1). */
+  public function bulkImport(Request $request, \App\Services\exams\BulkMarks $bulk): JsonResponse
+  {
+    $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120']]);
+    [$exam, $class] = $this->bulkTarget($request);
+    try {
+      $found = $bulk->read($exam, $class, $request->file('file')->getRealPath());
+    } catch (\Throwable $e) {
+      return response()->json(['success' => false, 'message' => 'That file could not be read. Use the downloaded sheet, saved as Excel.'], 422);
+    }
+    if (isset($found['error'])) {
+      return response()->json(['success' => false, 'message' => $found['error']], 422);
+    }
+    if (!$request->boolean('save')) {
+      unset($found['marks']);
+      return response()->json(['success' => true] + $found);
+    }
+    $out = $bulk->save($exam, $class, $found['marks'], (int) Auth::user()->school_id);
+    return response()->json([
+      'success' => true,
+      'saved' => $out['saved'],
+      'problems' => array_merge($found['problems'], $out['errors']),
+    ]);
+  }
+
   public function marksEntry(Request $request)
   {
     $schoolId = Auth::user()->school_id;

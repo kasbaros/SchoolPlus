@@ -4,6 +4,13 @@
 
 @section('content')
 <style>
+  /* Segment control built from buttons (sp-seg styles links only) */
+  .sp-seg button { display: inline-flex; align-items: center; height: 32px; padding: 0 .8rem; border: 0; border-radius: 7px; background: transparent;
+    font-weight: 600; font-size: .8125rem; color: var(--tk-ink-2); transition: background-color 160ms ease, color 160ms ease; }
+  .sp-seg button:hover { color: var(--tk-ink); }
+  .sp-seg button[aria-pressed="true"] { background: var(--tk-raised); color: var(--tk-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .sp-seg button:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+
   .ms-switch { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-bottom: 1rem; }
   .ms-switch label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
   .ms-switch .sp-ctl { min-width: 280px; }
@@ -92,11 +99,24 @@
   $pc = $total ? (int) floor($entered / $total * 100) : 0;
   // New-curriculum levels carry no points.
   $showPoints = !($gradingScale?->isCompetencyBased());
+  // UNEB lower-secondary format: activities are scored 0.9–3.0 and get a
+  // descriptor; the end-of-term exam shows its share of 80; only the term's
+  // total gets A–E, and O-level isn't ranked.
+  $isOLevel = $exam->education_level === 'o_level';
+  $isActivity = \App\Services\exams\AssessmentRules::isActivity($exam->education_level, $exam->type);
+  $share = $isOLevel ? \App\Services\exams\AssessmentRules::oLevelShare($exam->type) : null;
+  $showEighty = $isOLevel && !$isActivity && $share;
+  $showGrade = !$isOLevel;
+  $showPosition = !$isOLevel;
+  $step = $isActivity ? '0.01' : '0.5';
+  $lede = $isActivity
+    ? 'Activity of integration: score each learner from 0.9 to 3.0. The term\'s activities together make the 20%. Press Enter to go down the list; nothing is saved until you press Save.'
+    : 'Marked out of ' . $fmt($max) . ($showEighty ? ', counting ' . $fmt($share) . '% of the term result' : ($exam->pass_score ? ', pass mark ' . $fmt($exam->pass_score) : '')) . '. Type each mark and press Enter to go down the list. Nothing is saved until you press Save.';
 @endphp
 
 <div class="sp-page">
   <x-sp.page-header :eyebrow="'Results · ' . $exam->name" :title="$subject->name . ' · ' . $className"
-    :lede="'Marked out of ' . $fmt($max) . ($exam->pass_score ? ', pass mark ' . $fmt($exam->pass_score) : '') . '. Type each mark and press Enter to go down the list. Nothing is saved until you press Save.'">
+    :lede="$lede">
     <x-slot:actions>
       <a href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id, 'class_id' => $class->id]) }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
       @if (count($marksData))
@@ -128,7 +148,9 @@
       <div class="ms-bar" aria-hidden="true"><span id="statBar" class="{{ $pc >= 100 ? 'full' : '' }}" style="width: {{ $pc }}%"></span></div>
     </x-sp.stat>
     <x-sp.stat :value="$fmt($stats['average'] ?? null) ?: '–'" label="Average" />
-    <x-sp.stat :value="($fmt($stats['pass_rate'] ?? 0) ?: '0') . '%'" label="Passed" />
+    @if (!$isActivity && !$isOLevel)
+      <x-sp.stat :value="($fmt($stats['pass_rate'] ?? 0) ?: '0') . '%'" label="Passed" />
+    @endif
     <x-sp.stat :value="$fmt($stats['highest'] ?? null) ?: '–'" label="Highest" />
     <x-sp.stat :value="$fmt($stats['lowest'] ?? null) ?: '–'" label="Lowest" />
   </section>
@@ -157,11 +179,13 @@
                 @endfor
                 <th scope="col" class="c" title="Average of the papers entered">Average</th>
               @else
-                <th scope="col" class="c">Mark</th>
+                <th scope="col" class="c">{{ $isActivity ? 'Score (0.9–3)' : 'Mark' }}</th>
               @endif
-              <th scope="col" class="c">Grade</th>
+              @if ($showEighty)<th scope="col" class="c" title="The mark as its share of the {{ $fmt($share) }}% this exam carries">Out of {{ $fmt($share) }}</th>@endif
+              @if ($isActivity)<th scope="col" class="c">Descriptor</th>@endif
+              @if ($showGrade)<th scope="col" class="c">Grade</th>@endif
               @if ($showPoints)<th scope="col" class="c pts">Points</th>@endif
-              <th scope="col" class="c pos">Position</th>
+              @if ($showPosition)<th scope="col" class="c pos">Position</th>@endif
             </tr>
           </thead>
           <tbody id="marksTableBody">
@@ -197,20 +221,30 @@
                     <span class="ms-score">
                       <input type="number" inputmode="decimal" class="ms-in me-score-input"
                         data-student-id="{{ $st['student_id'] }}" data-original="{{ $fmt($st['score']) }}" value="{{ $fmt($st['score']) }}"
-                        min="0" max="{{ $max }}" step="0.5" aria-label="Mark for {{ $st['student_name'] }}, out of {{ $fmt($max) }}"
+                        min="0" max="{{ $max }}" step="{{ $step }}" aria-label="Mark for {{ $st['student_name'] }}, out of {{ $fmt($max) }}"
                         @disabled($notTaking) oninput="onScoreInput(this)" onkeydown="handleKeyNav(event, this)">
                       <span class="of">/ {{ $fmt($max) }}</span>
                     </span>
                   </td>
                 @endif
+                @if ($showEighty)
+                  <td class="c"><span class="ms-num ms-share" data-student-id="{{ $st['student_id'] }}">{{ $st['score'] !== null ? $fmt(round((float) $st['score'] / $max * $share, 1)) : '–' }}</span></td>
+                @endif
+                @if ($isActivity)
+                  <td class="c"><span class="ms-grade me-grade-badge {{ $st['grade_label'] ? '' : 'is-empty' }}" data-student-id="{{ $st['student_id'] }}" style="--g: {{ $st['color'] ?? '#94a3b8' }}; min-width: 96px;">{{ $st['grade_label'] ?? '–' }}</span></td>
+                @endif
+                @if ($showGrade)
                 <td class="c">
                   <span class="ms-grade me-grade-badge {{ $st['grade'] ? '' : 'is-empty' }}" data-student-id="{{ $st['student_id'] }}"
                     style="--g: {{ $st['color'] ?? '#94a3b8' }}" @if (!empty($st['grade_label'])) title="{{ $st['grade_label'] }}" @endif>{{ $st['grade'] ?? '–' }}</span>
                 </td>
+                @endif
                 @if ($showPoints)<td class="c pts"><span class="ms-num points-display" data-student-id="{{ $st['student_id'] }}">{{ $st['points'] ?? '–' }}</span></td>@endif
+                @if ($showPosition)
                 <td class="c pos">
                   <span class="ms-num me-rank" data-student-id="{{ $st['student_id'] }}">{{ $st['rank'] ?? '–' }}</span>@if ($st['total_students'] ?? false)<span class="ms-dim"> of {{ $st['total_students'] }}</span>@endif
                 </td>
+                @endif
               </tr>
             @endforeach
           </tbody>
@@ -229,6 +263,11 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <div class="sp-seg" role="group" aria-label="What to import" style="margin-bottom: .85rem;">
+            <button type="button" aria-pressed="true" data-ms-mode="one">{{ $subject->name }} only</button>
+            <button type="button" aria-pressed="false" data-ms-mode="all">All subjects, whole class</button>
+          </div>
+          <div data-ms-pane="one">
           <p class="sp-hint" style="margin-top: 0;">Download the sheet with this class's learners, fill in the
             {{ $papers > 0 ? 'p1–p' . $papers . ' columns' : 'score column' }}, then pick it here. Marks go into the list for you to check; press Save to keep them.</p>
           <button type="button" class="sp-button sp-quiet" onclick="downloadTemplate()" style="margin-bottom: .75rem;"><i class="bx bx-download" aria-hidden="true"></i> Download the sheet</button>
@@ -239,10 +278,23 @@
             <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="visually-hidden" onchange="handleFileSelect(event)">
           </label>
           <div class="ms-import-out" id="uploadPreview" hidden></div>
+          </div>
+          <div data-ms-pane="all" hidden>
+            <p class="sp-hint" style="margin-top: 0;">One sheet for {{ $className }}: a row per learner, a column per subject in this exam{{ $isActivity ? ', scores from 0.9 to 3.0' : ', marks out of ' . $fmt($max) }}. Marks already saved are filled in. Blank cells are left as they are, and grey cells are subjects the learner doesn't take.</p>
+            <a class="sp-button sp-quiet" style="margin-bottom: .75rem;" href="{{ route('results.bulk-template', ['exam_id' => $exam->id, 'class_id' => $class->id]) }}"><i class="bx bx-download" aria-hidden="true"></i> Download the class sheet</a>
+            <label class="ms-drop">
+              <i class="bx bx-cloud-upload" aria-hidden="true"></i>
+              <b>Choose the filled class sheet</b>
+              <small>.xlsx — it is checked before anything is saved</small>
+              <input type="file" id="bulkFile" accept=".xlsx,.xls,.csv" class="visually-hidden">
+            </label>
+            <div class="ms-import-out" id="bulkOut" hidden></div>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="sp-button sp-go" id="importBtn" onclick="importMarks()" disabled>Put marks in the list</button>
+          <button type="button" class="sp-button sp-go" id="bulkSaveBtn" hidden disabled>Save all marks</button>
         </div>
       </div>
     </div>
@@ -268,6 +320,8 @@
     // UACE principal subjects with 2+ papers are marked per paper (0 = one score).
     const paperCount = @json($papers);
     const inputMax = input => parseFloat(input.max) || maxScore;
+    const isActivity = @json($isActivity);
+    const share = @json($showEighty ? (float) $share : null);
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const modifiedInputs = new Set();
     let uploadedData = null;
@@ -321,6 +375,10 @@
       changed ? modifiedInputs.add(key) : modifiedInputs.delete(key);
       const row = input.closest('tr');
       row.classList.toggle('is-changed', !!row.querySelector('.ms-in.is-changed, .ms-in.is-bad'));
+      if (share && !input.dataset.paper) {
+        const cell = document.querySelector(`.ms-share[data-student-id="${input.dataset.studentId}"]`);
+        if (cell) cell.textContent = input.value === '' || bad ? '–' : String(Math.round(parseFloat(input.value) / inputMax(input) * share * 10) / 10);
+      }
       if (bad) say(`Marks go from 0 to ${inputMax(input)}.`, 'bad');
       else if (stateEl && stateEl.classList.contains('is-bad') && !document.querySelector('.ms-in.is-bad')) say('');
       updateUnsavedUI();
@@ -435,9 +493,10 @@
         for (const r of data.results) {
           const g = document.querySelector(`.me-grade-badge[data-student-id="${r.student_id}"]`);
           if (g) {
-            g.textContent = r.grade || '–';
+            const shown = isActivity ? r.grade_label : r.grade;
+            g.textContent = shown || '–';
             g.style.setProperty('--g', r.color || '#94a3b8');
-            g.classList.toggle('is-empty', !r.grade);
+            g.classList.toggle('is-empty', !shown);
             g.title = r.grade_label || '';
           }
           if (paperCount > 0) {
@@ -494,6 +553,68 @@
       document.getElementById('uploadPreview').hidden = true;
       document.getElementById('importBtn').disabled = true;
       document.getElementById('fileInput').value = '';
+    });
+
+    // ---------- Whole-class sheet ----------
+    let bulkFile = null;
+    document.querySelectorAll('[data-ms-mode]').forEach(b => b.addEventListener('click', () => {
+      const mode = b.dataset.msMode;
+      document.querySelectorAll('[data-ms-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelectorAll('[data-ms-pane]').forEach(p => p.hidden = p.dataset.msPane !== mode);
+      document.getElementById('importBtn').hidden = mode !== 'one';
+      document.getElementById('bulkSaveBtn').hidden = mode !== 'all';
+    }));
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    async function sendBulk(save) {
+      const fd = new FormData();
+      fd.append('file', bulkFile);
+      fd.append('exam_id', examId);
+      fd.append('class_id', classId);
+      fd.append('save', save ? '1' : '0');
+      const res = await fetch(@json(route('results.bulk-import')), { method: 'POST', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || data.errors?.file?.[0] || 'That file could not be read.');
+      return data;
+    }
+    const problemsHtml = list => list?.length
+      ? `<p style="margin:.5rem 0 .25rem;color:var(--tk-warn);">${list.length} ${list.length === 1 ? 'thing' : 'things'} skipped:</p><ul style="margin:0;padding-left:1.1rem;max-height:9rem;overflow:auto;">${list.slice(0, 30).map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
+      : '';
+    document.getElementById('bulkFile')?.addEventListener('change', async e => {
+      bulkFile = e.target.files[0] || null;
+      const out = document.getElementById('bulkOut');
+      const btn = document.getElementById('bulkSaveBtn');
+      btn.disabled = true;
+      if (!bulkFile) return;
+      out.hidden = false;
+      out.style.color = '';
+      out.textContent = 'Checking the sheet…';
+      try {
+        const d = await sendBulk(false);
+        out.innerHTML = d.count
+          ? `<b>${d.count} marks</b> for ${d.learners} learners: ${d.subjects.map(s => `${esc(s.name)} (${s.marks})`).join(', ')}.${problemsHtml(d.problems)}`
+          : `No marks to save.${problemsHtml(d.problems)}`;
+        btn.disabled = !d.count;
+        btn.textContent = d.count ? `Save ${d.count} marks` : 'Save all marks';
+      } catch (err) {
+        out.textContent = err.message;
+        out.style.color = 'var(--tk-bad)';
+      }
+    });
+    document.getElementById('bulkSaveBtn')?.addEventListener('click', async () => {
+      const out = document.getElementById('bulkOut');
+      const btn = document.getElementById('bulkSaveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+      try {
+        const d = await sendBulk(true);
+        out.innerHTML = `<b style="color:var(--tk-ok);">Saved ${d.saved} marks.</b> Reloading…${problemsHtml(d.problems)}`;
+        setTimeout(() => location.reload(), d.problems?.length ? 2500 : 900);
+      } catch (err) {
+        out.textContent = err.message;
+        out.style.color = 'var(--tk-bad)';
+        btn.disabled = false;
+        btn.textContent = 'Save all marks';
+      }
     });
 
     function handleFileSelect(event) {

@@ -59,7 +59,6 @@ class TermReportCards
   public function terms(int $schoolId): Collection
   {
     $withMarks = Exam::withoutGlobalScopes()->where('school_id', $schoolId)->whereNotNull('term_id')->distinct()->pluck('term_id')
-      ->merge(\App\Models\TopicScore::withoutGlobalScopes()->where('school_id', $schoolId)->distinct()->pluck('term_id'))
       ->unique();
 
     return Term::withoutGlobalScopes()

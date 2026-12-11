@@ -168,6 +168,10 @@ class ResultSummary extends Model
 
     // Calculate overall grade based on average
     $overallGrade = self::calculateOverallGrade($average, $exam);
+    if (\App\Services\exams\AssessmentRules::isActivity($exam->education_level, $exam->type)) {
+      // Activities carry descriptors only; the A–E level comes from the term total.
+      $overallGrade = null;
+    }
 
     $values = [
       'school_id' => $schoolId,

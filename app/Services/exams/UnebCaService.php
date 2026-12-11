@@ -10,7 +10,6 @@ use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Term;
-use App\Models\TopicScore;
 use App\Services\subjects\EnrolmentService;
 use Illuminate\Support\Collection;
 
@@ -101,18 +100,8 @@ class UnebCaService
         $aoi[$r->student_id][$r->subject_id][$labelByTermId[$exam->term_id]][] = max(0, min(100, $r->score / $max * 100));
       });
 
-    // Topic scores (1–3), averaged per learner/subject/term.
+    // Only activities of integration count; topic scores were retired.
     $topics = [];
-    TopicScore::withoutGlobalScopes()
-      ->from('topic_scores as ts')
-      ->join('assessment_topics as t', 't.id', '=', 'ts.topic_id')
-      ->where('ts.school_id', $schoolId)
-      ->whereIn('ts.term_id', $termIds)
-      ->whereIn('ts.student_id', $ids)
-      ->get(['ts.student_id', 'ts.term_id', 't.subject_id', 'ts.score'])
-      ->each(function ($r) use (&$topics, $labelByTermId) {
-        $topics[$r->student_id][$r->subject_id][$labelByTermId[$r->term_id]][] = (int) $r->score;
-      });
 
     $projects = LearnerProject::withoutGlobalScopes()
       ->where('school_id', $schoolId)

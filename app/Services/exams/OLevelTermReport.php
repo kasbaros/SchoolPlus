@@ -68,7 +68,6 @@ class OLevelTermReport
       ->whereNotNull('term_id')
       ->distinct()
       ->pluck('term_id')
-      ->merge(\App\Models\TopicScore::withoutGlobalScopes()->where('school_id', $schoolId)->distinct()->pluck('term_id'))
       ->unique();
 
     return Term::withoutGlobalScopes()
@@ -102,7 +101,6 @@ class OLevelTermReport
       ->whereIn('exam_id', $exams->pluck('id'))
       ->distinct()
       ->pluck('student_id')
-      ->merge(\App\Models\TopicScore::withoutGlobalScopes()->where('school_id', $schoolId)->where('term_id', $termId)->distinct()->pluck('student_id'))
       ->unique();
 
     return Student::withoutGlobalScopes()
@@ -137,9 +135,9 @@ class OLevelTermReport
     $map = $enrol->subjectMap((int) $school->id, [$student->id], (string) ($term->academic_year ?: $enrol->currentYear((int) $school->id)));
     $results = $results->filter(fn($r) => $r->subject && EnrolmentService::takes($map, $student->id, (int) $r->subject_id));
 
-    // Topic-by-topic scores (1–3) for the term, by subject.
-    $topicScores = app(TopicScoreService::class)->termSummary((int) $school->id, (int) $term->id, [$student->id])[$student->id] ?? [];
-    $topicScores = array_filter($topicScores, fn($v, $sid) => EnrolmentService::takes($map, $student->id, (int) $sid), ARRAY_FILTER_USE_BOTH);
+    // Continuous assessment is the activities of integration (A1, A2 …) only;
+    // topic-by-topic scores no longer count (UNEB format).
+    $topicScores = [];
 
     $subjectModels = Subject::withoutGlobalScopes()
       ->whereIn('id', $results->pluck('subject_id')->merge(array_keys($topicScores))->unique())
@@ -181,14 +179,12 @@ class OLevelTermReport
       $caPct = $caPieces ? array_sum(array_column($caPieces, 'pct')) / count($caPieces) : null;
       $examPct = $examPiece['pct'] ?? null;
 
-      if ($caPct !== null && $examPct !== null) {
-        $final = $caPct * $weights['ca'] + $examPct * $weights['exam'];
-      } else {
-        $final = $examPct ?? $caPct;
-      }
-      if ($final === null) {
+      // UNEB format: the 100% is the 20% part plus the 80% part; a part with
+      // no marks yet adds nothing.
+      if ($caPct === null && $examPct === null) {
         continue;
       }
+      $final = ($caPct ?? 0) * $weights['ca'] + ($examPct ?? 0) * $weights['exam'];
 
       $level = $this->levelFor($final, $levels);
 
@@ -207,9 +203,9 @@ class OLevelTermReport
           'list' => $topics['topics'],
         ] : null,
         'ca_pct' => $caPct,
-        'ca_points' => $caPct !== null && $examPct !== null ? $caPct * $weights['ca'] : null,
+        'ca_points' => $caPct !== null ? $caPct * $weights['ca'] : null,
         'exam_pct' => $examPct,
-        'exam_points' => $caPct !== null && $examPct !== null ? $examPct * $weights['exam'] : null,
+        'exam_points' => $examPct !== null ? $examPct * $weights['exam'] : null,
         'final' => round($final, 1),
         'level' => $level,
         'comment' => $comment,

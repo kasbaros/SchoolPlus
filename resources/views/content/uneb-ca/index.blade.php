@@ -60,7 +60,6 @@
     lede="What goes to UNEB for each candidate: continuous assessment for every subject across S3 terms 1–3 and S4 terms 1–2, and the project achievement. UNEB doesn't grade a candidate with any of these missing.">
     <x-slot:actions>
       <a href="{{ route('projects.index', ['class' => $class?->id]) }}" class="sp-button sp-quiet"><i class="bx bx-bulb" aria-hidden="true"></i> Projects</a>
-      <a href="{{ route('topic-scores.index') }}" class="sp-button sp-quiet"><i class="bx bx-list-check" aria-hidden="true"></i> Topic scores</a>
     </x-slot:actions>
   </x-sp.page-header>
 

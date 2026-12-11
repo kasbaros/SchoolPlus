@@ -452,6 +452,17 @@ class Result extends Model
       return;
     }
 
+    // An O-level activity of integration gets a descriptor, not a grade:
+    // A–E belongs to the term's 100% total (UNEB format).
+    if ($this->exam && \App\Services\exams\AssessmentRules::isActivity($this->exam->education_level, $this->exam->type)) {
+      $label = \App\Services\exams\AssessmentRules::activityDescriptor((float) $this->score);
+      $this->grade = null;
+      $this->grade_label = $label;
+      $this->points = null;
+      $this->color = ['Outstanding' => '#16a34a', 'Moderate' => '#0ea5e9', 'Basic' => '#f59e0b'][$label] ?? '#94a3b8';
+      return;
+    }
+
     // Get grading scale from exam or default for education level
     $gradingScale = $this->getGradingScale();
 

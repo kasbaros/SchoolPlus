@@ -20,9 +20,9 @@ class AssessmentRules
   /** Every assessment kind: label, icon, and what it feeds on the O-level term report. */
   public const TYPES = [
     // O-level, competence-based
-    'activity_of_integration' => ['label' => 'Activity of integration', 'icon' => 'bx-extension', 'part' => 'ca'],
+    'activity_of_integration' => ['label' => 'Activity of integration (A1, A2…)', 'icon' => 'bx-extension', 'part' => 'ca'],
     'project_work' => ['label' => 'Project work', 'icon' => 'bx-bulb', 'part' => 'project'],
-    'term_assessment' => ['label' => 'End-of-term assessment', 'icon' => 'bx-stop-circle', 'part' => 'exam'],
+    'term_assessment' => ['label' => 'End-of-term exam', 'icon' => 'bx-stop-circle', 'part' => 'exam'],
     // Exam-based levels
     'bot' => ['label' => 'Beginning of Term', 'icon' => 'bx-play-circle', 'part' => null],
     'mid_term' => ['label' => 'Mid-Term', 'icon' => 'bx-time-five', 'part' => null],
@@ -206,6 +206,79 @@ class AssessmentRules
       }
     }
     return null;
+  }
+
+  /**
+   * UNEB lower-secondary format. Activities of integration (A1, A2, A3 …) are
+   * scored straight onto 0.9–3.0 per subject; their average ÷ 3 × 20 is the
+   * 20% continuous assessment. The end-of-term exam is marked out of 100 (or
+   * what the school sets) and counts 80%. Only the 100% total gets A–E.
+   */
+  public const ACTIVITY_MAX = 3.0;
+
+  /** Whether an exam is an O-level activity of integration (scored 0.9–3.0). */
+  public static function isActivity(?string $level, ?string $type): bool
+  {
+    return $level === 'o_level' && $type === 'activity_of_integration';
+  }
+
+  /** The share of the O-level term result an assessment kind carries (20 or 80), or null. */
+  public static function oLevelShare(?string $type): ?float
+  {
+    $w = self::oLevelWeights();
+    return match (self::part($type)) {
+      'ca' => $w['ca_pct'],
+      'exam' => $w['exam_pct'],
+      default => null,
+    };
+  }
+
+  /**
+   * Fill in what the UNEB format fixes for an O-level exam: activities are out
+   * of 3 and named A1, A2 … within the term; the end-of-term exam carries 80%.
+   */
+  public static function applyFormat(array $data, int $schoolId, ?int $examId = null): array
+  {
+    if (($data['education_level'] ?? null) !== 'o_level') {
+      return $data;
+    }
+    $share = self::oLevelShare($data['type'] ?? null);
+    if ($share !== null) {
+      $data['weight'] = $share;
+    }
+    if (self::isActivity('o_level', $data['type'] ?? null)) {
+      $data['max_score'] = self::ACTIVITY_MAX;
+      $data['pass_score'] = 0;
+      if (blank($data['name'] ?? null)) {
+        $data['name'] = self::nextActivityName($schoolId, $data['term_id'] ?? null, $examId);
+      }
+    }
+    return $data;
+  }
+
+  /** "A1", "A2" … the next free activity name in the term. */
+  public static function nextActivityName(int $schoolId, $termId, ?int $exceptId = null): string
+  {
+    $used = \App\Models\Exam::withoutGlobalScopes()
+      ->where('school_id', $schoolId)
+      ->where('education_level', 'o_level')
+      ->where('type', 'activity_of_integration')
+      ->when($termId, fn($q) => $q->where('term_id', $termId))
+      ->when($exceptId, fn($q) => $q->whereKeyNot($exceptId))
+      ->pluck('name')
+      ->map(fn($n) => strtoupper(trim((string) $n)))
+      ->all();
+    $n = 1;
+    while (in_array('A' . $n, $used, true)) {
+      $n++;
+    }
+    return 'A' . $n;
+  }
+
+  /** Basic / Moderate / Outstanding for a 0.9–3.0 activity score. */
+  public static function activityDescriptor(?float $score): ?string
+  {
+    return self::topicBand($score);
   }
 
   /** 1, 2 or 3 from a term's type ("1st Term", "2nd", ...). */

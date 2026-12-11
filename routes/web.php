@@ -47,7 +47,6 @@ use App\Http\Controllers\others\{AttendancePlanController,
   TermReportCardController,
   ReportController,
   ResultController,
-  TopicScoreController,
   ProjectController,
   UnebCaController,
   SubjectCombinationController,
@@ -674,14 +673,11 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::post('/class/{class}/theme', [ProjectController::class, 'setTheme'])->name('theme')->middleware('can:enter marks');
   });
 
-  // O-LEVEL TOPIC SCORES (competence-based continuous assessment)
-  Route::prefix('topic-scores')->name('topic-scores.')->group(function () {
-    Route::get('/', [TopicScoreController::class, 'index'])->name('index')->middleware('can:view results');
-    Route::post('/topics', [TopicScoreController::class, 'storeTopics'])->name('topics.store')->middleware('can:enter marks');
-    Route::put('/topics/{topic}', [TopicScoreController::class, 'renameTopic'])->name('topics.rename')->middleware('can:enter marks');
-    Route::delete('/topics/{topic}', [TopicScoreController::class, 'destroyTopic'])->name('topics.destroy')->middleware('can:enter marks');
-    Route::post('/score', [TopicScoreController::class, 'saveScore'])->name('score')->middleware('can:enter marks');
-  });
+  // O-level topic scores were retired: continuous assessment is the
+  // activities of integration (A1, A2 …) entered on the mark sheet.
+  Route::get('topic-scores', fn() => redirect()->route('exams.index')
+    ->with('success', 'Topic scores are no longer used. Create activities of integration (A1, A2, A3) and enter scores from 0.9 to 3.0 on the mark sheet.'))
+    ->name('topic-scores.index')->middleware('can:view results');
 
   // RESULTS / MARKS ENTRY MODULE (Academic)
   // ==================================================================
@@ -692,6 +688,8 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::post('/save-single-mark', [ResultController::class, 'saveSingleMark'])->name('save-single-mark')->middleware('can:enter marks');
     Route::get('/class-summary', [ResultController::class, 'classSummary'])->name('class-summary')->middleware('can:view results');
     Route::post('/recalculate', [ResultController::class, 'recalculate'])->name('recalculate')->middleware('can:enter marks');
+    Route::get('/bulk-template', [ResultController::class, 'bulkTemplate'])->name('bulk-template')->middleware('can:enter marks');
+    Route::post('/bulk-import', [ResultController::class, 'bulkImport'])->name('bulk-import')->middleware('can:enter marks');
 
     // API endpoints
     Route::get('/api/entry-status', [ResultController::class, 'apiGetEntryStatus'])->name('api.entry-status')->middleware('can:view results');

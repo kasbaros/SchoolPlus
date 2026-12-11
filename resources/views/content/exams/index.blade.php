@@ -897,6 +897,7 @@
   .exl-table thead th { font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); background: var(--tk-surface-2); white-space: nowrap; }
   .exl-table tbody tr:last-child td { border-bottom: 0; }
   .exl-table tbody tr:hover td { background: var(--tk-surface-2); }
+  .exl-name { min-width: 200px; }
   .exl-name strong { display: block; font-weight: 700; color: var(--tk-ink); }
   .exl-name span { font-size: .75rem; color: var(--tk-ink-3); }
   .exl-muted { color: var(--tk-ink-3); font-size: .8125rem; }
@@ -1017,7 +1018,11 @@
                 <tr data-id="{{ $exam->id }}">
                   <td class="exl-name">
                     <strong>{{ $exam->name }}</strong>
-                    <span>{{ $exam->type_label }} · out of {{ rtrim(rtrim(number_format((float) $exam->max_score, 1), '0'), '.') }}{{ $exam->code ? ' · ' . $exam->code : '' }}</span>
+                    @php
+                      $share = $exam->education_level === 'o_level' ? \App\Services\exams\AssessmentRules::oLevelShare($exam->type) : null;
+                      $isAct = \App\Services\exams\AssessmentRules::isActivity($exam->education_level, $exam->type);
+                    @endphp
+                    <span>{{ $exam->type_label }} · {{ $isAct ? 'scored 0.9–3' : 'out of ' . rtrim(rtrim(number_format((float) $exam->max_score, 1), '0'), '.') }}{{ $share ? ' · counts ' . rtrim(rtrim(number_format($share, 1), '0'), '.') . '%' : '' }}</span>
                   </td>
                   <td>
                     @if ($exam->classes->isEmpty())
@@ -1455,8 +1460,8 @@
 
     // What each kind of assessment means, shown under the type picker.
     const typeHelp = {
-      activity_of_integration: 'Scored through the term; counts towards the 20% school-based assessment.',
-      term_assessment: 'The school\'s own end-of-term or end-of-year assessment.',
+      activity_of_integration: 'An activity of integration, named A1, A2, A3 … in the term. Each learner gets a score from 0.9 to 3.0 per subject; the term\'s activities together make the 20%.',
+      term_assessment: 'The end-of-term exam. Marked out of the maximum below (usually 100) and counts 80% of the term result.',
       mock: 'Practice for the national exam; candidate classes only.',
       uce: 'UNEB end-of-cycle exam (S4).',
       uace: 'UNEB A-level exam (S6).',
@@ -1475,6 +1480,7 @@
           ? 'O-level uses activities of integration and an end-of-term assessment. Project work is tracked on the Projects page.'
           : 'Type of examination');
       }
+      applyFormatFields(level, type);
       document.querySelectorAll('#classesContainer input[type="checkbox"]').forEach(cb => {
         const ok = !limits || limits.includes(parseInt(cb.dataset.level, 10));
         cb.disabled = !ok;
@@ -1485,6 +1491,30 @@
     }
 
     document.getElementById('examType').addEventListener('change', applyClassLimits);
+
+    // UNEB format for O-level: activities are scored out of 3 and named A1, A2 …;
+    // the end-of-term exam counts 80%. Lock what the format fixes.
+    function applyFormatFields(level, type) {
+      const isActivity = level === 'o_level' && type === 'activity_of_integration';
+      const max = document.getElementById('maxScore');
+      const pass = document.getElementById('passScore');
+      const name = document.getElementById('examName');
+      const isNew = !document.getElementById('examId').value;
+      max.readOnly = isActivity;
+      pass.closest('.ex-form-group').hidden = isActivity || level === 'o_level';
+      max.closest('.ex-form-group').querySelector('.ex-field-help').textContent = isActivity
+        ? 'Fixed at 3: activity scores run from 0.9 to 3.0.'
+        : (level === 'o_level' && type === 'term_assessment' ? 'Usually 100. Counts 80% of the term result.' : 'Maximum marks per subject');
+      if (isActivity) {
+        max.value = 3;
+        name.required = false;
+        name.placeholder = 'Leave blank to name it A1, A2 … in order';
+      } else {
+        if (isNew && parseFloat(max.value) === 3) max.value = 100;
+        name.required = true;
+        name.placeholder = level === 'o_level' ? 'e.g. End of term 1 exam' : 'e.g. End of Term 1 Examinations 2025';
+      }
+    }
 
     function updateSubjects(level) {
       const container = document.getElementById('subjectsContainer');
