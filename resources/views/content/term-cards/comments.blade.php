@@ -37,6 +37,18 @@
   .rcc-field .use:hover { text-decoration: underline; }
   .rcc-state.is-ok { color: var(--tk-ok, #1a7f37); }
   .rcc-state.is-bad { color: var(--tk-bad); }
+
+  .rcc-bulk { margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--tk-border); border-radius: var(--tk-radius); background: var(--tk-raised); }
+  .rcc-bulk h2 { font-size: .9375rem; font-weight: 700; color: var(--tk-ink); margin: 0 0 .25rem; }
+  .rcc-bulk p { font-size: .8125rem; color: var(--tk-ink-2); margin: 0 0 .75rem; max-width: 80ch; }
+  .rcc-bulk code { font-size: .8125rem; color: var(--tk-ink); background: var(--tk-surface-2); padding: .05rem .35rem; border-radius: 4px; }
+  .rcc-bulk .pick { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .rcc-bulk .pick label { margin: 0; }
+  .rcc-progress { margin-top: .75rem; font-size: .8125rem; color: var(--tk-ink-2); }
+  .rcc-progress progress { width: 100%; max-width: 420px; height: 8px; display: block; margin: .35rem 0; accent-color: var(--tk-primary); }
+  .rcc-misses { margin: .5rem 0 0; padding: 0; list-style: none; font-size: .8125rem; max-height: 220px; overflow-y: auto; }
+  .rcc-misses li { padding: .3rem 0; border-bottom: 1px solid var(--tk-border); color: var(--tk-ink-2); }
+  .rcc-misses li b { color: var(--tk-bad); font-weight: 600; }
 </style>
 
 @php
@@ -51,6 +63,28 @@
       <a href="{{ route('report-cards.index', $q()) }}" class="sp-button sp-quiet"><i class="bx bx-arrow-back" aria-hidden="true"></i> Report cards</a>
     </x-slot:actions>
   </x-sp.page-header>
+
+  @can('edit students')
+    <section class="rcc-bulk" aria-labelledby="rccBulkH">
+      <h2 id="rccBulkH">Upload photos by learner number</h2>
+      <p>Name each photo file with the learner's number, for example <code>G00239.jpg</code>, then pick them all at once, from any class. Each photo is matched to its learner, cropped square and shrunk before it is sent. A new photo replaces the old one.</p>
+      <div class="pick">
+        <label class="sp-button sp-go">
+          <i class="bx bx-images" aria-hidden="true"></i> Choose photos
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden" data-bulk>
+        </label>
+        <label class="sp-button sp-quiet">
+          <i class="bx bx-folder-open" aria-hidden="true"></i> Choose a folder
+          <input type="file" webkitdirectory directory multiple class="visually-hidden" data-bulk>
+        </label>
+      </div>
+      <div class="rcc-progress" id="rccBulkOut" role="status" aria-live="polite" hidden>
+        <span data-line></span>
+        <progress max="1" value="0"></progress>
+        <ul class="rcc-misses" data-misses></ul>
+      </div>
+    </section>
+  @endcan
 
   @if ($terms->isEmpty() || $classes->isEmpty())
     <x-sp.empty icon="bx-comment-x" title="Nothing to comment on yet" text="Comments open once the school has terms and classes." />
@@ -91,11 +125,11 @@
         <ul class="rcc-list">
           @foreach ($rows as $c)
             @php $st = $c['student']; $rm = $c['remarks']; @endphp
-            <li class="rcc-item" data-student="{{ $st->id }}">
+            <li class="rcc-item" data-student="{{ $st->id }}" data-code="{{ strtoupper(str_replace(' ', '', (string) $st->student_code)) }}">
               <div class="rcc-who">
                 <div class="rcc-photo">
                   @if ($st->photo)
-                    <img src="{{ asset('storage/' . $st->photo) }}" alt="Photo of {{ $c['name'] }}">
+                    <img src="{{ \App\Http\Controllers\others\TermReportCardController::photoUrl($st) }}" alt="Photo of {{ $c['name'] }}">
                   @else
                     <span class="ph" aria-hidden="true">{{ mb_substr($st->first_name, 0, 1) }}{{ mb_substr($st->surname, 0, 1) }}</span>
                   @endif
@@ -153,6 +187,90 @@
   @endif
 </div>
 
+<script>
+(function () {
+  var token = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+  var bulkUrl = @json(route('term-cards.photos.bulk'));
+
+  // Crop to a centred square and shrink to 720px JPEG in the browser: phone photos are
+  // several MB and the server takes 2 MB at most.
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var side = Math.min(img.naturalWidth, img.naturalHeight);
+        var out = Math.min(720, side);
+        var c = document.createElement('canvas');
+        c.width = c.height = out;
+        c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 4, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(); }, 'image/jpeg', 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(); };
+      img.src = url;
+    });
+  }
+  window.rccShrink = shrink;
+
+  function codeOf(name) {
+    return name.split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)$/, '').replace(/\s+/g, '').toUpperCase();
+  }
+
+  document.querySelectorAll('[data-bulk]').forEach(function (input) {
+    input.addEventListener('change', async function () {
+      var files = Array.from(input.files).filter(function (f) { return /^image\/(jpeg|png|webp)$/.test(f.type); });
+      input.value = '';
+      var out = document.getElementById('rccBulkOut');
+      var line = out.querySelector('[data-line]');
+      var bar = out.querySelector('progress');
+      var misses = out.querySelector('[data-misses]');
+      out.hidden = false;
+      misses.innerHTML = '';
+      if (!files.length) { line.textContent = 'No JPEG, PNG or WebP photos in what you picked.'; bar.hidden = true; return; }
+      bar.hidden = false;
+      bar.max = files.length;
+      var done = 0, ok = 0;
+      for (var f of files) {
+        line.textContent = 'Uploading ' + (done + 1) + ' of ' + files.length + '…';
+        var why = null;
+        try {
+          var blob = await shrink(f);
+          var body = new FormData();
+          body.append('photo', blob, 'photo.jpg');
+          body.append('name', f.name);
+          var r = await fetch(bulkUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: body });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && j.ok) {
+            ok++;
+            var row = document.querySelector('[data-code="' + codeOf(f.name) + '"]');
+            if (row) {
+              row.querySelector('.rcc-photo').innerHTML = '<img src="' + j.url + '" alt="">';
+              var pick = row.querySelector('[data-photo]');
+              if (pick) pick.closest('label').firstChild.textContent = 'Change photo ';
+            }
+          } else {
+            why = j.message || 'Not saved.';
+          }
+        } catch (e) {
+          why = 'Could not read this file as a photo.';
+        }
+        if (why) {
+          var item = document.createElement('li');
+          item.innerHTML = '<b></b> ';
+          item.querySelector('b').textContent = f.name;
+          item.appendChild(document.createTextNode(why));
+          misses.appendChild(item);
+        }
+        bar.value = ++done;
+      }
+      var missed = done - ok;
+      line.textContent = ok + ' of ' + done + ' photos saved' + (missed ? '. ' + missed + ' not matched to a learner: rename them with the learner number and pick them again.' : '.');
+    });
+  });
+})();
+</script>
+
 @if ($term && $class)
 <script>
 (function () {
@@ -206,11 +324,14 @@
     input.addEventListener('change', function () {
       if (!input.files.length) return;
       var li = input.closest('[data-student]');
-      var body = new FormData();
-      body.append('photo', input.files[0]);
       var label = input.closest('label');
       label.firstChild.textContent = 'Uploading… ';
-      fetch(photoUrl.replace('__ID__', li.dataset.student), { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: body })
+      window.rccShrink(input.files[0])
+        .then(function (blob) {
+          var body = new FormData();
+          body.append('photo', blob, 'photo.jpg');
+          return fetch(photoUrl.replace('__ID__', li.dataset.student), { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: body });
+        })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
         .then(function (j) {
           li.querySelector('.rcc-photo').innerHTML = '<img src="' + j.url + '" alt="">';

@@ -140,7 +140,7 @@
                   <td>
                     <div class="rcx-who">
                       @if ($st->photo)
-                        <img src="{{ asset('storage/' . $st->photo) }}" alt="">
+                        <img src="{{ \App\Http\Controllers\others\TermReportCardController::photoUrl($st) }}" alt="">
                       @else
                         <span class="ph" aria-hidden="true">{{ mb_substr($st->first_name, 0, 1) }}{{ mb_substr($st->surname, 0, 1) }}</span>
                       @endif

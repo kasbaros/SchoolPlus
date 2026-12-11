@@ -187,13 +187,62 @@ class TermReportCardController extends Controller
     $request->validate(['photo' => 'required|image|mimes:jpeg,jpg,png,webp|max:4096']);
     $learner = Student::withoutGlobalScopes()->where('school_id', $this->schoolId())->findOrFail($student);
 
-    $path = $this->storeSquare($request->file('photo')->getRealPath(), $learner);
+    $this->savePhoto($request->file('photo')->getRealPath(), $learner);
+
+    return response()->json(['ok' => true, 'url' => self::photoUrl($learner)]);
+  }
+
+  /**
+   * Bulk upload: one photo per request, matched to a learner by its file
+   * name, which must be the learner number (G00239.jpg). The browser shrinks
+   * each photo first and sends the original name alongside.
+   */
+  public function uploadByNumber(Request $request): JsonResponse
+  {
+    $request->validate([
+      'photo' => 'required|image|mimes:jpeg,jpg,png,webp|max:4096',
+      'name' => 'required|string|max:255',
+    ]);
+    $code = self::codeFromFileName($request->input('name'));
+    $learner = $code === '' ? null : Student::withoutGlobalScopes()
+      ->where('school_id', $this->schoolId())
+      ->whereRaw("UPPER(REPLACE(student_code, ' ', '')) = ?", [$code])
+      ->first();
+    if (!$learner) {
+      return response()->json(['ok' => false, 'message' => $code === '' ? 'The file name has no learner number.' : "No learner has the number {$code}."], 422);
+    }
+    $this->savePhoto($request->file('photo')->getRealPath(), $learner);
+
+    return response()->json([
+      'ok' => true,
+      'code' => $learner->student_code,
+      'name' => trim($learner->first_name . ' ' . $learner->surname),
+      'url' => self::photoUrl($learner),
+    ]);
+  }
+
+  /** "g00239 (1).JPG" → "G00239": the name before the extension, without copies' "(1)" or spaces. */
+  public static function codeFromFileName(string $name): string
+  {
+    $stem = pathinfo(basename(str_replace('\\', '/', $name)), PATHINFO_FILENAME);
+    $stem = preg_replace('/\s*\(\d+\)$/', '', $stem);
+
+    return strtoupper(preg_replace('/\s+/', '', $stem));
+  }
+
+  /** The photo's URL, with a version so a replaced photo isn't served from cache. */
+  public static function photoUrl(Student $learner): ?string
+  {
+    return $learner->photo ? asset('storage/' . $learner->photo) . '?v=' . ($learner->updated_at?->timestamp ?? 0) : null;
+  }
+
+  private function savePhoto(string $file, Student $learner): void
+  {
+    $path = $this->storeSquare($file, $learner);
     if ($learner->photo && $learner->photo !== $path) {
       Storage::disk('public')->delete($learner->photo);
     }
     $learner->forceFill(['photo' => $path])->save();
-
-    return response()->json(['ok' => true, 'url' => asset('storage/' . $path)]);
   }
 
   public function removePhoto(int $student): JsonResponse
@@ -224,7 +273,9 @@ class TermReportCardController extends Controller
     imagedestroy($src);
     imagedestroy($out);
 
-    $path = 'student-photos/' . $learner->school_id . '/' . $learner->id . '-' . Str::lower(Str::random(8)) . '.jpg';
+    // Named by learner number, so the stored files match what schools upload.
+    $code = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $learner->student_code) ?: (string) $learner->id;
+    $path = 'student-photos/' . $learner->school_id . '/' . strtoupper($code) . '.jpg';
     Storage::disk('public')->put($path, $jpeg);
 
     return $path;

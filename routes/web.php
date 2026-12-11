@@ -716,6 +716,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::post('/class/{class}/fill-comments', [TermReportCardController::class, 'fillSuggestions'])->name('comments.fill')->middleware('can:enter marks');
     Route::post('/learner/{student}/photo', [TermReportCardController::class, 'uploadPhoto'])->name('photo')->middleware('can:edit students');
     Route::delete('/learner/{student}/photo', [TermReportCardController::class, 'removePhoto'])->name('photo.remove')->middleware('can:edit students');
+    Route::post('/photos', [TermReportCardController::class, 'uploadByNumber'])->name('photos.bulk')->middleware('can:edit students');
     Route::post('/settings', [TermReportCardController::class, 'saveSettings'])->name('settings')->middleware('can:edit school settings');
   });
 
