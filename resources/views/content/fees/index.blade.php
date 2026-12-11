@@ -1058,6 +1058,11 @@
       </div>
     </section>
 
+    {{-- Collections by week: adds up to Collected above, follows the filters --}}
+    @if(!empty($weekly))
+      @include('content.fees.partials.weekly-collections', ['weekly' => $weekly, 'filtered' => !empty($activeFilters)])
+    @endif
+
     {{-- Billing health: only shown when some active students have no term fees --}}
     @if($fcHealth && $fcHealth['unbilled'] > 0)
         <section class="fc-card fc-health" id="fcHealth" aria-labelledby="fcHealthTitle">

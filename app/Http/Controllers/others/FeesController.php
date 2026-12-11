@@ -13,6 +13,7 @@ use App\Models\StudentStatement;
 use App\Models\Term;
 use App\Services\fees\FeesCacheService;
 use App\Services\fees\FeesCalculationService;
+use App\Services\fees\WeeklyCollections;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Contracts\Foundation\Application;
@@ -71,6 +72,17 @@ class FeesController extends Controller
       $this->applyFilters($query, $request, $currentTerm);
       $this->applySorting($query, $request);
 
+      // Weekly collections chart: same students and same "paid" rule as the totals.
+      // Runs before pagination, which puts a LIMIT on $query.
+      // A failure here only hides the chart; the page still loads.
+      $weekly = null;
+      try {
+        $weekly = app(WeeklyCollections::class)
+          ->forTerm($currentTerm, (clone $query)->reorder()->pluck('students.id')->all());
+      } catch (\Throwable $e) {
+        Log::warning('Weekly collections chart failed', ['error' => $e->getMessage()]);
+      }
+
       // Get pagination data
       $paginationData = $this->getPaginatedStudents($query, $request, $currentTerm);
 
@@ -94,7 +106,8 @@ class FeesController extends Controller
         'filterParams' => $this->getFilterParameters(),
         'pageSizes' => [10, 25, 50, 100, 'all'],
         'paginationInfo' => $paginationData['pagination_info'],
-        'activeFilters' => $this->getActiveFilters($request)
+        'activeFilters' => $this->getActiveFilters($request),
+        'weekly' => $weekly,
       ];
 
       return view('content.fees.index', $viewData);
