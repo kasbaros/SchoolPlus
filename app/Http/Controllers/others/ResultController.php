@@ -10,6 +10,7 @@ use App\Models\Result;
 use App\Models\ResultSummary;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Services\exams\ResultsBoard;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,53 +20,33 @@ use Illuminate\Support\Facades\Log;
 class ResultController extends Controller
 {
   /**
-   * Display results/results entry index page
+   * The results hub: for the chosen term and exam, how far marks entry has
+   * got in every class and subject, and what is left to do.
    */
-  public function index(Request $request)
+  public function index(Request $request, ResultsBoard $boards)
   {
-    $schoolId = Auth::user()->school_id;
+    $schoolId = (int) Auth::user()->school_id;
+    $terms = $boards->terms($schoolId);
 
-    // Get all active exams for selection (no status filter - show all)
-    $exams = Exam::where('school_id', $schoolId)
-      ->where('is_active', true)
-      ->with(['term', 'classes', 'subjects'])
-      ->orderBy('start_date', 'desc')
-      ->get();
+    // An old link may carry only exam_id: take the term from that exam.
+    $legacy = $request->filled('exam_id')
+      ? Exam::where('school_id', $schoolId)->find((int) $request->get('exam_id'))
+      : null;
+    $term = $terms->firstWhere('id', (int) ($request->get('term') ?: $legacy?->term_id))
+      ?? $terms->firstWhere('is_current', true)
+      ?? $terms->first();
 
-    // Auto-update exam statuses based on current dates
-    foreach ($exams as $exam) {
-      $exam->updateStatusFromDates();
+    $exams = $term ? $boards->exams($schoolId, $term->id) : collect();
+    foreach ($exams as $e) {
+      $e->updateStatusFromDates();
     }
+    $exam = $exams->firstWhere('id', (int) ($request->get('exam') ?: $legacy?->id)) ?? $exams->last();
 
-    // Get classes
-    $classes = Classes::where('school_id', $schoolId)
-      ->orderBy('level')
-      ->orderBy('name')
-      ->get();
+    $board = $exam ? $boards->board($exam) : null;
+    $todo = $board ? $boards->todo($board) : [];
+    $focusClass = (int) $request->get('class_id');
 
-    // Get subjects
-    $subjects = Subject::where('school_id', $schoolId)
-      ->where('is_active', true)
-      ->orderBy('name')
-      ->get();
-
-    // If exam and class are selected, get entry status
-    $selectedExamId = $request->get('exam_id');
-    $selectedClassId = $request->get('class_id');
-
-    $entryStatus = [];
-    if ($selectedExamId && $selectedClassId) {
-      $entryStatus = $this->getEntryStatus($selectedExamId, $selectedClassId);
-    }
-
-    return view('content.results.index', compact(
-      'exams',
-      'classes',
-      'subjects',
-      'selectedExamId',
-      'selectedClassId',
-      'entryStatus'
-    ));
+    return view('content.results.index', compact('terms', 'term', 'exams', 'exam', 'board', 'todo', 'focusClass'));
   }
 
   /**

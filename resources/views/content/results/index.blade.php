@@ -1,1290 +1,326 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Results Hub')
-
-@section('vendor-style')
-  <style>
-    /* ============================================
-       RESULTS HUB - MATCHING STUDENTS HUB DESIGN
-       ============================================ */
-
-    :root {
-      /* Core Palette - Using green for results/academics */
-      --res-primary: #10b981;
-      --res-primary-light: #34d399;
-      --res-primary-soft: rgba(16, 185, 129, 0.08);
-      --res-primary-glow: rgba(16, 185, 129, 0.15);
-
-      /* Status Colors */
-      --res-success: #12b886;
-      --res-success-soft: rgba(18, 184, 134, 0.1);
-      --res-danger: #fa5252;
-      --res-danger-soft: rgba(250, 82, 82, 0.1);
-      --res-warning: #fab005;
-      --res-warning-soft: rgba(250, 176, 5, 0.1);
-      --res-info: #228be6;
-      --res-info-soft: rgba(34, 139, 230, 0.1);
-      --res-purple: #7950f2;
-      --res-purple-soft: rgba(121, 80, 242, 0.1);
-      --res-orange: #fd7e14;
-      --res-orange-soft: rgba(253, 126, 20, 0.1);
-
-      /* Surfaces */
-      --res-surface: #ffffff;
-      --res-surface-secondary: #f8f9fa;
-      --res-surface-tertiary: #f1f3f5;
-      --res-border: #e9ecef;
-      --res-border-light: #f1f3f5;
-
-      /* Text */
-      --res-text-primary: #212529;
-      --res-text-secondary: #495057;
-      --res-text-muted: #868e96;
-
-      /* Effects */
-      --res-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
-      --res-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
-      --res-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
-      --res-shadow-focus: 0 0 0 3px var(--res-primary-glow);
-      --res-radius-sm: 8px;
-      --res-radius-md: 12px;
-      --res-radius-lg: 16px;
-      --res-radius-xl: 20px;
-      --res-transition: all 0.2s ease;
-    }
-
-    /* ============================================
-       BREADCRUMB
-       ============================================ */
-    .res-breadcrumb {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      font-size: 0.875rem;
-    }
-
-    .res-breadcrumb a {
-      color: var(--res-text-muted);
-      text-decoration: none;
-      transition: var(--res-transition);
-    }
-
-    .res-breadcrumb a:hover {
-      color: var(--res-primary);
-    }
-
-    .res-breadcrumb span {
-      color: var(--res-text-muted);
-    }
-
-    .res-breadcrumb .current {
-      color: var(--res-text-primary);
-      font-weight: 500;
-    }
-
-    /* ============================================
-       PAGE HEADER
-       ============================================ */
-    .res-page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .res-page-title-section {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .res-page-icon {
-      width: 52px;
-      height: 52px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--res-primary-soft);
-      border-radius: var(--res-radius-md);
-      color: var(--res-primary);
-      font-size: 1.6rem;
-    }
-
-    .res-page-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--res-text-primary);
-      margin: 0;
-      line-height: 1.2;
-    }
-
-    .res-page-subtitle {
-      font-size: 0.9rem;
-      color: var(--res-text-muted);
-      margin: 4px 0 0 0;
-    }
-
-    .res-header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .res-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border: none;
-      border-radius: var(--res-radius-sm);
-      cursor: pointer;
-      transition: var(--res-transition);
-      text-decoration: none;
-      white-space: nowrap;
-    }
-
-    .res-btn-primary {
-      color: white;
-      background: var(--res-primary);
-    }
-
-    .res-btn-primary:hover {
-      background: var(--res-primary-light);
-      color: white;
-      transform: translateY(-1px);
-      box-shadow: var(--res-shadow-md);
-    }
-
-    .res-btn-secondary {
-      color: var(--res-text-secondary);
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-    }
-
-    .res-btn-secondary:hover {
-      background: var(--res-surface-secondary);
-      color: var(--res-text-primary);
-      border-color: var(--res-text-muted);
-    }
-
-    /* ============================================
-       STATS BAR
-       ============================================ */
-    .res-stats-bar {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    @media (max-width: 1199px) {
-      .res-stats-bar {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 575px) {
-      .res-stats-bar {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .res-stat-card {
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-md);
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      transition: var(--res-transition);
-    }
-
-    .res-stat-card:hover {
-      border-color: var(--res-primary-soft);
-      box-shadow: var(--res-shadow-md);
-    }
-
-    .res-stat-icon {
-      width: 44px;
-      height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: var(--res-radius-sm);
-      font-size: 1.2rem;
-      flex-shrink: 0;
-    }
-
-    .res-stat-icon.total {
-      background: var(--res-primary-soft);
-      color: var(--res-primary);
-    }
-
-    .res-stat-icon.pending {
-      background: var(--res-warning-soft);
-      color: var(--res-warning);
-    }
-
-    .res-stat-icon.complete {
-      background: var(--res-success-soft);
-      color: var(--res-success);
-    }
-
-    .res-stat-icon.published {
-      background: var(--res-info-soft);
-      color: var(--res-info);
-    }
-
-    .res-stat-content {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .res-stat-value {
-      font-size: 1.4rem;
-      font-weight: 700;
-      color: var(--res-text-primary);
-      line-height: 1;
-      margin-bottom: 4px;
-    }
-
-    .res-stat-label {
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: var(--res-text-muted);
-    }
-
-    /* ============================================
-       NAVIGATION CARDS (Quick Actions)
-       ============================================ */
-    .res-nav-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-      margin-bottom: 24px;
-    }
-
-    @media (max-width: 991px) {
-      .res-nav-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 575px) {
-      .res-nav-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .res-nav-card {
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-md);
-      padding: 24px;
-      transition: var(--res-transition);
-      cursor: pointer;
-      text-decoration: none;
-      display: block;
-    }
-
-    .res-nav-card:hover {
-      border-color: var(--res-primary);
-      box-shadow: var(--res-shadow-md);
-      transform: translateY(-2px);
-    }
-
-    .res-nav-card-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
-    .res-nav-card-icon {
-      width: 48px;
-      height: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: var(--res-radius-sm);
-      font-size: 1.4rem;
-    }
-
-    .res-nav-card-icon.marks {
-      background: var(--res-primary-soft);
-      color: var(--res-primary);
-    }
-
-    .res-nav-card-icon.summary {
-      background: var(--res-purple-soft);
-      color: var(--res-purple);
-    }
-
-    .res-nav-card-icon.reports {
-      background: var(--res-info-soft);
-      color: var(--res-info);
-    }
-
-    .res-nav-card-badge {
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-
-    .res-nav-card-badge.new {
-      background: var(--res-success-soft);
-      color: var(--res-success);
-    }
-
-    .res-nav-card-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0 0 6px 0;
-    }
-
-    .res-nav-card-desc {
-      font-size: 0.85rem;
-      color: var(--res-text-muted);
-      margin: 0;
-      line-height: 1.5;
-    }
-
-    /* ============================================
-       MAIN CONTAINER - Selection Panel
-       ============================================ */
-    .res-main-container {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 24px;
-      min-height: 400px;
-    }
-
-    @media (max-width: 991px) {
-      .res-main-container {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Selection Panel */
-    .res-selection-panel {
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-lg);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .res-panel-header {
-      padding: 20px;
-      border-bottom: 1px solid var(--res-border);
-    }
-
-    .res-panel-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0;
-    }
-
-    .res-panel-title i {
-      color: var(--res-text-muted);
-    }
-
-    .res-panel-body {
-      padding: 20px;
-      flex: 1;
-    }
-
-    .res-form-group {
-      margin-bottom: 16px;
-    }
-
-    .res-form-group:last-child {
-      margin-bottom: 0;
-    }
-
-    .res-form-group label {
-      display: block;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--res-text-secondary);
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-
-    .res-form-control {
-      width: 100%;
-      padding: 11px 14px;
-      font-size: 0.9rem;
-      color: var(--res-text-primary);
-      background: var(--res-surface-secondary);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-sm);
-      transition: var(--res-transition);
-    }
-
-    .res-form-control:focus {
-      outline: none;
-      border-color: var(--res-primary);
-      background: var(--res-surface);
-      box-shadow: var(--res-shadow-focus);
-    }
-
-    .res-form-control:disabled {
-      background: var(--res-surface-tertiary);
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
-
-    /* ============================================
-       SUBJECTS STATUS PANEL
-       ============================================ */
-    .res-status-panel {
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-lg);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .res-status-header {
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--res-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .res-status-title {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0;
-    }
-
-    .res-status-meta {
-      font-size: 0.8rem;
-      color: var(--res-text-muted);
-    }
-
-    .res-status-body {
-      padding: 16px;
-      flex: 1;
-      overflow-y: auto;
-      max-height: 500px;
-    }
-
-    /* Subject Cards Grid */
-    .res-subject-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 12px;
-    }
-
-    .res-subject-card {
-      background: var(--res-surface-secondary);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-sm);
-      padding: 16px;
-      transition: var(--res-transition);
-      cursor: pointer;
-    }
-
-    .res-subject-card:hover {
-      border-color: var(--res-primary);
-      box-shadow: var(--res-shadow-sm);
-    }
-
-    .res-subject-card.complete {
-      border-color: var(--res-success);
-      background: var(--res-success-soft);
-    }
-
-    .res-subject-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 12px;
-    }
-
-    .res-subject-name {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0;
-    }
-
-    .res-subject-code {
-      font-size: 0.75rem;
-      color: var(--res-text-muted);
-      margin-top: 2px;
-    }
-
-    .res-subject-badge {
-      padding: 3px 8px;
-      border-radius: 12px;
-      font-size: 0.7rem;
-      font-weight: 600;
-    }
-
-    .res-subject-badge.complete {
-      background: var(--res-success-soft);
-      color: var(--res-success);
-    }
-
-    .res-subject-badge.partial {
-      background: var(--res-warning-soft);
-      color: var(--res-warning);
-    }
-
-    .res-subject-badge.pending {
-      background: var(--res-danger-soft);
-      color: var(--res-danger);
-    }
-
-    .res-progress-bar {
-      height: 6px;
-      background: var(--res-border);
-      border-radius: 3px;
-      overflow: hidden;
-      margin-bottom: 8px;
-    }
-
-    .res-progress-fill {
-      height: 100%;
-      border-radius: 3px;
-      transition: width 0.3s ease;
-    }
-
-    .res-progress-fill.complete {
-      background: var(--res-success);
-    }
-
-    .res-progress-fill.partial {
-      background: var(--res-warning);
-    }
-
-    .res-progress-fill.pending {
-      background: var(--res-danger);
-    }
-
-    .res-subject-stats {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.75rem;
-      color: var(--res-text-muted);
-    }
-
-    .res-subject-action {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--res-border);
-    }
-
-    .res-click-hint {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.75rem;
-      color: var(--res-primary);
-      font-weight: 500;
-    }
-
-    .res-subject-card:hover .res-click-hint {
-      color: var(--res-primary-light);
-    }
-
-    /* Empty State */
-    .res-empty-state {
-      text-align: center;
-      padding: 48px 24px;
-      color: var(--res-text-muted);
-    }
-
-    .res-empty-state i {
-      font-size: 3rem;
-      margin-bottom: 12px;
-      opacity: 0.5;
-    }
-
-    .res-empty-state h4 {
-      font-size: 1rem;
-      color: var(--res-text-secondary);
-      margin: 0 0 8px 0;
-    }
-
-    .res-empty-state p {
-      font-size: 0.85rem;
-      margin: 0;
-    }
-
-    /* Toast */
-    .res-toast {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      padding: 14px 20px;
-      border-radius: var(--res-radius-sm);
-      color: white;
-      font-size: 0.875rem;
-      font-weight: 500;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      animation: slideInRight 0.3s ease;
-    }
-
-    .res-toast.success {
-      background: var(--res-success);
-    }
-
-    .res-toast.error {
-      background: var(--res-danger);
-    }
-
-    @keyframes slideInRight {
-      from {
-        transform: translateX(100%);
-        opacity: 0;
-      }
-      to {
-        transform: translateX(0);
-        opacity: 1;
-      }
-    }
-
-    /* ============================================
-   INFO CARD STYLES (Quick Start Guide)
-   ============================================ */
-    .res-info-card {
-      background: var(--res-surface);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-lg);
-      margin-bottom: 24px;
-      overflow: hidden;
-      box-shadow: var(--res-shadow-sm);
-    }
-
-    .res-info-card-header {
-      display: flex;
-      align-items: flex-start;
-      gap: 16px;
-      padding: 24px;
-      background: var(--res-primary-soft);
-      border-bottom: 1px solid var(--res-border);
-    }
-
-    .res-info-card-icon {
-      width: 56px;
-      height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--res-surface);
-      border: 1px solid var(--res-primary);
-      border-radius: var(--res-radius-sm);
-      color: var(--res-primary);
-      font-size: 1.5rem;
-      flex-shrink: 0;
-    }
-
-    .res-info-card-content {
-      flex: 1;
-    }
-
-    .res-info-card-title {
-      font-size: 1.1rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0 0 6px 0;
-    }
-
-    .res-info-card-subtitle {
-      font-size: 0.9rem;
-      color: var(--res-text-secondary);
-      margin: 0;
-      max-width: 800px;
-    }
-
-    .res-info-card-steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-      padding: 24px;
-    }
-
-    @media (max-width: 991px) {
-      .res-info-card-steps {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 575px) {
-      .res-info-card-steps {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .res-info-step {
-      display: flex;
-      gap: 16px;
-      align-items: flex-start;
-    }
-
-    .res-step-number {
-      width: 36px;
-      height: 36px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--res-primary);
-      color: white;
-      border-radius: 50%;
-      font-size: 0.9rem;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    .res-step-content h6 {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: var(--res-text-primary);
-      margin: 0 0 6px 0;
-    }
-
-    .res-step-content p {
-      font-size: 0.85rem;
-      color: var(--res-text-muted);
-      margin: 0;
-      line-height: 1.5;
-    }
-
-    .res-info-card-footer {
-      padding: 20px 24px;
-      border-top: 1px solid var(--res-border);
-      background: var(--res-surface-secondary);
-      display: flex;
-      gap: 12px;
-    }
-
-    .res-btn-outline-primary {
-      color: var(--res-primary);
-      background: transparent;
-      border: 1px solid var(--res-primary);
-    }
-
-    .res-btn-outline-primary:hover {
-      background: var(--res-primary-soft);
-      color: var(--res-primary);
-    }
-
-    .res-btn-outline-secondary {
-      color: var(--res-text-secondary);
-      background: transparent;
-      border: 1px solid var(--res-border);
-    }
-
-    .res-btn-outline-secondary:hover {
-      background: var(--res-surface-tertiary);
-      color: var(--res-text-primary);
-    }
-
-    .res-btn-sm {
-      padding: 8px 16px;
-      font-size: 0.8rem;
-    }
-
-    /* Help Card (Collapsible) */
-    .res-help-card {
-      background: var(--res-surface-secondary);
-      border: 1px solid var(--res-border);
-      border-radius: var(--res-radius-md);
-      margin-bottom: 24px;
-      overflow: hidden;
-    }
-
-    .res-help-card-body {
-      padding: 20px 24px;
-    }
-
-    .res-help-list {
-      margin: 0;
-      padding-left: 20px;
-      list-style: none;
-    }
-
-    .res-help-list li {
-      position: relative;
-      padding-left: 24px;
-      margin-bottom: 12px;
-      font-size: 0.9rem;
-      color: var(--res-text-secondary);
-      line-height: 1.5;
-    }
-
-    .res-help-list li:last-child {
-      margin-bottom: 0;
-    }
-
-    .res-help-list li:before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 8px;
-      width: 8px;
-      height: 8px;
-      background: var(--res-primary);
-      border-radius: 50%;
-    }
-
-    .res-help-list strong {
-      color: var(--res-text-primary);
-      font-weight: 600;
-    }
-
-    /* Kit bridge: inside the SP kit the --res-* names follow the --tk-* tokens,
-       so this page matches the rest of the app in light and dark mode. */
-    .sp-page, .sp-dialog {
-      --res-border: var(--tk-border);
-      --res-border-light: var(--tk-border);
-      --res-danger: var(--tk-bad);
-      --res-danger-soft: var(--tk-bad-soft);
-      --res-primary: var(--tk-primary);
-      --res-primary-glow: var(--tk-primary-soft);
-      --res-primary-light: var(--tk-primary-strong);
-      --res-primary-soft: var(--tk-primary-soft);
-      --res-radius-md: var(--tk-radius);
-      --res-success: var(--tk-ok);
-      --res-success-soft: var(--tk-ok-soft);
-      --res-surface: var(--tk-surface);
-      --res-surface-secondary: var(--tk-surface-2);
-      --res-surface-tertiary: var(--tk-surface-2);
-      --res-text-muted: var(--tk-ink-3);
-      --res-text-primary: var(--tk-ink);
-      --res-text-secondary: var(--tk-ink-2);
-      --res-warning: var(--tk-warn);
-      --res-warning-soft: var(--tk-warn-soft);
-    }
-    body[data-theme="dark"] .sp-page, body[data-theme="dark"] .sp-dialog {
-      --res-info: #93c5fd;
-      --res-info-soft: rgba(59, 130, 246, .14);
-      --res-orange: #fdba74;
-      --res-orange-soft: rgba(249, 115, 22, .14);
-      --res-purple: #c4b5fd;
-      --res-purple-soft: rgba(139, 92, 246, .14);
-      --res-shadow-focus: 0 4px 12px rgba(0, 0, 0, .3);
-      --res-shadow-lg: 0 4px 12px rgba(0, 0, 0, .3);
-      --res-shadow-md: 0 4px 12px rgba(0, 0, 0, .3);
-      --res-shadow-sm: none;
-    }
-    .sp-page.res-hub { max-width: none; }
-    @media (max-width: 767.98px) {
-      .res-hub .sp-head-actions > .sp-button { width: auto; flex: 1 1 auto; }
-    }
-
-  </style>
-@endsection
+@section('title', 'Results - Academics')
 
 @section('content')
-<div class="sp-page res-hub">
-  <div class="container-xxl flex-grow-1 container-p-y">
+<style>
+  .rb-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
+  .rb-bar .sp-ctl { min-width: 200px; }
+  .rb-bar label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
+  .rb-exams { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .rb-exams::-webkit-scrollbar { display: none; }
+  .rb-exams .t { font-size: .75rem; color: var(--tk-ink-3); font-weight: 500; }
+  .rb-exams .sp-seg a { white-space: nowrap; }
+  @media (max-width: 767.98px) {
+    .rb-bar form, .rb-bar .sp-ctl, .rb-exams { width: 100%; flex: 1 1 100%; }
+    .rb-board .cls { min-width: 104px; padding: .45rem .6rem; }
+  }
 
-    <!-- Breadcrumb -->
-    
+  .rb-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; font-size: .8125rem; color: var(--tk-ink-2); margin: -.25rem 0 1rem; }
+  .rb-meta i { color: var(--tk-ink-3); margin-right: .2rem; }
 
-  <x-sp.page-header eyebrow="Academics" title="Results Hub" lede="Enter marks, view summaries and generate report cards">
+  .rb-stat-bar { height: 6px; border-radius: 999px; background: var(--tk-surface-2); overflow: hidden; margin-top: .45rem; }
+  .rb-stat-bar span { display: block; height: 100%; background: var(--tk-ok); border-radius: 999px; }
+
+  /* The board needs the width: the side column sits beside it only on wide screens. */
+  .rb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1rem; align-items: start; }
+  @media (max-width: 1599.98px) {
+    .rb-grid { grid-template-columns: 1fr; }
+    .rb-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    .rb-side .rb-more { margin-top: 0; }
+    .rb-side .rb-help { grid-column: 1 / -1; margin-top: 0; }
+  }
+  @media (max-width: 767.98px) { .rb-side { grid-template-columns: 1fr; } }
+
+  /* The board */
+  .rb-wrap { overflow: auto; max-height: 72vh; }
+  .rb-board { border-collapse: separate; border-spacing: 0; font-size: .8125rem; min-width: 100%; }
+  .rb-board th, .rb-board td { padding: .35rem; border-bottom: 1px solid var(--tk-border); text-align: center; white-space: nowrap; }
+  .rb-board thead th { position: sticky; top: 0; z-index: 2; background: var(--tk-surface-2); font-size: .6875rem; font-weight: 700; letter-spacing: .03em; color: var(--tk-ink-3); padding: .55rem .35rem; }
+  .rb-board .cls { position: sticky; left: 0; z-index: 1; background: var(--tk-surface); text-align: left; padding: .5rem .9rem; min-width: 150px; border-right: 1px solid var(--tk-border); }
+  .rb-board thead .cls { z-index: 3; background: var(--tk-surface-2); }
+  .rb-board .cls strong { display: block; font-weight: 700; color: var(--tk-ink); font-size: .875rem; }
+  .rb-board .cls span { font-size: .75rem; color: var(--tk-ink-3); }
+  .rb-board tbody tr:last-child td, .rb-board tbody tr:last-child th { border-bottom: 0; }
+  .rb-board tr.is-focus .cls { box-shadow: inset 3px 0 0 var(--tk-primary); }
+
+  .rb-cell { display: grid; place-items: center; width: 56px; height: 38px; border-radius: 8px; font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; border: 1px solid var(--tk-border); color: var(--tk-ink-2); background: var(--tk-surface); transition: transform 140ms cubic-bezier(.23, 1, .32, 1), border-color 140ms ease; position: relative; overflow: hidden; }
+  .rb-cell:hover { border-color: var(--tk-primary); color: var(--tk-ink); }
+  .rb-cell:active { transform: scale(.96); }
+  .rb-cell:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+  .rb-cell .fill { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--tk-warn); }
+  .rb-cell.part { background: var(--tk-warn-soft); color: var(--tk-warn); border-color: transparent; }
+  .rb-cell.done { background: var(--tk-ok-soft); color: var(--tk-ok); border-color: transparent; }
+  .rb-cell.none { color: var(--tk-ink-3); border-style: dashed; }
+  .rb-cell.na { border: 0; background: none; color: var(--tk-ink-3); cursor: default; }
+  .rb-cell b { font-weight: 700; }
+
+  .rb-pct { min-width: 96px; text-align: right !important; padding-right: .9rem !important; }
+  .rb-pct strong { display: block; font-size: .875rem; color: var(--tk-ink); font-variant-numeric: tabular-nums; }
+  .rb-pct span { font-size: .6875rem; color: var(--tk-ink-3); }
+  .rb-acts { text-align: left !important; padding-right: .9rem !important; }
+  .rb-acts a { font-size: .75rem; font-weight: 600; color: var(--tk-primary); text-decoration: none; margin-right: .6rem; }
+  .rb-acts a:hover { text-decoration: underline; }
+
+  .rb-legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: .7rem 1rem; border-top: 1px solid var(--tk-border); font-size: .75rem; color: var(--tk-ink-3); }
+  .rb-legend span { display: inline-flex; align-items: center; gap: .35rem; }
+  .rb-legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid var(--tk-border); }
+  .rb-legend .k-done { background: var(--tk-ok-soft); border-color: transparent; }
+  .rb-legend .k-part { background: var(--tk-warn-soft); border-color: transparent; }
+  .rb-legend .k-none { border-style: dashed; }
+
+  /* To do */
+  .rb-todo { list-style: none; margin: 0; padding: 0; }
+  .rb-todo li { padding: .75rem 1rem; border-bottom: 1px solid var(--tk-border); }
+  .rb-todo li:last-child { border-bottom: 0; }
+  .rb-todo .top { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+  .rb-todo strong { color: var(--tk-ink); font-weight: 700; }
+  .rb-todo .left { font-size: .75rem; color: var(--tk-warn); font-weight: 600; white-space: nowrap; }
+  .rb-todo p { margin: .2rem 0 .4rem; font-size: .8125rem; color: var(--tk-ink-2); }
+  .rb-todo a { font-size: .8125rem; font-weight: 600; color: var(--tk-primary); text-decoration: none; }
+  .rb-todo a:hover { text-decoration: underline; }
+  .rb-alldone { padding: 1rem; font-size: .875rem; color: var(--tk-ink-2); }
+  .rb-alldone strong { display: block; color: var(--tk-ok); margin-bottom: .25rem; }
+
+  .rb-more { margin-top: 1rem; }
+  .rb-more ul { list-style: none; margin: 0; padding: 0; }
+  .rb-more li a { display: flex; gap: .65rem; align-items: flex-start; padding: .7rem 1rem; border-bottom: 1px solid var(--tk-border); text-decoration: none; color: var(--tk-ink); }
+  .rb-more li:last-child a { border-bottom: 0; }
+  .rb-more li a:hover { background: var(--tk-surface-2); }
+  .rb-more i { font-size: 1.1rem; color: var(--tk-primary); margin-top: .1rem; }
+  .rb-more b { display: block; font-size: .8125rem; font-weight: 600; }
+  .rb-more span { font-size: .75rem; color: var(--tk-ink-3); }
+
+  .rb-help { margin-top: 1rem; font-size: .8125rem; color: var(--tk-ink-2); }
+  .rb-help summary { cursor: pointer; font-weight: 600; color: var(--tk-ink-2); }
+  .rb-help ol { margin: .5rem 0 0; padding-left: 1.2rem; }
+  .rb-help li { margin-bottom: .25rem; }
+</style>
+
+@php
+  $termLabel = fn($t) => trim($t->type . ' ' . $t->academic_year);
+  $typeLabel = fn($e) => \App\Models\Exam::TYPES[$e->type] ?? \Illuminate\Support\Str::headline((string) $e->type);
+  $statusPill = ['draft' => 'off', 'scheduled' => 'off', 'ongoing' => 'warn', 'in_progress' => 'warn', 'marking' => 'warn', 'completed' => 'on', 'published' => 'on', 'results_released' => 'on'];
+  $entry = fn($classId, $subjectId) => route('results.marks-entry', ['exam_id' => $exam->id, 'class_id' => $classId, 'subject_id' => $subjectId]);
+  $pct = $board && $board['expected'] ? (int) floor($board['entered'] / $board['expected'] * 100) : 0;
+  $pctText = $pct === 0 && $board && $board['entered'] > 0 ? 'Under 1%' : $pct . '%';
+  $names = $board ? $board['subjects']->keyBy('id') : collect();
+  $hasOLevel = $board && collect($board['classes'])->contains(fn($r) => $r['class']->level >= 11 && $r['class']->level <= 14);
+  $hasUce = $board && collect($board['classes'])->contains(fn($r) => in_array((int) $r['class']->level, [13, 14], true));
+  $classesDone = $board ? collect($board['classes'])->filter(fn($r) => $r['expected'] > 0 && $r['entered'] >= $r['expected'])->count() : 0;
+@endphp
+
+<div class="sp-page">
+  <x-sp.page-header eyebrow="Academics" title="Results"
+    lede="How far marks entry has got in every class and subject. Pick a square to enter or check its marks.">
     <x-slot:actions>
-        <a href="{{ route('topic-scores.index') }}" class="sp-button sp-quiet">
-        <i class='bx bx-list-check'></i>
-        Topic scores (O-level)
-        </a>
-        <a href="{{ route('projects.index') }}" class="sp-button sp-quiet">
-        <i class='bx bx-bulb'></i>
-        Projects (S3–S4)
-        </a>
-        <a href="{{ route('uneb-ca.index') }}" class="sp-button sp-quiet">
-        <i class='bx bx-upload'></i>
-        UNEB CA
-        </a>
-        <a href="{{ route('exams.index') }}" class="sp-button sp-quiet">
-        <i class='bx bx-calendar'></i>
-        Manage Exams
-        </a>
+      @can('view exams')
+        <a href="{{ route('exams.index') }}" class="sp-button sp-quiet"><i class="bx bx-calendar" aria-hidden="true"></i> Manage exams</a>
+      @endcan
     </x-slot:actions>
   </x-sp.page-header>
 
-    <!-- ============================================
-   QUICK START INFO CARD (Redesigned to match Results Hub)
-   ============================================ -->
-    <div class="res-info-card">
-      <div class="res-info-card-header">
-        <div class="res-info-card-icon">
-          <i class='bx bx-info-circle'></i>
-        </div>
-        <div class="res-info-card-content">
-          <h4 class="res-info-card-title">How to Enter Marks or Check Subject Status</h4>
-          <p class="res-info-card-subtitle">
-            Follow these simple steps to start entering marks, view progress, or generate summaries:
-          </p>
-        </div>
-      </div>
+  @if (session('error'))
+    <div class="sp-note is-warn" role="alert" style="margin-bottom: 1rem;">{{ session('error') }}</div>
+  @endif
+  @if (session('success'))
+    <div class="sp-note" role="status" style="margin-bottom: 1rem;">{{ session('success') }}</div>
+  @endif
 
-      <div class="res-info-card-steps">
-        <div class="res-info-step">
-          <div class="res-step-number">1</div>
-          <div class="res-step-content">
-            <h6>Select Exam Session</h6>
-            <p>Choose the exam/term you want to work on from the dropdown.</p>
-          </div>
+  @if ($terms->isEmpty())
+    <x-sp.empty icon="bx-calendar-x" title="No terms yet" text="Results are entered per term. Set up the school's terms first." />
+  @else
+    <div class="rb-bar">
+      <form method="GET" action="{{ route('results.index') }}">
+        <label for="rbTerm">Term</label>
+        <select id="rbTerm" name="term" class="sp-ctl form-select" onchange="this.form.submit()">
+          @foreach ($terms as $t)
+            <option value="{{ $t->id }}" @selected($term && $term->id === $t->id)>{{ $termLabel($t) }}{{ $t->is_current ? ' (current)' : '' }}</option>
+          @endforeach
+        </select>
+      </form>
+      @if ($exams->isNotEmpty())
+        <div class="rb-exams">
+          <nav class="sp-seg" aria-label="Pick an exam">
+            @foreach ($exams as $e)
+              <a href="{{ route('results.index', ['term' => $term->id, 'exam' => $e->id]) }}" @if ($exam && $exam->id === $e->id) aria-current="page" @endif>
+                {{ $e->name }} <span class="t">{{ $typeLabel($e) }}</span>
+              </a>
+            @endforeach
+          </nav>
         </div>
-
-        <div class="res-info-step">
-          <div class="res-step-number">2</div>
-          <div class="res-step-content">
-            <h6>Pick a Class</h6>
-            <p>Select the class/stream. Only classes available for this exam will appear.</p>
-          </div>
-        </div>
-
-        <div class="res-info-step">
-          <div class="res-step-number">3</div>
-          <div class="res-step-content">
-            <h6>Work on Subjects</h6>
-            <p>Click any subject card to enter/edit marks. Completed subjects show green progress bars.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="res-info-card-footer">
-        <button class="sp-button sp-quiet sp-sm" data-bs-toggle="collapse"
-                data-bs-target="#moreHelp">
-          <i class='bx bx-help-circle'></i> More Help
-        </button>
-      </div>
+      @endif
     </div>
 
-    <!-- Collapsible Additional Help -->
-    <div class="collapse" id="moreHelp">
-      <div class="res-help-card">
-        <div class="res-help-card-body">
-          <ul class="res-help-list">
-            <li>Marks can only be entered for subjects assigned to the selected exam and class.</li>
-            <li>After saving marks, progress % and statistics update automatically.</li>
-            <li>Use the "Class Summary" button to see overall performance once marks are entered.</li>
-            <li>Need to create a new exam? Go to <strong>Manage Exams</strong> first.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <!-- Stats Bar -->
-    <div class="res-stats-bar">
-      <div class="res-stat-card">
-        <div class="res-stat-icon total">
-          <i class='bx bx-calendar-check'></i>
-        </div>
-        <div class="res-stat-content">
-          <div class="res-stat-value">{{ $exams->count() }}</div>
-          <div class="res-stat-label">Active Exams</div>
-        </div>
-      </div>
-
-      <div class="res-stat-card">
-        <div class="res-stat-icon pending">
-          <i class='bx bx-time-five'></i>
-        </div>
-        <div class="res-stat-content">
-          <div class="res-stat-value">{{ $exams->where('status', 'marking')->count() }}</div>
-          <div class="res-stat-label">Awaiting Marks</div>
-        </div>
+    @if (!$exam)
+      <x-sp.empty icon="bx-calendar-plus" :title="'No exams in ' . $termLabel($term)" text="Create an exam for this term, choose its classes and subjects, and its marks board appears here.">
+        @php $other = $terms->first(fn($t) => $t->id !== $term->id && $t->start_date <= $term->start_date); @endphp
+        @if ($other)
+          <a href="{{ route('results.index', ['term' => $other->id]) }}" class="sp-button sp-quiet">See {{ $termLabel($other) }}</a>
+        @endif
+        @can('view exams')
+          <a href="{{ route('exams.index') }}" class="sp-button sp-go">Go to exams</a>
+        @endcan
+      </x-sp.empty>
+    @elseif (empty($board['classes']) || $board['subjects']->isEmpty())
+      <x-sp.empty icon="bx-grid-alt" :title="$exam->name . ' has no ' . (empty($board['classes']) ? 'classes' : 'subjects') . ' yet'" text="Add the classes and subjects that sit this exam, then come back to enter marks.">
+        @can('view exams')
+          <a href="{{ route('exams.index') }}" class="sp-button sp-go">Open exams</a>
+        @endcan
+      </x-sp.empty>
+    @else
+      <div class="rb-meta">
+        <span class="sp-pill {{ $statusPill[$exam->status] ?? 'off' }}">{{ \Illuminate\Support\Str::headline((string) $exam->status) }}</span>
+        @if ($exam->start_date)
+          <span><i class="bx bx-calendar" aria-hidden="true"></i>{{ $exam->start_date->format('j M') }}{{ $exam->end_date && !$exam->end_date->isSameDay($exam->start_date) ? ' – ' . $exam->end_date->format('j M Y') : ' ' . $exam->start_date->format('Y') }}</span>
+        @endif
+        <span><i class="bx bx-target-lock" aria-hidden="true"></i>Marked out of {{ rtrim(rtrim(number_format((float) $exam->max_score, 1), '0'), '.') }}</span>
+        @if ($exam->code)<span>{{ $exam->code }}</span>@endif
       </div>
 
-      <div class="res-stat-card">
-        <div class="res-stat-icon complete">
-          <i class='bx bx-check-circle'></i>
-        </div>
-        <div class="res-stat-content">
-          <div class="res-stat-value">{{ $exams->where('status', 'completed')->count() }}</div>
-          <div class="res-stat-label">Completed</div>
-        </div>
-      </div>
+      <section class="sp-stats" aria-label="Summary">
+        <x-sp.stat :value="$pctText" label="Marks entered">
+          <div class="rb-stat-bar" aria-hidden="true"><span style="width: {{ $pct }}%"></span></div>
+        </x-sp.stat>
+        <x-sp.stat :value="number_format($board['entered']) . ' / ' . number_format($board['expected'])" label="Learner marks in" />
+        <x-sp.stat :value="$classesDone . ' / ' . count($board['classes'])" label="Classes complete" />
+        <x-sp.stat :value="$board['untouched']" label="Class subjects not started" />
+      </section>
 
-      <div class="res-stat-card">
-        <div class="res-stat-icon published">
-          <i class='bx bx-broadcast'></i>
-        </div>
-        <div class="res-stat-content">
-          <div class="res-stat-value">{{ $exams->where('status', 'results_released')->count() }}</div>
-          <div class="res-stat-label">Published</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Main Container -->
-    <div class="res-main-container">
-      <!-- Left: Selection Panel -->
-      <div class="res-selection-panel">
-        <div class="res-panel-header">
-          <h3 class="res-panel-title">
-            <i class='bx bx-filter-alt'></i>
-            Select Exam & Class
-          </h3>
-        </div>
-        <div class="res-panel-body">
-          <div class="res-form-group">
-            <label>Exam Session</label>
-            <select id="examSelect" class="res-form-control" onchange="onExamChange()">
-              <option value="">-- Select Exam --</option>
-              @foreach($exams as $exam)
-                <option value="{{ $exam->id }}"
-                        data-classes="{{ json_encode($exam->classes->pluck('id')) }}"
-                  {{ $selectedExamId == $exam->id ? 'selected' : '' }}>
-                  {{ $exam->name }} ({{ $exam->type_label }})
-                </option>
-              @endforeach
-            </select>
+      <div class="rb-grid">
+        <x-sp.box :title="'Marks board · ' . $exam->name" id="rbBoardH">
+          <div class="rb-wrap" tabindex="0" aria-label="Marks entered per class and subject">
+            <table class="rb-board">
+              <thead>
+                <tr>
+                  <th scope="col" class="cls">Class</th>
+                  @foreach ($board['subjects'] as $s)
+                    <th scope="col" title="{{ $s->name }}"><abbr title="{{ $s->name }}" style="text-decoration: none;">{{ $s->code ?: \Illuminate\Support\Str::limit($s->name, 4, '') }}</abbr></th>
+                  @endforeach
+                  <th scope="col" class="rb-pct">Entered</th>
+                  <th scope="col" class="rb-acts"><span class="visually-hidden">Class pages</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach ($board['classes'] as $r)
+                  @php $c = $r['class']; @endphp
+                  <tr id="class-{{ $c->id }}" @class(['is-focus' => $focusClass === $c->id])>
+                    <th scope="row" class="cls">
+                      <strong>{{ $c->display_name }}</strong>
+                      <span>{{ $r['learners'] }} {{ \Illuminate\Support\Str::plural('learner', $r['learners']) }}</span>
+                    </th>
+                    @foreach ($board['subjects'] as $s)
+                      @php $cell = $r['cells'][$s->id] ?? null; @endphp
+                      <td>
+                        @if (!$cell)
+                          <span class="rb-cell na" title="No learner in {{ $c->display_name }} takes {{ $s->name }}">·</span>
+                        @else
+                          <a class="rb-cell {{ $cell['state'] }}" href="{{ $entry($c->id, $s->id) }}"
+                            aria-label="{{ $c->display_name }}, {{ $s->name }}: {{ $cell['have'] }} of {{ $cell['take'] }} marks entered"
+                            title="{{ $s->name }}: {{ $cell['have'] }} of {{ $cell['take'] }}">
+                            @if ($cell['state'] === 'done')
+                              <i class="bx bx-check" aria-hidden="true" style="font-size: 1.1rem;"></i>
+                            @elseif ($cell['state'] === 'part')
+                              <span><b>{{ $cell['have'] }}</b>/{{ $cell['take'] }}</span>
+                              <span class="fill" style="width: {{ (int) floor($cell['have'] / $cell['take'] * 100) }}%"></span>
+                            @else
+                              0/{{ $cell['take'] }}
+                            @endif
+                          </a>
+                        @endif
+                      </td>
+                    @endforeach
+                    <td class="rb-pct">
+                      <strong>{{ $r['pct'] === null ? '—' : ($r['pct'] === 0 && $r['started'] ? '<1%' : $r['pct'] . '%') }}</strong>
+                      <span>{{ $r['done'] }} of {{ $r['subjects'] }} done</span>
+                    </td>
+                    <td class="rb-acts">
+                      <a href="{{ route('results.class-summary', ['exam_id' => $exam->id, 'class_id' => $c->id]) }}">Summary</a>
+                      @can('view report cards')
+                        <a href="{{ route('report-cards.index', ['term' => $term->id, 'class' => $c->id]) }}">Report cards</a>
+                      @endcan
+                    </td>
+                  </tr>
+                @endforeach
+              </tbody>
+            </table>
           </div>
-
-          <div class="res-form-group">
-            <label>Class</label>
-            <select id="classSelect" class="res-form-control" onchange="onClassChange()" disabled>
-              <option value="">-- Select Class --</option>
-              @foreach($classes as $class)
-                <option value="{{ $class->id }}" {{ $selectedClassId == $class->id ? 'selected' : '' }}>
-                  {{ $class->name_level }}
-                </option>
-              @endforeach
-            </select>
+          <div class="rb-legend" aria-hidden="true">
+            <span><i class="k-done"></i>All marks in</span>
+            <span><i class="k-part"></i>Some marks in</span>
+            <span><i class="k-none"></i>Not started</span>
+            <span>· No learner takes the subject</span>
           </div>
+        </x-sp.box>
 
-          <!-- Action Buttons -->
-          <div class="res-panel-actions" id="panelActions"
-               style="display: none; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--res-border);">
-            <button class="sp-button sp-quiet" style="width: 100%; margin-bottom: 8px;"
-                    onclick="viewClassSummary()">
-              <i class='bx bx-table'></i>
-              View Class Summary
-            </button>
-          </div>
+        <div class="rb-side">
+          <x-sp.box title="Still to do" id="rbTodoH">
+            @if (empty($todo))
+              <div class="rb-alldone">
+                <strong>Every mark is in.</strong>
+                All {{ count($board['classes']) }} classes are complete for {{ $exam->name }}. Check each class summary, then print the report cards.
+              </div>
+            @else
+              <ul class="rb-todo">
+                @foreach (array_slice($todo, 0, 8) as $t)
+                  <li>
+                    <div class="top">
+                      <strong>{{ $t['class']->display_name }}</strong>
+                      <span class="left">{{ number_format($t['left']) }} {{ \Illuminate\Support\Str::plural('mark', $t['left']) }} to go</span>
+                    </div>
+                    <p>
+                      @if ($t['none'])
+                        {{ $t['none'] }} {{ \Illuminate\Support\Str::plural('subject', $t['none']) }} not started.
+                      @endif
+                      @if ($t['part'])
+                        Part done: {{ implode(', ', array_slice($t['part'], 0, 3)) }}{{ count($t['part']) > 3 ? ' and ' . (count($t['part']) - 3) . ' more' : '' }}.
+                      @endif
+                    </p>
+                    @if ($t['next_subject'])
+                      <a href="{{ $entry($t['class']->id, $t['next_subject']) }}">Enter {{ $names[$t['next_subject']]->name ?? 'marks' }} →</a>
+                    @endif
+                  </li>
+                @endforeach
+              </ul>
+              @if (count($todo) > 8)
+                <p class="sp-hint" style="padding: 0 1rem .75rem;">And {{ count($todo) - 8 }} more classes on the board.</p>
+              @endif
+            @endif
+          </x-sp.box>
+
+          @if ($hasOLevel)
+            <x-sp.box title="Also this term (O-level)" id="rbMoreH" class="rb-more">
+              <ul>
+                <li><a href="{{ route('topic-scores.index', ['term' => $term->id]) }}"><i class="bx bx-list-check" aria-hidden="true"></i><div><b>Topic scores</b><span>Each activity of integration, scored 1–3 per learner.</span></div></a></li>
+                @if ($hasUce)
+                  <li><a href="{{ route('projects.index', ['term' => $term->id]) }}"><i class="bx bx-bulb" aria-hidden="true"></i><div><b>Projects (S3–S4)</b><span>The project score that counts towards UCE.</span></div></a></li>
+                  <li><a href="{{ route('uneb-ca.index') }}"><i class="bx bx-upload" aria-hidden="true"></i><div><b>UNEB CA</b><span>The continuous assessment file to send to UNEB.</span></div></a></li>
+                @endif
+              </ul>
+            </x-sp.box>
+          @endif
+
+          <details class="rb-help">
+            <summary>How marks entry works</summary>
+            <ol>
+              <li>An exam lists the classes and subjects that sit it. Each square is one subject in one class.</li>
+              <li>Pick a square to open that subject's mark sheet. Marks save as you type.</li>
+              <li>A square counts only the learners who take that subject, so electives aren't held back by learners who dropped them.</li>
+              <li>When a class is complete, check its summary, then print its report cards.</li>
+            </ol>
+          </details>
         </div>
       </div>
-
-      <!-- Right: Subjects Status Panel -->
-      <div class="res-status-panel">
-        <div class="res-status-header">
-          <h3 class="res-status-title">Subjects Entry Status</h3>
-          <span class="res-status-meta" id="statusMeta"></span>
-        </div>
-        <div class="res-status-body" id="statusContainer">
-          <div class="res-empty-state">
-            <i class='bx bx-select-multiple'></i>
-            <h4>Select Exam & Class</h4>
-            <p>Choose an exam session and class to see subject entry status</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </div>
+    @endif
+  @endif
 </div>
-@endsection
 
-@section('page-script')
-  <script>
-    const allClasses = @json($classes);
-    let currentExamId = '{{ $selectedExamId }}';
-    let currentClassId = '{{ $selectedClassId }}';
-
-    document.addEventListener('DOMContentLoaded', function() {
-      if (currentExamId) {
-        document.getElementById('classSelect').disabled = false;
-        filterClassesByExam(currentExamId);
-
-        if (currentClassId) {
-          loadEntryStatus();
-        }
-      }
-    });
-
-    function onExamChange() {
-      const examSelect = document.getElementById('examSelect');
-      const classSelect = document.getElementById('classSelect');
-      currentExamId = examSelect.value;
-
-      if (!currentExamId) {
-        classSelect.disabled = true;
-        classSelect.value = '';
-        currentClassId = '';
-        showEmptyState();
-        return;
-      }
-
-      classSelect.disabled = false;
-      filterClassesByExam(currentExamId);
-      classSelect.value = '';
-      currentClassId = '';
-      showEmptyState();
-    }
-
-    function filterClassesByExam(examId) {
-      const examSelect = document.getElementById('examSelect');
-      const classSelect = document.getElementById('classSelect');
-      const selectedOption = examSelect.options[examSelect.selectedIndex];
-
-      if (!selectedOption || !selectedOption.dataset.classes) return;
-
-      const allowedClassIds = JSON.parse(selectedOption.dataset.classes);
-
-      Array.from(classSelect.options).forEach(option => {
-        if (option.value === '') return;
-        option.style.display = allowedClassIds.includes(parseInt(option.value)) ? '' : 'none';
-      });
-    }
-
-    function onClassChange() {
-      const classSelect = document.getElementById('classSelect');
-      currentClassId = classSelect.value;
-
-      if (!currentClassId) {
-        showEmptyState();
-        return;
-      }
-
-      loadEntryStatus();
-    }
-
-    function showEmptyState() {
-      document.getElementById('statusMeta').textContent = '';
-      document.getElementById('statusContainer').innerHTML = `
-      <div class="res-empty-state">
-        <i class='bx bx-select-multiple'></i>
-        <h4>Select Exam & Class</h4>
-        <p>Choose an exam session and class to see subject entry status</p>
-      </div>
-    `;
-      // Hide action buttons
-      document.getElementById('panelActions').style.display = 'none';
-    }
-
-    async function loadEntryStatus() {
-      if (!currentExamId || !currentClassId) return;
-
-      document.getElementById('statusContainer').innerHTML = `
-      <div class="res-empty-state">
-        <i class='bx bx-loader-alt bx-spin'></i>
-        <p>Loading subjects...</p>
-      </div>
-    `;
-
-      try {
-        const response = await fetch(`/results/api/entry-status?exam_id=${currentExamId}&class_id=${currentClassId}`);
-        const data = await response.json();
-
-        if (data.success) {
-          renderEntryStatus(data.status);
-        } else {
-          showEmptyState();
-        }
-      } catch (error) {
-        console.error('Error:', error);
-        showEmptyState();
-      }
-    }
-
-    function renderEntryStatus(subjects) {
-      if (!subjects || subjects.length === 0) {
-        document.getElementById('statusMeta').textContent = '';
-        document.getElementById('statusContainer').innerHTML = `
-        <div class="res-empty-state">
-          <i class='bx bx-book-open'></i>
-          <h4>No Subjects Found</h4>
-          <p>This exam doesn't have any subjects assigned</p>
-        </div>
-      `;
-        document.getElementById('panelActions').style.display = 'none';
-        return;
-      }
-
-      // Show action buttons
-      document.getElementById('panelActions').style.display = 'block';
-
-      const totalSubjects = subjects.length;
-      const completeSubjects = subjects.filter(s => s.percentage === 100).length;
-      document.getElementById('statusMeta').textContent = `${completeSubjects}/${totalSubjects} complete`;
-
-      let html = '<div class="res-subject-grid">';
-
-      subjects.forEach(subject => {
-        const percentage = subject.percentage;
-        let statusClass = 'pending';
-        let statusLabel = 'Not Started';
-
-        if (percentage === 100) {
-          statusClass = 'complete';
-          statusLabel = 'Complete';
-        } else if (percentage > 0) {
-          statusClass = 'partial';
-          statusLabel = `${percentage}%`;
-        }
-
-        html += `
-        <div class="res-subject-card ${statusClass === 'complete' ? 'complete' : ''}"
-             onclick="openMarksEntry(${subject.subject_id})"
-             title="Click to enter marks for ${subject.subject_name}">
-          <div class="res-subject-header">
-            <div>
-              <h4 class="res-subject-name">${subject.subject_name}</h4>
-              <span class="res-subject-code">${subject.subject_code || ''}</span>
-            </div>
-            <span class="res-subject-badge ${statusClass}">${statusLabel}</span>
-          </div>
-
-          <div class="res-progress-bar">
-            <div class="res-progress-fill ${statusClass}" style="width: ${percentage}%"></div>
-          </div>
-
-          <div class="res-subject-stats">
-            <span>${subject.entered}/${subject.total_students} entered</span>
-            <span>${subject.pending} pending</span>
-          </div>
-
-          <div class="res-subject-action">
-            <span class="res-click-hint"><i class='bx bx-right-arrow-alt'></i> Click to ${statusClass === 'complete' ? 'view/edit' : 'enter marks'}</span>
-          </div>
-        </div>
-      `;
-      });
-
-      html += '</div>';
-      document.getElementById('statusContainer').innerHTML = html;
-    }
-
-    function openMarksEntry(subjectId) {
-      if (!currentExamId || !currentClassId) {
-        return;
-      }
-      window.location.href = `/results/marks-entry?exam_id=${currentExamId}&class_id=${currentClassId}&subject_id=${subjectId}`;
-    }
-
-    function viewClassSummary() {
-      if (!currentExamId || !currentClassId) {
-        return;
-      }
-      window.location.href = `/results/class-summary?exam_id=${currentExamId}&class_id=${currentClassId}`;
-    }
-
-  </script>
+@if ($focusClass)
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var row = document.getElementById('class-{{ (int) $focusClass }}');
+    if (row) row.scrollIntoView({ block: 'center' });
+  });
+</script>
+@endif
 @endsection
