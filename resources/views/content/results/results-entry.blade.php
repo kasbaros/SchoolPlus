@@ -4,11 +4,23 @@
 
 @section('content')
 <style>
+  .ms-now { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 0 0 1rem; padding: .7rem 1rem; border-radius: 10px;
+    background: var(--tk-surface); border: 1px solid var(--tk-border); border-left: 4px solid var(--tk-primary); }
+  .ms-now.is-exam { border-left-color: var(--tk-warn); }
+  .ms-now > i { font-size: 1.3rem; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: 8px; background: var(--tk-primary-soft); color: var(--tk-primary); }
+  .ms-now.is-exam > i { background: var(--tk-warn-soft); color: var(--tk-warn); }
+  .ms-now .txt { flex: 1 1 220px; min-width: 0; }
+  .ms-now .k { display: block; font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tk-ink-3); }
+  .ms-now b { font-size: 1.125rem; color: var(--tk-ink); }
+  .ms-now .txt span:not(.k) { color: var(--tk-ink-2); font-size: .875rem; }
+  .ms-now .sp-seg a { white-space: nowrap; }
+  .ms-now .sp-seg a[aria-current="page"] { background: var(--tk-primary); color: #fff; }
+
   /* Segment control built from buttons (sp-seg styles links only) */
   .sp-seg button { display: inline-flex; align-items: center; height: 32px; padding: 0 .8rem; border: 0; border-radius: 7px; background: transparent;
     font-weight: 600; font-size: .8125rem; color: var(--tk-ink-2); transition: background-color 160ms ease, color 160ms ease; }
   .sp-seg button:hover { color: var(--tk-ink); }
-  .sp-seg button[aria-pressed="true"] { background: var(--tk-raised); color: var(--tk-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .sp-seg button[aria-pressed="true"] { background: var(--tk-primary); color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
   .sp-seg button:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
 
   .ms-switch { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-bottom: 1rem; }
@@ -120,11 +132,34 @@
     <x-slot:actions>
       <a href="{{ route('results.index', ['term' => $exam->term_id, 'exam' => $exam->id, 'class_id' => $class->id]) }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
       @if (count($marksData))
-        <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#msImport"><i class="bx bx-spreadsheet" aria-hidden="true"></i> Excel</button>
+        <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#msImport"><i class="bx bx-upload" aria-hidden="true"></i> Upload marks</button>
       @endif
       <button type="button" class="sp-button sp-go" id="saveAllBtn" onclick="saveAllMarks()" disabled><i class="bx bx-save" aria-hidden="true"></i> Save</button>
     </x-slot:actions>
   </x-sp.page-header>
+
+  @php
+    $part = $isOLevel ? \App\Services\exams\AssessmentRules::part($exam->type) : null;
+    $howMarked = function ($e) use ($fmt) {
+      $act = \App\Services\exams\AssessmentRules::isActivity($e->education_level, $e->type);
+      $sh = $e->education_level === 'o_level' ? \App\Services\exams\AssessmentRules::oLevelShare($e->type) : null;
+      return trim(($sh ? $fmt($sh) . '% · ' : '') . ($act ? 'scores 0.9–3' : 'out of ' . $fmt($e->max_score)));
+    };
+  @endphp
+  <div class="ms-now {{ $part === 'exam' ? 'is-exam' : '' }}">
+    <i class="bx {{ \App\Services\exams\AssessmentRules::icon($exam->type) }}" aria-hidden="true"></i>
+    <div class="txt">
+      <span class="k">Entering marks for</span>
+      <b>{{ $exam->name }}</b> <span>· {{ $exam->type_label }} · {{ $howMarked($exam) }}</span>
+    </div>
+    @if ($termExams->count() > 1)
+      <nav class="sp-seg" aria-label="Same subject in the term's other exams">
+        @foreach ($termExams as $e)
+          <a href="{{ route('results.marks-entry', ['exam_id' => $e->id, 'class_id' => $class->id, 'subject_id' => $subject->id]) }}" @if ($e->id === $exam->id) aria-current="page" @endif title="{{ $e->type_label }} · {{ $howMarked($e) }}">{{ $e->name }}</a>
+        @endforeach
+      </nav>
+    @endif
+  </div>
 
   @if ($siblings->count() > 1)
     <div class="ms-switch">
@@ -259,7 +294,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title fs-5" id="msImportH">Marks from Excel</h2>
+          <h2 class="modal-title" id="msImportH">Upload marks from a spreadsheet</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -321,6 +356,8 @@
     const paperCount = @json($papers);
     const inputMax = input => parseFloat(input.max) || maxScore;
     const isActivity = @json($isActivity);
+    const sheetFor = @json($className . ' · ' . $subject->name . ' · ' . $exam->name . ' (' . $exam->type_label . ') · ' . trim(($exam->term?->type ?? '') . ' ' . ($exam->term?->academic_year ?? '')));
+    const sheetHow = @json($isActivity ? 'Scores from 0.9 to 3.0. Fill the score column only; keep the other columns as they are.' : 'Marks out of ' . $fmt($max) . '. Fill the mark column(s) only; keep the other columns as they are.');
     const share = @json($showEighty ? (float) $share : null);
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const modifiedInputs = new Set();
@@ -627,8 +664,23 @@
       reader.onload = function (e) {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-          const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          const ws = wb.Sheets[wb.SheetNames[0]];
           out.hidden = false;
+          // A sheet downloaded for another class or exam is refused outright.
+          const props = wb.Custprops || {};
+          const wrong = (props.class_id && String(props.class_id) !== String(classId)) ? `class ${props.class_name || ''}`
+            : (props.exam_id && String(props.exam_id) !== String(examId)) ? `exam ${props.exam_name || ''}`
+            : (props.subject_id && String(props.subject_id) !== String(subjectId)) ? `subject ${props.subject_name || ''}` : null;
+          if (wrong) {
+            out.textContent = `This sheet was downloaded for ${wrong.trim()}, not this one (${sheetFor}). Download this page's sheet and use that.`;
+            out.style.color = 'var(--tk-bad)';
+            document.getElementById('importBtn').disabled = true;
+            return;
+          }
+          // The heading row is the one with learner_no / student_id (title lines sit above it).
+          const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          const headAt = Math.max(0, grid.findIndex(r => r.some(c => ['learner_no', 'student_id', 'score'].includes(String(c).trim().toLowerCase()))));
+          const json = XLSX.utils.sheet_to_json(ws, { range: headAt });
           if (!json.length) {
             out.textContent = `${file.name} has no rows.`;
             out.style.color = 'var(--tk-bad)';
@@ -678,7 +730,7 @@
       bootstrap.Modal.getInstance(document.getElementById('msImport'))?.hide();
       applyFilter();
       if (matched) {
-        say(`${matched} ${matched === 1 ? 'learner' : 'learners'} filled from Excel${notFound ? `, ${notFound} not found in this class` : ''}. Check them, then press Save.`, notFound ? 'warn' : 'ok');
+        say(`${matched} ${matched === 1 ? 'learner' : 'learners'} filled from the sheet${notFound ? `, ${notFound} not found in this class` : ''}. Check them, then press Save.`, notFound ? 'warn' : 'ok');
       } else {
         say(notFound ? `None of the ${notFound} rows matched a learner in this class.` : 'The sheet had no marks to put in.', 'bad');
       }
@@ -699,10 +751,19 @@
         }
         data.push(entry);
       });
-      const ws = XLSX.utils.json_to_sheet(data);
+      // Title lines first, so the sheet says which class, subject and exam it is for.
+      const ws = XLSX.utils.aoa_to_sheet([
+        [sheetFor],
+        [sheetHow],
+        [],
+      ]);
+      XLSX.utils.sheet_add_json(ws, data, { origin: 'A4' });
+      ws['!cols'] = [{ wch: 10 }, { wch: 14 }, { wch: 30 }, { wch: 10 }];
       const wb = XLSX.utils.book_new();
+      wb.Props = { Title: sheetFor };
+      wb.Custprops = { class_id: String(classId), class_name: @json($className), exam_id: String(examId), exam_name: @json($exam->name), subject_id: String(subjectId), subject_name: subjectName };
       XLSX.utils.book_append_sheet(wb, ws, 'Marks');
-      XLSX.writeFile(wb, `marks_${subjectName.replace(/\s+/g, '_')}_${@json(\Illuminate\Support\Str::slug($className, '_'))}.xlsx`);
+      XLSX.writeFile(wb, @json(\Illuminate\Support\Str::slug($className . ' ' . $subject->name . ' ' . $exam->name) . '-marks.xlsx'));
     }
 
     window.addEventListener('beforeunload', e => {

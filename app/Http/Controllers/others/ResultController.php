@@ -46,7 +46,14 @@ class ResultController extends Controller
     $todo = $board ? $boards->todo($board) : [];
     $focusClass = (int) $request->get('class_id');
 
-    return view('content.results.index', compact('terms', 'term', 'exams', 'exam', 'board', 'todo', 'focusClass'));
+    // How far each exam in the term has got, for the exam picker.
+    $progress = [];
+    foreach ($exams as $e) {
+      $b = $exam && $e->id === $exam->id ? $board : $boards->board($e);
+      $progress[$e->id] = $b['expected'] ? (int) floor($b['entered'] / $b['expected'] * 100) : 0;
+    }
+
+    return view('content.results.index', compact('terms', 'term', 'exams', 'exam', 'board', 'todo', 'focusClass', 'progress'));
   }
 
   /**
@@ -94,7 +101,7 @@ class ResultController extends Controller
   /** The exam and class for whole-class bulk entry, checked to belong together. */
   private function bulkTarget(Request $request): array
   {
-    $exam = Exam::with('subjects', 'classes')->findOrFail((int) $request->input('exam_id'));
+    $exam = Exam::with('subjects', 'classes', 'term')->findOrFail((int) $request->input('exam_id'));
     $class = Classes::findOrFail((int) $request->input('class_id'));
     abort_unless($exam->classes->contains('id', $class->id), 404);
     return [$exam, $class];
@@ -173,9 +180,18 @@ class ResultController extends Controller
     $siblings = collect($this->getEntryStatus((int) $examId, (int) $classId))
       ->filter(fn($r) => $r['total_students'] > 0)->values();
 
+    // The term's other exams this class sits in this subject (A1, A2 … end of term).
+    $termExams = $exam->term_id
+      ? Exam::where('term_id', $exam->term_id)->where('is_active', true)
+        ->whereHas('classes', fn($q) => $q->where('classes.id', $classId))
+        ->whereHas('subjects', fn($q) => $q->where('subjects.id', $subjectId))
+        ->orderBy('start_date')->orderBy('id')->get()
+      : collect([$exam]);
+
     return view('content.results.results-entry', compact(
       'paperCount',
       'siblings',
+      'termExams',
       'exam',
       'class',
       'subject',

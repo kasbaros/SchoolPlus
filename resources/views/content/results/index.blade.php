@@ -7,12 +7,37 @@
   .rb-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-bottom: 1rem; }
   .rb-bar .sp-ctl { min-width: 200px; }
   .rb-bar label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
-  .rb-exams { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .rb-exams::-webkit-scrollbar { display: none; }
-  .rb-exams .t { font-size: .75rem; color: var(--tk-ink-3); font-weight: 500; }
-  .rb-exams .sp-seg a { white-space: nowrap; }
+  /* Exam picker: one card per exam in the term, wrapping, the chosen one unmistakable. */
+  .rb-pick { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
+  .rb-pick a { display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; align-items: center; padding: .65rem .8rem; border: 1px solid var(--tk-border);
+    border-radius: 10px; background: var(--tk-surface); color: var(--tk-ink); text-decoration: none; transition: border-color 160ms ease, background-color 160ms ease; }
+  .rb-pick a:hover { border-color: var(--tk-ink-3); }
+  .rb-pick a:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+  .rb-pick i { grid-row: span 2; font-size: 1.25rem; width: 2.1rem; height: 2.1rem; display: grid; place-items: center; border-radius: 8px;
+    background: var(--tk-surface-2); color: var(--tk-ink-2); }
+  .rb-pick b { font-weight: 700; font-size: .9375rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rb-pick small { color: var(--tk-ink-3); font-size: .75rem; line-height: 1.25; }
+  .rb-pick .bar { grid-column: 1 / -1; height: 4px; border-radius: 999px; background: var(--tk-surface-2); overflow: hidden; margin-top: .35rem; }
+  .rb-pick .bar span { display: block; height: 100%; background: var(--tk-ok); }
+  .rb-pick .is-ca i { background: var(--tk-primary-soft); color: var(--tk-primary); }
+  .rb-pick .is-exam i { background: var(--tk-warn-soft); color: var(--tk-warn); }
+  .rb-pick a[aria-current="page"] { border-color: var(--tk-primary); box-shadow: inset 0 0 0 1px var(--tk-primary); background: var(--tk-primary-soft); }
+  .rb-pick a[aria-current="page"] b { color: var(--tk-primary); }
+
+  /* What you're entering marks for */
+  .rb-now { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0 0 1rem; padding: .85rem 1rem; border-radius: 10px;
+    background: var(--tk-surface); border: 1px solid var(--tk-border); border-left: 4px solid var(--tk-primary); }
+  .rb-now.is-exam { border-left-color: var(--tk-warn); }
+  .rb-now .k { display: block; font-size: .6875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tk-ink-3); }
+  .rb-now h2 { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--tk-ink); }
+  .rb-now h2 span { font-weight: 500; color: var(--tk-ink-2); font-size: 1rem; }
+  .rb-now .rb-meta { margin: 0; flex: 1 1 100%; }
   @media (max-width: 767.98px) {
-    .rb-bar form, .rb-bar .sp-ctl, .rb-exams { width: 100%; flex: 1 1 100%; }
+    .rb-bar form, .rb-bar .sp-ctl { width: 100%; flex: 1 1 100%; }
+    .rb-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rb-pick a { grid-template-columns: 1fr; padding: .6rem .7rem; }
+    .rb-pick i { display: none; }
+    .rb-pick b { white-space: normal; }
     .rb-board .cls { min-width: 104px; padding: .45rem .6rem; }
   }
 
@@ -100,6 +125,14 @@
 @php
   $termLabel = fn($t) => trim($t->type . ' ' . $t->academic_year);
   $typeLabel = fn($e) => \App\Models\Exam::TYPES[$e->type] ?? \Illuminate\Support\Str::headline((string) $e->type);
+  $num = fn($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+  // "20% · scores 0.9–3" / "80% · out of 20" / "out of 100"
+  $howMarked = function ($e) use ($num) {
+    $isAct = \App\Services\exams\AssessmentRules::isActivity($e->education_level, $e->type);
+    $share = $e->education_level === 'o_level' ? \App\Services\exams\AssessmentRules::oLevelShare($e->type) : null;
+    return trim(($share ? $num($share) . '% · ' : '') . ($isAct ? 'scores 0.9–3' : 'out of ' . $num($e->max_score)));
+  };
+  $partOf = fn($e) => $e->education_level === 'o_level' ? \App\Services\exams\AssessmentRules::part($e->type) : null;
   $statusPill = ['draft' => 'off', 'scheduled' => 'off', 'ongoing' => 'warn', 'in_progress' => 'warn', 'marking' => 'warn', 'completed' => 'on', 'published' => 'on', 'results_released' => 'on'];
   $entry = fn($classId, $subjectId) => route('results.marks-entry', ['exam_id' => $exam->id, 'class_id' => $classId, 'subject_id' => $subjectId]);
   $pct = $board && $board['expected'] ? (int) floor($board['entered'] / $board['expected'] * 100) : 0;
@@ -139,18 +172,24 @@
           @endforeach
         </select>
       </form>
-      @if ($exams->isNotEmpty())
-        <div class="rb-exams">
-          <nav class="sp-seg" aria-label="Pick an exam">
-            @foreach ($exams as $e)
-              <a href="{{ route('results.index', ['term' => $term->id, 'exam' => $e->id]) }}" @if ($exam && $exam->id === $e->id) aria-current="page" @endif>
-                {{ $e->name }} <span class="t">{{ $typeLabel($e) }}</span>
-              </a>
-            @endforeach
-          </nav>
-        </div>
-      @endif
     </div>
+
+    @if ($exams->isNotEmpty())
+      <nav aria-label="Pick an exam or assessment">
+        <ul class="rb-pick">
+          @foreach ($exams as $e)
+            <li class="{{ $partOf($e) === 'ca' ? 'is-ca' : ($partOf($e) === 'exam' ? 'is-exam' : '') }}">
+              <a href="{{ route('results.index', ['term' => $term->id, 'exam' => $e->id]) }}" @if ($exam && $exam->id === $e->id) aria-current="page" @endif>
+                <i class="bx {{ \App\Services\exams\AssessmentRules::icon($e->type) }}" aria-hidden="true"></i>
+                <b>{{ $e->name }}</b>
+                <small>{{ $typeLabel($e) }} · {{ $howMarked($e) }} · {{ $progress[$e->id] ?? 0 }}% in</small>
+                <span class="bar" aria-hidden="true"><span style="width: {{ $progress[$e->id] ?? 0 }}%"></span></span>
+              </a>
+            </li>
+          @endforeach
+        </ul>
+      </nav>
+    @endif
 
     @if (!$exam)
       <x-sp.empty icon="bx-calendar-plus" :title="'No exams in ' . $termLabel($term)" text="Create an exam for this term, choose its classes and subjects, and its marks board appears here.">
@@ -169,13 +208,19 @@
         @endcan
       </x-sp.empty>
     @else
+      <div class="rb-now {{ $partOf($exam) === 'exam' ? 'is-exam' : '' }}">
+        <div>
+          <span class="k">Entering marks for</span>
+          <h2>{{ $exam->name }} <span>· {{ $typeLabel($exam) }}</span></h2>
+        </div>
       <div class="rb-meta">
         <span class="sp-pill {{ $statusPill[$exam->status] ?? 'off' }}">{{ \Illuminate\Support\Str::headline((string) $exam->status) }}</span>
         @if ($exam->start_date)
           <span><i class="bx bx-calendar" aria-hidden="true"></i>{{ $exam->start_date->format('j M') }}{{ $exam->end_date && !$exam->end_date->isSameDay($exam->start_date) ? ' – ' . $exam->end_date->format('j M Y') : ' ' . $exam->start_date->format('Y') }}</span>
         @endif
-        <span><i class="bx bx-target-lock" aria-hidden="true"></i>Marked out of {{ rtrim(rtrim(number_format((float) $exam->max_score, 1), '0'), '.') }}</span>
+        <span><i class="bx bx-target-lock" aria-hidden="true"></i>{{ \Illuminate\Support\Str::ucfirst($howMarked($exam)) }}{{ $partOf($exam) === 'ca' ? ' (part of the continuous assessment)' : ($partOf($exam) === 'exam' ? ' of the term result' : '') }}</span>
         @if ($exam->code)<span>{{ $exam->code }}</span>@endif
+      </div>
       </div>
 
       <section class="sp-stats" aria-label="Summary">

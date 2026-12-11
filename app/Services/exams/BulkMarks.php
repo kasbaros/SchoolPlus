@@ -21,6 +21,21 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
  */
 class BulkMarks
 {
+  /** Row of the column headings (title lines sit above it). */
+  public const HEAD_ROW = 4;
+
+  public function className(Classes $class): string
+  {
+    return (string) ($class->display_name ?: $class->name);
+  }
+
+  /** "S1 Wise · A1 (Activity of integration) · 3rd Term 2026" */
+  public function sheetFor(Exam $exam, Classes $class): string
+  {
+    $term = $exam->term ? trim($exam->term->type . ' ' . $exam->term->academic_year) : '';
+    return implode(' · ', array_filter([$this->className($class), $exam->name . ' (' . (\App\Models\Exam::TYPES[$exam->type] ?? $exam->type) . ')', $term]));
+  }
+
   /** Subjects in the exam that the class takes and that take one mark each. */
   public function subjects(Exam $exam, array $map): Collection
   {
@@ -46,23 +61,39 @@ class BulkMarks
     $sheet = $book->getActiveSheet();
     $sheet->setTitle('Marks');
 
-    $sheet->setCellValue('A1', 'Learner no');
-    $sheet->setCellValue('B1', 'Name');
-    $sheet->setCellValue('A2', '#subject ids');
+    // Which class, exam and term the sheet is for: on the sheet and in the file.
+    $title = $this->sheetFor($exam, $class);
+    $book->getProperties()->setTitle($title)
+      ->setCustomProperty('class_id', (string) $class->id)
+      ->setCustomProperty('class_name', $this->className($class))
+      ->setCustomProperty('exam_id', (string) $exam->id)
+      ->setCustomProperty('exam_name', (string) $exam->name);
+    $sheet->setCellValue('A1', $title);
+    $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+    $sheet->setCellValue('A2', $isActivity
+      ? 'All subjects for the class. Scores from 0.9 to 3.0. Grey cells: the learner does not take that subject. Blank cells are left as they are.'
+      : 'All subjects for the class. Marks out of ' . rtrim(rtrim(number_format((float) $exam->max_score, 2), '0'), '.') . '. Grey cells: the learner does not take that subject. Blank cells are left as they are.');
+    $sheet->getStyle('A2')->getFont()->setItalic(true);
+
+    $head = self::HEAD_ROW;
+    $ids = $head + 1;
+    $sheet->setCellValue("A{$head}", 'Learner no');
+    $sheet->setCellValue("B{$head}", 'Name');
+    $sheet->setCellValue("A{$ids}", '#subject ids');
     foreach ($subjects as $i => $s) {
       $col = Coordinate::stringFromColumnIndex($i + 3);
-      $sheet->setCellValue("{$col}1", trim(($s->code ? $s->code . ' ' : '') . $s->name));
-      $sheet->setCellValue("{$col}2", (int) $s->id);
+      $sheet->setCellValue("{$col}{$head}", trim(($s->code ? $s->code . ' ' : '') . $s->name));
+      $sheet->setCellValue("{$col}{$ids}", (int) $s->id);
       $sheet->getColumnDimension($col)->setWidth(max(10, min(22, strlen($s->name) + 6)));
     }
-    $sheet->getRowDimension(2)->setVisible(false);
+    $sheet->getRowDimension($ids)->setVisible(false);
     $last = Coordinate::stringFromColumnIndex(max(2, $subjects->count() + 2));
-    $sheet->getStyle("A1:{$last}1")->getFont()->setBold(true);
+    $sheet->getStyle("A{$head}:{$last}{$head}")->getFont()->setBold(true);
     $sheet->getColumnDimension('A')->setWidth(16);
     $sheet->getColumnDimension('B')->setWidth(30);
-    $sheet->freezePane('C3');
+    $sheet->freezePane('C' . ($ids + 1));
 
-    $row = 3;
+    $row = $ids + 1;
     foreach ($students as $st) {
       $sheet->setCellValueExplicit("A{$row}", (string) $st->student_code, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
       $sheet->setCellValue("B{$row}", trim(implode(' ', array_filter([$st->first_name, $st->other_names, $st->surname]))));
@@ -80,12 +111,6 @@ class BulkMarks
       $row++;
     }
 
-    $note = $isActivity
-      ? 'Scores from 0.9 to 3.0. Grey cells: the learner does not take that subject. Blank cells are left as they are.'
-      : 'Marks out of ' . rtrim(rtrim(number_format((float) $exam->max_score, 2), '0'), '.') . '. Grey cells: the learner does not take that subject. Blank cells are left as they are.';
-    $sheet->setCellValue('A' . ($row + 1), $note);
-    $sheet->getStyle('A' . ($row + 1))->getFont()->setItalic(true);
-
     return $book;
   }
 
@@ -100,7 +125,31 @@ class BulkMarks
     $byCode = $students->keyBy(fn($s) => strtoupper(trim((string) $s->student_code)));
     $names = $students->mapWithKeys(fn($s) => [$s->id => trim($s->first_name . ' ' . $s->surname)]);
 
-    $rows = IOFactory::load($path)->getActiveSheet()->toArray(null, true, false, false);
+    $book = IOFactory::load($path);
+
+    // A sheet downloaded for another class or exam is refused.
+    $props = $book->getProperties();
+    $forClass = $props->isCustomPropertySet('class_id') ? (string) $props->getCustomPropertyValue('class_id') : null;
+    $forExam = $props->isCustomPropertySet('exam_id') ? (string) $props->getCustomPropertyValue('exam_id') : null;
+    if ($forClass !== null && $forClass !== (string) $class->id) {
+      return ['error' => 'This sheet was downloaded for ' . ($props->getCustomPropertyValue('class_name') ?: 'another class')
+        . ', not ' . $this->className($class) . '. Download the ' . $this->className($class) . ' sheet and use that.'];
+    }
+    if ($forExam !== null && $forExam !== (string) $exam->id) {
+      return ['error' => 'This sheet was downloaded for ' . ($props->getCustomPropertyValue('exam_name') ?: 'another exam')
+        . ', not ' . $exam->name . '. Download the sheet for ' . $exam->name . ' and use that.'];
+    }
+
+    $rows = $book->getActiveSheet()->toArray(null, true, false, false);
+    // The heading row is the one starting "Learner no" (title lines sit above it).
+    $at = 0;
+    foreach (array_slice($rows, 0, 12, true) as $i => $r) {
+      if (strtolower(trim((string) ($r[0] ?? ''))) === 'learner no') {
+        $at = $i;
+        break;
+      }
+    }
+    $rows = array_slice($rows, $at);
     if (count($rows) < 2) {
       return ['error' => 'The sheet is empty.'];
     }
