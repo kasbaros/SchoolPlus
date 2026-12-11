@@ -56,4 +56,5 @@
     </tr>
   </tfoot>
 </table>
+<p class="rc-note">Paper marks = {{ $c['columns']['weights'] ?? 'the latest exam' }}.</p>
 @endif

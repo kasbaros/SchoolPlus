@@ -937,6 +937,27 @@
   .exl-pager .off { opacity: .45; pointer-events: none; }
   .exl-lock { display: inline-flex; align-items: center; gap: .25rem; margin-top: .25rem; font-size: .75rem; color: var(--tk-ink-3); }
   @media (max-width: 767.98px) { .exl-term > summary .sum-bar { margin-left: 0; flex-basis: 100%; } }
+  /* Sections */
+  .exl-sections { margin-bottom: .85rem; flex-wrap: wrap; }
+  .exl-sections a[aria-current="page"] { background: var(--tk-primary); color: #fff; }
+  .exl-table tr.exl-sec th { background: var(--tk-surface-2); color: var(--tk-ink); font-size: .75rem; font-weight: 700; letter-spacing: .02em;
+    text-transform: none; padding: .45rem .9rem; border-top: 1px solid var(--tk-border); }
+  .exl-table tr.exl-sec th span { font-weight: 500; color: var(--tk-ink-3); margin-left: .4rem; }
+  .sp-seg button { display: inline-flex; align-items: center; height: 32px; padding: 0 .8rem; border: 0; border-radius: 7px; background: transparent;
+    font-weight: 600; font-size: .8125rem; color: var(--tk-ink-2); transition: background-color 160ms ease, color 160ms ease; }
+  .sp-seg button:hover { color: var(--tk-ink); }
+  .sp-seg button[aria-pressed="true"] { background: var(--tk-primary); color: #fff; }
+  /* Set up a term + weights dialogs */
+  .su-sec { border: 1px solid var(--tk-border); border-radius: 10px; padding: .75rem .9rem; margin-top: .75rem; }
+  .su-sec h3 { margin: 0 0 .15rem; font-size: .9375rem; font-weight: 700; color: var(--tk-ink); }
+  .su-sec .why { margin: 0 0 .5rem; font-size: .8125rem; color: var(--tk-ink-3); }
+  .su-sec .have { font-size: .8125rem; color: var(--tk-ink-2); margin-bottom: .35rem; }
+  .su-sec .sp-check { display: flex; gap: .5rem; align-items: center; font-size: .875rem; margin: .2rem 0; }
+  .su-sec .sp-check small { color: var(--tk-ink-3); }
+  .wt-row { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: .75rem; margin: .35rem 0; font-size: .875rem; }
+  .wt-row .input-group-text { font-size: .8125rem; }
+  .wt-sum { font-size: .8125rem; margin-top: .4rem; font-variant-numeric: tabular-nums; }
+  .wt-sum.bad { color: var(--tk-bad); font-weight: 600; }
   .exl-help { margin-top: 1rem; font-size: .8125rem; color: var(--tk-ink-2); }
   .exl-help summary { cursor: pointer; font-weight: 600; }
   .exl-help ol { margin: .5rem 0 0; padding-left: 1.2rem; }
@@ -956,7 +977,10 @@
     <x-slot:actions>
       <a href="{{ route('results.index') }}" class="sp-button sp-quiet"><i class="bx bx-grid-alt" aria-hidden="true"></i> Results board</a>
       @can('manage exams')
-        @if (in_array('o_level', $schoolEducationLevels, true))
+        @if ($examWeights)
+          <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#weightsModal"><i class="bx bx-slider-alt" aria-hidden="true"></i> Term mark weights</button>
+        @endif
+        @if ($sections)
           <button type="button" class="sp-button sp-quiet" data-bs-toggle="modal" data-bs-target="#setupModal"><i class="bx bx-layer-plus" aria-hidden="true"></i> Set up a term</button>
         @endif
         <button type="button" class="sp-button sp-go" onclick="showAddModal()"><i class="bx bx-plus" aria-hidden="true"></i> New exam</button>
@@ -973,6 +997,15 @@
     <x-sp.stat :value="$stats['ongoing']" label="Being sat now" />
     <x-sp.stat :value="$stats['completed']" label="Finished or released" />
   </section>
+
+  @if (count($sections) > 1)
+    <nav class="sp-seg exl-sections" aria-label="Section">
+      <a href="{{ route('exams.index', array_merge(request()->except(['education_level', 'page']), ['education_level' => ''])) }}" @if (!$educationLevel) aria-current="page" @endif>All sections</a>
+      @foreach ($sections as $sec)
+        <a href="{{ route('exams.index', array_merge(request()->except(['education_level', 'page']), ['education_level' => $sec])) }}" @if ($educationLevel === $sec) aria-current="page" @endif>{{ \Illuminate\Support\Str::before($educationLevelLabels[$sec] ?? $sec, ' (') }}</a>
+      @endforeach
+    </nav>
+  @endif
 
   <div class="exl-bar">
     <form method="GET" action="{{ route('exams.index') }}" class="d-flex flex-wrap gap-2 align-items-end">
@@ -1059,7 +1092,20 @@
               </tr>
             </thead>
             <tbody>
-              @foreach ($list as $exam)
+              @php
+                $secOrder = ['nursery', 'primary', 'o_level', 'a_level', 'all'];
+                $bySection = $list->groupBy(fn($e) => $e->education_level ?: 'all')->sortBy(fn($l, $k) => array_search($k, $secOrder));
+                $showSec = count($sections) > 1 && !$educationLevel;
+              @endphp
+              @foreach ($bySection as $secKey => $secList)
+              @if ($showSec)
+                @php
+                  $se = $secList->sum(fn($e) => $progress[$e->id]['entered'] ?? 0);
+                  $sx = $secList->sum(fn($e) => $progress[$e->id]['expected'] ?? 0);
+                @endphp
+                <tr class="exl-sec"><th colspan="6" scope="colgroup">{{ $educationLevelLabels[$secKey] ?? \App\Models\Subject::EDUCATION_LEVELS[$secKey] ?? $secKey }}<span>{{ $secList->count() }} {{ \Illuminate\Support\Str::plural('exam', $secList->count()) }}@if ($sx) · {{ (int) floor($se / $sx * 100) }}% of marks in @endif</span></th></tr>
+              @endif
+              @foreach ($secList as $exam)
                 @php
                   $p = $progress[$exam->id] ?? ['entered' => 0, 'expected' => 0];
                   $pc = $p['expected'] ? (int) floor($p['entered'] / $p['expected'] * 100) : 0;
@@ -1145,6 +1191,7 @@
                   </td>
                 </tr>
               @endforeach
+              @endforeach
             </tbody>
           </table>
         </div>
@@ -1178,7 +1225,16 @@
       <li>Its status follows the dates: scheduled before it starts, being sat while it runs, marking afterwards.</li>
       <li>Teachers enter marks on the Results board, one square per class and subject.</li>
       <li>When marking is complete, publish the results so they show on report cards and to parents.</li>
+      <li>Set up a term adds each section's standard exams in one go; each class sits one of each per term.</li>
     </ol>
+    @if ($sections)
+      <ul style="margin: .5rem 0 0; padding-left: 1.2rem;">
+        @foreach ($sections as $sec)
+          <li>{{ $sec === 'o_level' ? 'O-level: A1–A3 are scored 0.9–3.0 and make the 20%; the end-of-term exam makes the 80% (UNEB).' : config("assessment.sections.$sec.guide") }}
+            @if (isset($examWeights[$sec])) Term mark now: {{ \App\Services\exams\ExamWeights::describe($examWeights[$sec]) }}. @endif</li>
+        @endforeach
+      </ul>
+    @endif
   </details>
 
   <!-- Add/Edit Exam Modal -->
@@ -1376,30 +1432,77 @@
   </div>
 
   <!-- Delete Confirmation Modal -->
-  @if (in_array('o_level', $schoolEducationLevels, true))
+  @if ($sections)
   <div class="modal fade sp-dialog" id="setupModal" tabindex="-1" aria-labelledby="setupModalH" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title" id="setupModalH">Set up a term's O-level assessments</h2>
+          <h2 class="modal-title" id="setupModalH">Set up a term's exams</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <p class="sp-hint" style="margin-top: 0;">Every O-level term gets {{ (int) config('assessment.o_level.activities_per_term', 3) }} activities of integration
-            (A1–A{{ (int) config('assessment.o_level.activities_per_term', 3) }}, scored 0.9–3.0, making the 20%) and one end-of-term exam out of
-            {{ rtrim(rtrim(number_format((float) config('assessment.o_level.term_exam_max', 100), 2), '0'), '.') }} (the 80%), for every S1–S4 class and O-level subject.
-            Only what the term is missing is added. You can add more activities later with New exam.</p>
+          <p class="sp-hint" style="margin-top: 0;">Adds each section's standard exams for all its classes and subjects, with dates placed in the term.
+            Only what the term is missing is offered. You can change dates or add other sittings later.</p>
           <label for="setupTerm" class="form-label" style="font-weight: 600;">Term</label>
           <select id="setupTerm" class="form-select">
             @foreach ($terms as $t)
               <option value="{{ $t->id }}" @selected($currentTerm && $t->id === $currentTerm->id)>{{ trim($t->type . ' ' . $t->academic_year) }}{{ $t->is_current ? ' (current)' : '' }}</option>
             @endforeach
           </select>
-          <div class="sp-note" id="setupPlan" style="margin-top: .85rem; flex-direction: column; align-items: flex-start; gap: .25rem;">Checking the term…</div>
+          <div id="setupPlan" role="status" aria-live="polite" style="margin-top: .5rem;"><p class="sp-hint">Checking the term…</p></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
           <button type="button" class="sp-button sp-go" id="setupGo" disabled>Add them</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  @endif
+
+  @if ($examWeights)
+  <div class="modal fade sp-dialog" id="weightsModal" tabindex="-1" aria-labelledby="weightsModalH" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title" id="weightsModalH">Term mark weights</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="sp-hint" style="margin-top: 0;">How a term's exams make the term mark on report cards. A kind at 0% still shows on the card for progress
+            but doesn't count. Only the exams a learner sat count, scaled up to 100%. O-level's 20% / 80% is set by UNEB and can't change here.</p>
+          @if (count($examWeights) > 1)
+            <div class="sp-seg" role="group" aria-label="Section" style="margin-bottom: .5rem;">
+              @foreach ($examWeights as $sec => $w)
+                <button type="button" data-wt-sec="{{ $sec }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ \Illuminate\Support\Str::before($educationLevelLabels[$sec] ?? $sec, ' (') }}</button>
+              @endforeach
+            </div>
+          @endif
+          @foreach ($examWeights as $sec => $w)
+            <form class="wt-form" data-level="{{ $sec }}" @if (!$loop->first) hidden @endif novalidate>
+              <h3 style="font-size: .9375rem; font-weight: 700; margin: .25rem 0 .5rem;">{{ $educationLevelLabels[$sec] ?? $sec }}</h3>
+              @foreach ($w as $kind => $pct)
+                <label class="wt-row">
+                  <span>{{ \App\Services\exams\AssessmentRules::label($kind) }}</span>
+                  <span class="input-group input-group-sm">
+                    <input type="number" class="form-control" name="{{ $kind }}" value="{{ rtrim(rtrim(number_format($pct, 2), '0'), '.') }}" min="0" max="100" step="1" inputmode="numeric">
+                    <span class="input-group-text">%</span>
+                  </span>
+                </label>
+              @endforeach
+              <div class="wt-sum" aria-live="polite"></div>
+              <div class="d-flex gap-2 flex-wrap" style="margin-top: .5rem;">
+                <button type="button" class="sp-button sp-quiet wt-preset" data-preset="eot">End of term only</button>
+                <button type="button" class="sp-button sp-quiet wt-preset" data-preset="3070">Mid-term 30 / End 70</button>
+                <button type="button" class="sp-button sp-quiet wt-preset" data-preset="equal">All equal</button>
+              </div>
+            </form>
+          @endforeach
+          <p class="sp-hint" id="wtSay" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="sp-button sp-go" id="wtSave">Save weights</button>
         </div>
       </div>
     </div>
@@ -1463,48 +1566,119 @@
       const sel = document.getElementById('setupTerm');
       const out = document.getElementById('setupPlan');
       const go = document.getElementById('setupGo');
+      const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+      function count() {
+        const n = out.querySelectorAll('input[name="su"]:checked').length;
+        go.disabled = !n;
+        go.textContent = n ? `Add ${n} ${n === 1 ? 'exam' : 'exams'}` : 'Add them';
+      }
       async function check() {
         go.disabled = true;
-        out.textContent = 'Checking the term…';
+        out.replaceChildren(el('p', 'sp-hint', 'Checking the term…'));
         try {
           const r = await fetch(`{{ route('exams.term-setup.plan') }}?term_id=${sel.value}`, { headers: { 'Accept': 'application/json' } });
           const d = await r.json();
           if (!d.success) throw new Error();
-          const p = d.plan;
-          const have = [...p.activities, ...(p.has_exam ? ['End-of-term exam'] : [])];
-          const add = [...p.add_activities, ...(p.add_exam ? ['End-of-term exam'] : [])];
-          out.innerHTML = '';
-          const line = (label, text) => { const el = document.createElement('div'); el.innerHTML = `<b>${label}</b> `; el.append(text); out.append(el); };
-          line('Already set:', have.length ? have.join(', ') : 'nothing yet');
-          line('Will add:', add.length ? `${add.join(', ')} for ${p.classes} classes and ${p.subjects} subjects` : 'nothing; this term is set up');
-          go.disabled = !add.length || !p.classes || !p.subjects;
-          go.textContent = add.length ? `Add ${add.length}` : 'Add them';
+          out.replaceChildren();
+          if (!d.plan.sections.length) out.append(el('p', 'sp-hint', 'No classes to set up exams for.'));
+          d.plan.sections.forEach(sec => {
+            const box = el('section', 'su-sec');
+            box.append(el('h3', null, sec.label), el('p', 'why', sec.guide));
+            box.append(el('div', 'have', 'Already set: ' + (sec.have.length ? sec.have.join(', ') : 'nothing yet')));
+            if (!sec.subjects) box.append(el('p', 'why', 'This section has no active subjects yet, so nothing can be added.'));
+            else if (!sec.add.length) box.append(el('div', 'have', 'Nothing to add; this section is set up.'));
+            sec.add.forEach(item => {
+              const lab = el('label', 'sp-check');
+              const box2 = el('input'); box2.type = 'checkbox'; box2.name = 'su'; box2.value = item.key; box2.checked = !item.optional;
+              box2.addEventListener('change', count);
+              const max = item.type === 'activity_of_integration' ? 'scored 0.9–3' : `out of ${+item.max}`;
+              lab.append(box2, ` ${item.name} `, el('small', null, `${max} · ${item.class_count} ${item.class_count === 1 ? 'class' : 'classes'}${item.optional ? ' · optional' : ''}`));
+              box.append(lab);
+            });
+            if (!sec.subjects) box.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = true; });
+            out.append(box);
+          });
+          count();
         } catch (e) {
-          out.textContent = 'Couldn\'t check that term. Try again.';
+          out.replaceChildren(el('p', 'sp-hint', 'Couldn\'t check that term. Try again.'));
         }
       }
       modal.addEventListener('show.bs.modal', check);
       sel.addEventListener('change', check);
       go.addEventListener('click', async () => {
+        const items = [...out.querySelectorAll('input[name="su"]:checked')].map(i => i.value);
         go.disabled = true;
         go.textContent = 'Adding…';
         try {
           const r = await fetch(@json(route('exams.term-setup')), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-            body: JSON.stringify({ term_id: sel.value })
+            body: JSON.stringify({ term_id: sel.value, items })
           });
           const d = await r.json().catch(() => ({}));
           if (!d.success) throw new Error(d.message);
           bootstrap.Modal.getInstance(modal)?.hide();
           pageSay(d.message);
-          setTimeout(() => location.reload(), 900);
+          setTimeout(() => location.reload(), 1200);
         } catch (e) {
-          out.textContent = e.message || 'The assessments could not be added.';
-          go.disabled = false;
-          go.textContent = 'Try again';
+          out.prepend(el('p', 'sp-hint', e.message || 'The exams could not be added.'));
+          out.firstChild.style.color = 'var(--tk-bad)';
+          count();
         }
       });
+    })();
+
+    // ---------- Term mark weights ----------
+    (function () {
+      const modal = document.getElementById('weightsModal');
+      if (!modal) return;
+      const say = document.getElementById('wtSay');
+      const forms = [...modal.querySelectorAll('.wt-form')];
+      const shown = () => forms.find(f => !f.hidden);
+      function sum(f) {
+        const t = [...f.querySelectorAll('input')].reduce((a, i) => a + (parseFloat(i.value) || 0), 0);
+        const out = f.querySelector('.wt-sum');
+        const ok = Math.abs(t - 100) < 0.02;
+        out.textContent = ok ? 'Adds up to 100%.' : `Adds up to ${Math.round(t * 100) / 100}%; make it 100%.`;
+        out.classList.toggle('bad', !ok);
+        return ok;
+      }
+      forms.forEach(f => {
+        f.addEventListener('input', () => sum(f));
+        f.querySelectorAll('.wt-preset').forEach(b => b.addEventListener('click', () => {
+          const ins = [...f.querySelectorAll('input')];
+          const set = (name, v) => { const i = f.querySelector(`input[name="${name}"]`); if (i) i.value = v; };
+          ins.forEach(i => i.value = 0);
+          if (b.dataset.preset === 'eot') set('eot', 100);
+          if (b.dataset.preset === '3070') { set('mid_term', 30); set('eot', 70); }
+          if (b.dataset.preset === 'equal') {
+            const main = ['bot', 'mid_term', 'eot'].filter(k => f.querySelector(`input[name="${k}"]`));
+            main.forEach((k, n) => set(k, n === main.length - 1 ? 100 - Math.floor(100 / main.length) * (main.length - 1) : Math.floor(100 / main.length)));
+          }
+          sum(f);
+        }));
+        sum(f);
+      });
+      modal.querySelectorAll('[data-wt-sec]').forEach(b => b.addEventListener('click', () => {
+        modal.querySelectorAll('[data-wt-sec]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+        forms.forEach(f => f.hidden = f.dataset.level !== b.dataset.wtSec);
+        say.hidden = true;
+      }));
+      document.getElementById('wtSave').addEventListener('click', async () => {
+        const f = shown();
+        if (!sum(f)) return;
+        const weights = Object.fromEntries([...f.querySelectorAll('input')].map(i => [i.name, parseFloat(i.value) || 0]));
+        const r = await fetch(@json(route('exams.weights')), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+          body: JSON.stringify({ level: f.dataset.level, weights })
+        });
+        const d = await r.json().catch(() => ({}));
+        say.hidden = false;
+        say.textContent = d.message || 'The weights could not be saved.';
+        say.style.color = d.success ? '' : 'var(--tk-bad)';
+      });
+      if (location.hash === '#weights') bootstrap.Modal.getOrCreateInstance(modal).show();
     })();
     const educationLevelLabels = @json($educationLevelLabels);
 

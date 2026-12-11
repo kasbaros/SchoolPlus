@@ -81,4 +81,55 @@ return [
       ],
     ],
   ],
+
+  /*
+   * Exam-based sections (nursery, primary, A-level).
+   *
+   * 'term_exams' are what "Set up a term" creates for every class in the
+   * section, one of each per term ('when' places its dates in the term:
+   * start, middle or end). 'optional' ones are offered unticked; 'classes'
+   * limits one to class levels (10 = P7, 16 = S6).
+   *
+   * 'weights' say how a term's exams make the term mark on the report card,
+   * in percent by kind of exam. A kind at 0 (or not listed) is shown on the
+   * card for progress but doesn't count. Only the kinds a learner actually
+   * sat count, scaled up to 100; with none of them sat yet, the latest exam
+   * is used. Each school can change these on the Exams page (Term mark
+   * weights); O-level's 20/80 is fixed by UNEB and set above.
+   */
+  'sections' => [
+    'nursery' => [
+      'term_exams' => [
+        ['type' => 'mid_term', 'name' => 'Mid-term', 'max' => 100, 'when' => 'middle'],
+        ['type' => 'eot', 'name' => 'End of term', 'max' => 100, 'when' => 'end'],
+      ],
+      'optional' => [],
+      // No nursery term card yet, so no weights.
+      'guide' => 'Nursery: a Mid-term and an End of term for each class.',
+    ],
+    'primary' => [
+      'term_exams' => [
+        ['type' => 'bot', 'name' => 'Beginning of term', 'max' => 100, 'when' => 'start'],
+        ['type' => 'mid_term', 'name' => 'Mid-term', 'max' => 100, 'when' => 'middle'],
+        ['type' => 'eot', 'name' => 'End of term', 'max' => 100, 'when' => 'end'],
+      ],
+      'optional' => [
+        ['type' => 'mock', 'name' => 'P7 mock', 'max' => 100, 'when' => 'before_end', 'classes' => [10]],
+      ],
+      'weights' => ['bot' => 0, 'mid_term' => 0, 'eot' => 100],
+      'guide' => 'Primary: the term mark, D1–F9 grades and the aggregate of the four core subjects come from the Term mark weights; Beginning and Mid-term show beside it for progress.',
+    ],
+    'a_level' => [
+      'term_exams' => [
+        ['type' => 'bot', 'name' => 'Beginning of term', 'max' => 100, 'when' => 'start'],
+        ['type' => 'mid_term', 'name' => 'Mid-term', 'max' => 100, 'when' => 'middle'],
+        ['type' => 'eot', 'name' => 'End of term', 'max' => 100, 'when' => 'end'],
+      ],
+      'optional' => [
+        ['type' => 'mock', 'name' => 'S6 mock', 'max' => 100, 'when' => 'before_end', 'classes' => [16]],
+      ],
+      'weights' => ['bot' => 0, 'mid_term' => 0, 'eot' => 100],
+      'guide' => 'A-level: papers are marked out of 100 each; paper grades, subject letters and points come from the Term mark weights.',
+    ],
+  ],
 ];

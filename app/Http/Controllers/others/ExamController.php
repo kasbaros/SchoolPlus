@@ -42,7 +42,14 @@ class ExamController extends Controller
     $termId = $request->get('term_id');
     $type = $request->get('type');
     $status = $request->get('status');
-    $educationLevel = $request->get('education_level');
+    // The section switch remembers its choice.
+    if ($request->has('education_level')) {
+      session(['exams.section' => in_array($request->get('education_level'), $schoolEducationLevels, true) ? $request->get('education_level') : null]);
+    }
+    $educationLevel = session('exams.section');
+    if ($educationLevel && !in_array($educationLevel, $schoolEducationLevels, true)) {
+      $educationLevel = null;
+    }
 
     // Build query
     $query = Exam::with(['term', 'classes', 'subjects', 'gradingScale'])
@@ -202,7 +209,16 @@ class ExamController extends Controller
     $termExams = Exam::where('school_id', $schoolId)->where('education_level', 'o_level')
       ->where('type', 'term_assessment')->whereNotNull('term_id')->pluck('id', 'term_id');
 
+    // Sections the school has classes in, for the switch and the term setup.
+    $sections = collect(\App\Services\exams\TermAssessmentSetup::ORDER)
+      ->filter(fn($l) => in_array($l, $schoolEducationLevels, true))
+      ->filter(fn($l) => Classes::where('school_id', $schoolId)->whereIn('level', Classes::EDUCATION_LEVELS[$l] ?? [])->exists())
+      ->values()->all();
+    $examWeights = collect(\App\Services\exams\ExamWeights::all($school))->only($sections)->all();
+
     return view('content.exams.index', compact(
+      'sections',
+      'examWeights',
       'exams',
       'termKeys',
       'termPages',
@@ -294,6 +310,22 @@ class ExamController extends Controller
       return 'This term already has its end-of-term exam. Add another activity of integration instead.';
     }
 
+    // Beginning, Mid-term, End of term and mocks: one of each per class per term.
+    if (!empty($validated['term_id']) && in_array($type, AssessmentRules::oncePerTerm(), true) && $classes->isNotEmpty()) {
+      $taken = DB::table('exam_class')
+        ->join('exams', 'exams.id', '=', 'exam_class.exam_id')
+        ->where('exams.school_id', $schoolId)
+        ->where('exams.term_id', $validated['term_id'])
+        ->where('exams.type', $type)
+        ->when($examId, fn($q) => $q->where('exams.id', '!=', $examId))
+        ->whereIn('exam_class.class_id', $classes->pluck('id'))
+        ->pluck('exam_class.class_id')->unique();
+      if ($taken->isNotEmpty()) {
+        $names = Classes::where('school_id', $schoolId)->whereIn('id', $taken->all())->get()->map(fn($c) => $c->display_name ?: $c->name)->implode(', ');
+        return "{$label} is already set for {$names} this term. Each class sits one {$label} per term; use Continuous Assessment or Other for extra sittings.";
+      }
+    }
+
     return null;
   }
 
@@ -362,26 +394,43 @@ class ExamController extends Controller
     return response()->json(['success' => true, 'plan' => $setup->plan((int) $term->school_id, $term)]);
   }
 
-  /** Create the term's standard O-level assessments that are missing. */
+  /** Create the term's standard exams that are missing, for every section (or the picked ones). */
   public function setupTerm(Request $request, \App\Services\exams\TermAssessmentSetup $setup): JsonResponse
   {
     $term = Term::where('school_id', Auth::user()->school_id)->findOrFail((int) $request->input('term_id'));
     if (app(\App\Services\exams\MarkEntryWindow::class)->termClosed($term)) {
       return response()->json(['success' => false, 'message' => trim($term->type . ' ' . $term->academic_year) . ' is closed: the next term has started.'], 422);
     }
+    $keys = $request->has('items') ? array_values(array_filter((array) $request->input('items'), 'is_string')) : null;
     try {
-      $created = $setup->apply((int) $term->school_id, $term);
+      $created = $setup->apply((int) $term->school_id, $term, $keys);
     } catch (Exception $e) {
       Log::error('Term assessment setup failed: ' . $e->getMessage());
-      return response()->json(['success' => false, 'message' => 'The assessments could not be created.'], 500);
+      return response()->json(['success' => false, 'message' => 'The exams could not be created.'], 500);
     }
     $label = trim($term->type . ' ' . $term->academic_year);
+    $said = collect($created)->map(fn($names, $section) => $section . ': ' . implode(', ', $names))->implode('; ');
     return response()->json([
       'success' => true,
       'created' => $created,
-      'message' => $created
-        ? 'Added ' . implode(', ', $created) . ' to ' . $label . '.'
-        : $label . ' already has its assessments.',
+      'message' => $created ? 'Added to ' . $label . ' — ' . $said . '.' : $label . ' already has these exams.',
+    ]);
+  }
+
+  /** Save how a section's exams make the term mark. */
+  public function saveWeights(Request $request): JsonResponse
+  {
+    $school = School::findOrFail(Auth::user()->school_id);
+    $level = (string) $request->input('level');
+    $problem = \App\Services\exams\ExamWeights::save($school, $level, (array) $request->input('weights', []));
+    if ($problem) {
+      return response()->json(['success' => false, 'message' => $problem], 422);
+    }
+    $label = Subject::EDUCATION_LEVELS[$level] ?? $level;
+    Log::info('Exam weights saved', ['school_id' => $school->id, 'level' => $level, 'by' => Auth::id()]);
+    return response()->json([
+      'success' => true,
+      'message' => $label . ' term mark: ' . \App\Services\exams\ExamWeights::describe(\App\Services\exams\ExamWeights::for($school->fresh(), $level)) . '.',
     ]);
   }
 
@@ -776,6 +825,11 @@ class ExamController extends Controller
       if ($exam->education_level === 'o_level' && $newExam->type === 'term_assessment') {
         DB::rollBack();
         return response()->json(['success' => false, 'message' => 'A term has one end-of-term exam. Add an activity of integration instead.'], 422);
+      }
+      if ($exam->term_id && in_array($newExam->type, AssessmentRules::oncePerTerm(), true)) {
+        DB::rollBack();
+        $label = AssessmentRules::label($newExam->type);
+        return response()->json(['success' => false, 'message' => "Each class sits one {$label} per term, so it can't be copied. Use New exam with Continuous Assessment or Other for an extra sitting."], 422);
       }
       if (AssessmentRules::isActivity($exam->education_level, $newExam->type)) {
         $newExam->name = AssessmentRules::nextActivityName((int) $exam->school_id, $exam->term_id);

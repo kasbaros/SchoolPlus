@@ -661,6 +661,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::get('/api/for-term', [ExamController::class, 'forTerm'])->name('for-term')->middleware('can:view exams');
     Route::get('/api/term-setup', [ExamController::class, 'termSetupPlan'])->name('term-setup.plan')->middleware('can:manage exams');
     Route::post('/term-setup', [ExamController::class, 'setupTerm'])->name('term-setup')->middleware('can:manage exams');
+    Route::post('/weights', [ExamController::class, 'saveWeights'])->name('weights')->middleware('can:manage exams');
   });
 
   // ==================================================================

@@ -179,6 +179,16 @@ class AssessmentRules
       ->all();
   }
 
+  /** Kinds a class sits once per term: the sections' term exams and mocks (plus O-level's end-of-term exam). */
+  public static function oncePerTerm(): array
+  {
+    $types = ['mock', 'term_assessment'];
+    foreach (config('assessment.sections', []) as $c) {
+      $types = array_merge($types, array_column(array_merge($c['term_exams'] ?? [], $c['optional'] ?? []), 'type'));
+    }
+    return array_values(array_unique($types));
+  }
+
   /** Weights for the O-level term report, from config/assessment.php. */
   public static function oLevelWeights(): array
   {

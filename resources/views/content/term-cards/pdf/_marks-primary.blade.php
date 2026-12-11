@@ -2,7 +2,7 @@
 @php
   $cols = $c['columns']['exams'];
   $initials = collect($c['rows'])->contains(fn($r) => filled($r['initials']));
-  $final = $c['settings']['primary_final'] === 'average' ? 'Average' : 'Final';
+  $final = 'Term';
 @endphp
 @if ($c['rows'])
 <table class="rc-marks">
@@ -41,5 +41,5 @@
     </tr>
   </tfoot>
 </table>
-<p class="rc-note">The aggregate adds the points of English, Mathematics, Science and Social Studies (4 is the best).</p>
+<p class="rc-note">Term mark = {{ $c['columns']['weights'] ?? 'the latest exam' }}. The aggregate adds the points of English, Mathematics, Science and Social Studies (4 is the best).</p>
 @endif

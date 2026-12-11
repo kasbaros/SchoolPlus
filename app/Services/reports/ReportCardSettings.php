@@ -40,6 +40,13 @@ class ReportCardSettings
         $clean[$key] = trim(mb_substr((string) ($input[$key] ?? ''), 0, 160));
       }
     }
+    // Term mark weights are set on the Exams page; keep them, and the old
+    // primary choice they replace until a school saves weights.
+    $saved = is_array($school->report_card_settings) ? $school->report_card_settings : [];
+    if (isset($saved['exam_weights'])) {
+      $clean['exam_weights'] = $saved['exam_weights'];
+    }
+    $clean['primary_final'] = $saved['primary_final'] ?? 'latest';
     $school->forceFill(['report_card_settings' => $clean])->save();
 
     return $clean;

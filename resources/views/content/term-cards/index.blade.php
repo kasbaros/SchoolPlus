@@ -224,13 +224,8 @@
             <label class="sp-check"><input type="checkbox" name="show_positions" value="1" @checked($settings['show_positions'])> Positions (primary and A-level; O-level is never ranked)</label>
           </div>
         </fieldset>
-        <fieldset>
-          <legend>Primary final mark</legend>
-          <div class="checks">
-            <label class="sp-check"><input type="radio" name="primary_final" value="latest" @checked($settings['primary_final'] === 'latest')> The last exam of the term</label>
-            <label class="sp-check"><input type="radio" name="primary_final" value="average" @checked($settings['primary_final'] === 'average')> The average of the term's exams</label>
-          </div>
-        </fieldset>
+        <p class="sp-hint" style="margin: 0;">How Beginning, Mid-term and End of term make the term mark (primary, nursery and A-level) is set under
+          <a href="{{ route('exams.index') }}#weights">Exams → Term mark weights</a>.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="sp-button sp-quiet" data-bs-dismiss="modal">Cancel</button>

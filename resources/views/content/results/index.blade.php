@@ -8,6 +8,7 @@
   .rb-bar .sp-ctl { min-width: 200px; }
   .rb-bar label { display: block; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); margin-bottom: .25rem; }
   /* Exam picker: one card per exam in the term, wrapping, the chosen one unmistakable. */
+  .rb-sec { margin: 0 0 .4rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tk-ink-3); }
   .rb-pick { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
   .rb-pick a { display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; align-items: center; padding: .65rem .8rem; border: 1px solid var(--tk-border);
     border-radius: 10px; background: var(--tk-surface); color: var(--tk-ink); text-decoration: none; transition: border-color 160ms ease, background-color 160ms ease; }
@@ -175,9 +176,17 @@
     </div>
 
     @if ($exams->isNotEmpty())
+      @php
+        $secOrder = ['nursery', 'primary', 'o_level', 'a_level', 'all'];
+        $examSections = $exams->groupBy(fn($e) => $e->education_level ?: 'all')->sortBy(fn($l, $k) => array_search($k, $secOrder));
+      @endphp
       <nav aria-label="Pick an exam or assessment">
-        <ul class="rb-pick">
-          @foreach ($exams as $e)
+        @foreach ($examSections as $secKey => $secExams)
+        @if ($examSections->count() > 1)
+          <h2 class="rb-sec" id="rbSec{{ $secKey }}">{{ \App\Models\Subject::EDUCATION_LEVELS[$secKey] ?? $secKey }}</h2>
+        @endif
+        <ul class="rb-pick" @if ($examSections->count() > 1) aria-labelledby="rbSec{{ $secKey }}" @endif>
+          @foreach ($secExams as $e)
             <li class="{{ $partOf($e) === 'ca' ? 'is-ca' : ($partOf($e) === 'exam' ? 'is-exam' : '') }}">
               <a href="{{ route('results.index', ['term' => $term->id, 'exam' => $e->id]) }}" @if ($exam && $exam->id === $e->id) aria-current="page" @endif>
                 <i class="bx {{ \App\Services\exams\AssessmentRules::icon($e->type) }}" aria-hidden="true"></i>
@@ -192,6 +201,7 @@
             </li>
           @endforeach
         </ul>
+        @endforeach
       </nav>
     @endif
 

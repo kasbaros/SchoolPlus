@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Term;
 use App\Services\exams\AssessmentRules;
+use App\Services\exams\ExamWeights;
 use App\Services\exams\OLevelTermReport;
 use App\Services\subjects\EnrolmentService;
 use App\Services\subjects\UnebGrader;
@@ -127,8 +128,8 @@ class TermReportCards
     // The level part, per learner.
     $parts = match ($level) {
       'o_level' => $this->oLevelParts($schoolId, $term, $classId, $learners, $map, $subjects),
-      'a_level' => $this->aLevelParts($schoolId, $exams, $learners, $map, $subjects),
-      'primary' => $this->primaryParts($schoolId, $exams, $learners, $map, $subjects, $settings),
+      'a_level' => $this->aLevelParts($schoolId, $exams, $learners, $map, $subjects, ExamWeights::for($school, 'a_level')),
+      'primary' => $this->primaryParts($schoolId, $exams, $learners, $map, $subjects, ExamWeights::for($school, 'primary')),
     };
 
     // Positions (never for the competence-based O-level).
@@ -346,7 +347,7 @@ class TermReportCards
 
   // ---------------------------------------------------------------- A-level
 
-  private function aLevelParts(int $schoolId, Collection $exams, Collection $learners, array $map, Collection $subjects): array
+  private function aLevelParts(int $schoolId, Collection $exams, Collection $learners, array $map, Collection $subjects, array $weights): array
   {
     $ids = $learners->pluck('id')->all();
     $results = Result::withoutGlobalScopes()
@@ -368,18 +369,48 @@ class TermReportCards
       $rows = [];
       foreach ($mine->groupBy('subject_id') as $sid => $list) {
         $subject = $subjects[$sid];
-        // The latest exam of the term is the one reported; earlier mid-term marks sit beside it.
+        // The term's exams combine by the school's weights (Exams → Term mark
+        // weights), paper by paper; with none of the weighted exams sat, the
+        // latest exam stands in. Earlier mid-term marks sit beside it.
         $sorted = $list->sortBy(fn($r) => array_search($r->exam_id, $examOrder));
-        $main = $sorted->last();
-        $mid = $sorted->filter(fn($r) => in_array($r->exam_id, $midIds) && $r->id !== $main->id)->last();
-        $max = $this->maxScore($exams[$main->exam_id] ?? null, (int) $sid);
+        $counted = $sorted->filter(fn($r) => (float) ($weights[$exams[$r->exam_id]->type ?? ''] ?? 0) > 0);
+        if ($counted->isEmpty()) {
+          $counted = collect([$sorted->last()]);
+        }
+        $main = $counted->last();
+        $mid = $sorted->filter(fn($r) => in_array($r->exam_id, $midIds) && !$counted->contains('id', $r->id))->last();
 
-        $paperScores = $main->papers->sortBy('paper_no')->mapWithKeys(fn($p) => [(int) $p->paper_no => (float) $p->score])->all();
+        // Each result's weight; several exams of one kind share it.
+        $kindCount = $counted->countBy(fn($r) => $exams[$r->exam_id]->type ?? '')->all();
+        $paperPct = [];
+        $totalPct = [];
+        $totalOnly = [];
+        foreach ($counted as $r) {
+          $kind = $exams[$r->exam_id]->type ?? '';
+          $w = $counted->count() === 1 ? 1.0 : (float) ($weights[$kind] ?? 0) / max(1, $kindCount[$kind] ?? 1);
+          $mx = $this->maxScore($exams[$r->exam_id] ?? null, (int) $sid);
+          $totalPct[] = [$w, (float) $r->score / $mx * 100];
+          if ($r->papers->isNotEmpty()) {
+            foreach ($r->papers as $p) {
+              $paperPct[(int) $p->paper_no][] = [$w, (float) $p->score / $mx * 100];
+            }
+          } else {
+            $totalOnly[] = [$w, (float) $r->score / $mx * 100];
+          }
+        }
+        // An exam marked as one total counts towards every paper.
+        foreach (array_keys($paperPct) as $no) {
+          $paperPct[$no] = array_merge($paperPct[$no], $totalOnly);
+        }
+        ksort($paperPct);
+        $avg = fn(array $pairs) => array_sum(array_map(fn($x) => $x[0] * $x[1], $pairs)) / (array_sum(array_column($pairs, 0)) ?: 1);
+        $max = 100.0;
+        $paperScores = array_map($avg, $paperPct);
         $papersCount = max(1, (int) ($subject->papers_count ?: 1));
-        $scores = $paperScores ?: [1 => (float) $main->score];
+        $scores = $paperScores ?: [1 => $avg($totalPct)];
         $graded = UnebGrader::grade($scores, $paperScores ? $papersCount : 1, (bool) $subject->is_subsidiary, ($subject->type ?? null) === 'science', $max);
-        $letter = $graded['grade'] ?: (in_array($main->grade, array_keys(UnebGrader::POINTS), true) ? $main->grade : null);
-        $pct = max(0, min(100, (float) $main->score / $max * 100));
+        $letter = $graded['grade'] ?: ($counted->count() === 1 && in_array($main->grade, array_keys(UnebGrader::POINTS), true) ? $main->grade : null);
+        $pct = max(0, min(100, $avg($totalPct)));
 
         $rows[] = [
           'subject_id' => (int) $sid,
@@ -414,7 +445,7 @@ class TermReportCards
         'subject_ids' => array_column($rows, 'subject_id'),
         'rows' => $rows,
         'not_assessed' => [],
-        'columns' => ['mid' => collect($rows)->contains(fn($r) => $r['mid'] !== null)],
+        'columns' => ['mid' => collect($rows)->contains(fn($r) => $r['mid'] !== null), 'weights' => ExamWeights::describe($weights)],
         'overall' => [
           'points' => $assessed ? $points : null,
           'max_points' => 20,
@@ -441,7 +472,7 @@ class TermReportCards
 
   // ---------------------------------------------------------------- Primary
 
-  private function primaryParts(int $schoolId, Collection $exams, Collection $learners, array $map, Collection $subjects, array $settings): array
+  private function primaryParts(int $schoolId, Collection $exams, Collection $learners, array $map, Collection $subjects, array $weights): array
   {
     $ids = $learners->pluck('id')->all();
     $scale = $this->primaryScale($schoolId);
@@ -455,6 +486,8 @@ class TermReportCards
       ->groupBy('student_id');
     $usedExams = $ordered->filter(fn($e) => $results->flatten()->contains('exam_id', $e->id))->values();
     $columns = $usedExams->map(fn($e) => ['id' => $e->id, 'label' => $this->examShort($e)])->all();
+    $typeByExam = $exams->map(fn($e) => $e->type)->all();
+    $order = array_column($columns, 'id');
 
     $parts = [];
     foreach ($learners as $learner) {
@@ -467,8 +500,8 @@ class TermReportCards
         foreach ($list as $r) {
           $byExam[$r->exam_id] = round((float) $r->score / $this->maxScore($exams[$r->exam_id] ?? null, (int) $sid) * 100, 1);
         }
-        $inOrder = array_values(array_filter(array_map(fn($c) => $byExam[$c['id']] ?? null, $columns), fn($v) => $v !== null));
-        $final = $settings['primary_final'] === 'average' ? array_sum($inOrder) / count($inOrder) : end($inOrder);
+        // The term mark, from the school's weights (Exams → Term mark weights).
+        $final = ExamWeights::combine($byExam, $typeByExam, $weights, $order);
         $band = $this->band($final, $scale);
         $rows[] = [
           'subject_id' => (int) $sid,
@@ -497,7 +530,7 @@ class TermReportCards
         'subject_ids' => array_column($rows, 'subject_id'),
         'rows' => $rows,
         'not_assessed' => [],
-        'columns' => ['exams' => $columns],
+        'columns' => ['exams' => $columns, 'weights' => ExamWeights::describe($weights)],
         'overall' => [
           'total' => round($total, 1),
           'out_of' => count($rows) * 100,
