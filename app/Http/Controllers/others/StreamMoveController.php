@@ -72,7 +72,7 @@ class StreamMoveController extends Controller
     return response()->json(['warnings' => $this->service->check($schoolId, $data['students'], $to)]);
   }
 
-  public function move(Request $request): RedirectResponse
+  public function move(Request $request): RedirectResponse|JsonResponse
   {
     $data = $request->validate([
       'to' => ['required', 'integer'],
@@ -91,10 +91,11 @@ class StreamMoveController extends Controller
     try {
       $result = $this->service->move($schoolId, $data['students'], (int) $data['to'], $data['reason'], $data['note'] ?? null, (int) Auth::id());
     } catch (RuntimeException $e) {
-      return back()->withInput()->with('error', $e->getMessage());
+      return $request->wantsJson() ? response()->json(['message' => $e->getMessage()], 422) : back()->withInput()->with('error', $e->getMessage());
     } catch (Throwable $e) {
       Log::error('Stream move failed', ['school_id' => $schoolId, 'error' => $e->getMessage()]);
-      return back()->withInput()->with('error', 'The move could not be saved. Nothing was changed.');
+      $msg = 'The move could not be saved. Nothing was changed.';
+      return $request->wantsJson() ? response()->json(['message' => $msg], 500) : back()->withInput()->with('error', $msg);
     }
 
     $to = $this->service->classes($schoolId)->firstWhere('id', (int) $data['to']);
@@ -103,6 +104,10 @@ class StreamMoveController extends Controller
       : ($result['moved'] === 1 ? '1 student moved' : $result['moved'] . ' students moved') . ' to ' . $to->display_name . '.';
     if ($result['moved'] && $result['added']) {
       $msg .= ' ' . $result['added'] . ' compulsory ' . ($result['added'] === 1 ? 'subject was' : 'subjects were') . ' added for the new stream.';
+    }
+
+    if ($request->wantsJson()) {
+      return response()->json(['moved' => $result['moved'], 'skipped' => $result['skipped'], 'message' => $msg]);
     }
 
     return back()->with($result['moved'] ? 'success' : 'error', $msg);

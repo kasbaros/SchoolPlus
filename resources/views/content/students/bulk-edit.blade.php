@@ -176,6 +176,11 @@
   .be-dlg-hd { padding: 18px 20px 12px; }
   .be-dlg-hd h2 { font-size: 1.05rem; font-weight: 650; margin: 0 0 3px; color: var(--be-text); }
   .be-dlg-hd p { margin: 0; font-size: .8125rem; color: var(--be-text-2); }
+  .be-fee { font-size: .78rem; color: var(--be-text-2); }
+  .be-fee em { font-style: normal; color: var(--be-text-3); }
+  .be-fee.is-up strong { color: var(--be-warn, #b45309); }
+  .be-fee.is-down strong { color: var(--be-ok, #047857); }
+  .be-fee.is-note { color: var(--be-text-3); }
   .be-dlg-list { list-style: none; margin: 0; padding: 0 20px; overflow: auto; flex: 1; border-top: 1px solid var(--be-border); border-bottom: 1px solid var(--be-border); }
   .be-dlg-list li { padding: 10px 0; border-bottom: 1px solid var(--be-border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: .8125rem; }
   .be-dlg-list li:last-child { border-bottom: 0; }
@@ -369,6 +374,7 @@
 
   const BY_CLASS = @json(route('students.by-class'));
   const SAVE = @json(route('students.bulk-edit'));
+  const PREVIEW = @json(route('students.bulk-edit.preview'));
   const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
   const TYPES = ['Default', 'USE', 'UPOLET', 'Non-USE', 'Non-UPOLET'];
 
@@ -626,17 +632,51 @@
   });
 
   // ---------- Review & save ----------
-  el.review.addEventListener('click', () => {
+  const money = (n) => Math.round(Math.abs(n)).toLocaleString();
+  el.review.addEventListener('click', async () => {
     const c = changes(); if (!c.length) return;
-    el.dlgSub.textContent = `${plural(c.length, 'student')} in ${el.cls.options[el.cls.selectedIndex].text} will be updated.`;
+    const base = `${plural(c.length, 'student')} in ${el.cls.options[el.cls.selectedIndex].text} will be updated.`;
+    el.dlgSub.textContent = base + ' Checking what this does to term fees…';
     const line = (label, from, to) => `<span><em>${label}</em> ${esc(from || 'Not set')} → <strong>${esc(to)}</strong></span>`;
-    el.dlgList.innerHTML = c.map(({ s, sec, type }) => `<li>
-      <div class="be-who"><b>${esc(s.name)}</b><span>${esc(s.code || 'No code')}</span></div>
-      <div class="be-dlg-chg">${sec ? line('Section', s.sec || String(s.rawSec).trim(), sec) : ''}${type ? line('Type', s.type || String(s.rawType).trim(), type) : ''}</div>
-    </li>`).join('');
+    const draw = (fees) => {
+      el.dlgList.innerHTML = c.map(({ s, sec, type }) => {
+        const f = fees && fees[s.id];
+        let fee = '';
+        if (f && f.posts) fee = `<span class="be-fee ${f.delta > 0 ? 'is-up' : 'is-down'}"><em>Fees</em> ${money(f.from)} → <strong>${money(f.to)}</strong> (${f.delta > 0 ? '+' : '−'}${money(f.delta)})</span>`;
+        else if (f && f.note) fee = `<span class="be-fee is-note">${esc(f.note)}</span>`;
+        return `<li>
+          <div class="be-who"><b>${esc(s.name)}</b><span>${esc(s.code || 'No code')}</span></div>
+          <div class="be-dlg-chg">${sec ? line('Section', s.sec || String(s.rawSec).trim(), sec) : ''}${type ? line('Type', s.type || String(s.rawType).trim(), type) : ''}${fee}</div>
+        </li>`;
+      }).join('');
+    };
+    draw(null);
     el.dlgSave.querySelector('span').textContent = `Save ${plural(c.length, 'change')}`;
-    el.dlgSave.disabled = false;
+    el.dlgSave.disabled = true;
     el.dlg.showModal();
+    try {
+      const fd = new FormData();
+      c.forEach(({ s, sec, type }) => {
+        fd.append('student_ids[]', s.id);
+        if (sec) fd.append(`sections[${s.id}]`, sec);
+        if (type) fd.append(`student_types[${s.id}]`, type);
+      });
+      const res = await fetch(PREVIEW, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': CSRF } });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const list = Object.values(data.students || {});
+      const moved = list.filter((f) => f.posts);
+      const up = moved.filter((f) => f.delta > 0).reduce((a, f) => a + f.delta, 0);
+      const down = moved.filter((f) => f.delta < 0).reduce((a, f) => a - f.delta, 0);
+      const bits = [up && `${money(up)} UGX more`, down && `${money(down)} UGX less`].filter(Boolean).join(' and ');
+      el.dlgSub.textContent = base + (moved.length
+        ? ` Term fees for ${data.term}: ${bits}, posted as adjustments on ${plural(moved.length, 'statement')}.`
+        : ' Term fees don’t change.');
+      draw(data.students);
+    } catch (e) {
+      el.dlgSub.textContent = base + ' Couldn’t check the fee effect; fees are still adjusted on save.';
+    }
+    el.dlgSave.disabled = false;
     el.dlgSave.focus();
   });
   el.dlgBack.addEventListener('click', () => el.dlg.close());

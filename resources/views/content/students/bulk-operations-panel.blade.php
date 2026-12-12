@@ -51,6 +51,9 @@ Required:
     </button>
   </div>
 
+  @php
+    $bpCanText = \App\Services\SMS\SMSService::isConnected() && auth()->user()?->can('contact parents');
+  @endphp
   {{-- Operation Tabs --}}
   <div class="bulk-ops-tabs">
     <button type="button" class="bulk-ops-tab active" data-operation="edit" onclick="switchBulkOperation('edit')">
@@ -69,10 +72,12 @@ Required:
       <i class="bx bx-export"></i>
       <span>Export</span>
     </button>
-    <button type="button" class="bulk-ops-tab" data-operation="contact" onclick="switchBulkOperation('contact')">
-      <i class="bx bx-message-rounded"></i>
-      <span>Contact</span>
-    </button>
+    @if($bpCanText)
+      <button type="button" class="bulk-ops-tab" data-operation="contact" onclick="switchBulkOperation('contact')">
+        <i class="bx bx-message-rounded"></i>
+        <span>Text</span>
+      </button>
+    @endif
   </div>
 
   {{-- Content Area --}}
@@ -158,38 +163,58 @@ Required:
       </div>
     </div>
 
-    {{-- Operation: Bulk Transfer --}}
+    {{-- Operation: Bulk Transfer (a stream move: same level, fees unchanged, can be undone) --}}
+    @php
+      $bpStreams = auth()->user()?->school_id ? app(\App\Services\students\StreamMoveService::class)->classes((int) auth()->user()->school_id) : collect();
+      $bpLevels = $bpStreams->mapWithKeys(fn ($c) => [$c->id => (int) $c->level]);
+    @endphp
     <div class="bulk-ops-operation" data-operation="transfer">
       <div class="bulk-ops-section">
         <h3 class="bulk-ops-section-title">
           <i class="bx bx-transfer"></i>
-          Transfer to Another Class
+          Move to another stream
         </h3>
         <p class="bulk-ops-section-desc">
-          Move selected students to a different class. This will update their class assignment.
+          Move the ticked students to another stream of the same level. Fees don't change, compulsory subjects of the new stream are added, and the move can be undone from Stream moves.
         </p>
 
-        <div class="bulk-ops-form-group">
-          <label class="bulk-ops-label required">Target Class</label>
-          <select id="bulkTargetClass" class="bulk-ops-select" required>
-            <option value="">Select target class...</option>
-            @if(isset($classes))
-              @foreach($classes as $class)
-                <option value="{{ $class->id ?? $class['id'] }}">
-                  {{ $class->name ?? $class['name'] ?? $class['display'] ?? '' }}
-                </option>
-              @endforeach
-            @endif
-          </select>
-        </div>
-
-        <div class="bulk-ops-warning-box">
-          <i class="bx bx-error-circle"></i>
-          <div>
-            <strong>Important:</strong> Transferring students may affect their fee structure if the new class has
-            different fees.
+        @can('manage stream moves')
+          <div class="bulk-ops-warning-box" id="transferLevelNote" style="display:none">
+            <i class="bx bx-error-circle"></i>
+            <div id="transferLevelText"></div>
           </div>
-        </div>
+
+          <div class="bulk-ops-form-group">
+            <label class="bulk-ops-label required" for="bulkTargetClass">Move to</label>
+            <select id="bulkTargetClass" class="bulk-ops-select" required>
+              <option value="">Choose the stream…</option>
+              @foreach($bpStreams as $c)
+                <option value="{{ $c->id }}" data-level="{{ (int) $c->level }}">{{ $c->display_name ?: $c->level_name }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          <div class="bulk-ops-form-group">
+            <label class="bulk-ops-label required" for="bulkMoveReason">Reason</label>
+            <select id="bulkMoveReason" class="bulk-ops-select" required>
+              <option value="">Choose a reason…</option>
+              @foreach(\App\Models\StreamMove::REASONS as $k => $label)
+                <option value="{{ $k }}">{{ $label }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          <div class="bulk-ops-form-group">
+            <label class="bulk-ops-label" for="bulkMoveNote">Note <span class="text-muted">(optional)</span></label>
+            <input type="text" id="bulkMoveNote" class="bulk-ops-select" maxlength="500" placeholder="Anything the next person should know">
+          </div>
+          <script>window.BULK_STREAM_LEVELS = @json($bpLevels);</script>
+        @else
+          <div class="bulk-ops-warning-box">
+            <i class="bx bx-lock-alt"></i>
+            <div>Moving students between streams needs the "manage stream moves" permission. Ask an administrator.</div>
+          </div>
+        @endcan
 
         <div class="bulk-ops-preview" id="transferPreview">
           <div class="bulk-ops-preview-header">
@@ -316,69 +341,48 @@ Required:
     </div>
 
     {{-- Operation: Bulk Contact --}}
+    @if($bpCanText)
     <div class="bulk-ops-operation" data-operation="contact">
       <div class="bulk-ops-section">
         <h3 class="bulk-ops-section-title">
           <i class="bx bx-message-rounded"></i>
-          Send Bulk Message
+          Text the guardians
         </h3>
         <p class="bulk-ops-section-desc">
-          Send SMS or email to parents/guardians of selected students.
+          Send one text message to the guardian phone number of each ticked student. {student_name} and {school_name} are filled in for each student.
         </p>
 
         <div class="bulk-ops-form-group">
-          <label class="bulk-ops-label">Message Type</label>
-          <div class="bulk-ops-toggle-group">
-            <label class="bulk-ops-toggle">
-              <input type="radio" name="contact_type" value="sms" checked>
-              <span class="toggle-label">
-                                <i class="bx bx-message-dots"></i> SMS
-                            </span>
-            </label>
-            <label class="bulk-ops-toggle">
-              <input type="radio" name="contact_type" value="email">
-              <span class="toggle-label">
-                                <i class="bx bx-envelope"></i> Email
-                            </span>
-            </label>
-          </div>
-        </div>
-
-        <div class="bulk-ops-form-group" id="emailSubjectGroup" style="display: none;">
-          <label class="bulk-ops-label required">Subject</label>
-          <input type="text" id="bulkEmailSubject" class="bulk-ops-input" placeholder="Enter email subject">
-        </div>
-
-        <div class="bulk-ops-form-group">
-          <label class="bulk-ops-label">Message Template</label>
+          <label class="bulk-ops-label" for="bulkMessageTemplate">Start from</label>
           <select id="bulkMessageTemplate" class="bulk-ops-select">
-            <option value="">Custom Message</option>
-            <option value="fees_reminder">Fees Reminder</option>
-            <option value="attendance_alert">Attendance Alert</option>
-            <option value="general_notice">General Notice</option>
-            <option value="meeting_invite">Meeting Invitation</option>
+            <option value="">A blank message</option>
+            <option value="fees_reminder">Fees reminder</option>
+            <option value="attendance_alert">Attendance alert</option>
+            <option value="general_notice">General notice</option>
+            <option value="meeting_invite">Meeting invitation</option>
           </select>
         </div>
 
         <div class="bulk-ops-form-group">
-          <label class="bulk-ops-label required">Message</label>
-          <textarea id="bulkMessage" class="bulk-ops-textarea" rows="4"
+          <label class="bulk-ops-label required" for="bulkMessage">Message</label>
+          <textarea id="bulkMessage" class="bulk-ops-textarea" rows="4" maxlength="500"
                     placeholder="Type your message here..."></textarea>
           <div class="bulk-ops-char-count">
-            <span id="charCount">0</span>/160 characters
+            <span id="charCount">0</span>/160 characters per text
           </div>
         </div>
 
         <div class="bulk-ops-info-box">
           <i class="bx bx-info-circle"></i>
           <div>
-            Message will be sent to <strong id="contactCount">0</strong> guardians.
+            Goes to <strong id="contactCount">0</strong> guardians.
             <br>
-            <small class="text-muted">Students without guardian contact will be skipped.</small>
+            <small class="text-muted" id="contactSkipNote"></small>
           </div>
         </div>
       </div>
     </div>
+    @endif
   </div>
 
   {{-- Footer --}}
@@ -1312,7 +1316,15 @@ Required:
       document.getElementById('deactivateCount').textContent = count;
       document.getElementById('deactivateBadge').textContent = count;
       document.getElementById('exportCount').textContent = count;
-      document.getElementById('contactCount').textContent = count;
+      const contactCount = document.getElementById('contactCount');
+      if (contactCount) {
+        const withPhone = selectedStudents.filter(st => document.querySelector(`.stu-list-item[data-student-id="${st.id}"]`)?.dataset.hasPhone === '1').length;
+        contactCount.textContent = withPhone;
+        const skip = count - withPhone;
+        document.getElementById('contactSkipNote').textContent = skip
+          ? `${skip} ticked ${skip === 1 ? 'student has' : 'students have'} no guardian phone number and will be skipped.`
+          : 'Every ticked student has a guardian phone number.';
+      }
 
       // Populate deactivate list
       const deactivateList = document.getElementById('deactivateList');
@@ -1360,8 +1372,9 @@ Required:
           submitBtn.className = 'bulk-ops-btn primary';
           break;
         case 'transfer':
-          submitText.textContent = 'Transfer Students';
+          submitText.textContent = 'Move students';
           submitBtn.className = 'bulk-ops-btn primary';
+          prepareTransfer();
           break;
         case 'deactivate':
           submitText.textContent = 'Deactivate Students';
@@ -1419,8 +1432,44 @@ Required:
                 <span class="value">${selectedStudents.length}</span>
             </div>`);
         preview.innerHTML = changes.join('');
+        if (section || studentType) loadFeePreview(section, studentType);
       } else {
         preview.innerHTML = '<p class="text-muted">Select options above to see preview</p>';
+      }
+    }
+
+    // What the change does to this term's fees, from the server's own fee rules.
+    let feePreviewSeq = 0;
+    async function loadFeePreview(section, studentType) {
+      const seq = ++feePreviewSeq;
+      const box = document.getElementById('editPreviewContent');
+      const row = document.createElement('div');
+      row.className = 'bulk-ops-preview-item';
+      row.innerHTML = '<span class="label">Term fees</span><span class="value">Checking…</span>';
+      box.appendChild(row);
+      const fd = new FormData();
+      selectedStudents.forEach(s => fd.append('student_ids[]', s.id));
+      if (section) fd.append('section', section);
+      if (studentType) fd.append('student_type', studentType);
+      try {
+        const res = await fetch('{{ route("students.bulk-edit.preview") }}', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' } });
+        const data = await res.json();
+        if (seq !== feePreviewSeq) return;
+        const list = Object.values(data.students || {});
+        const moved = list.filter(p => p.posts);
+        const up = moved.filter(p => p.delta > 0).reduce((a, p) => a + p.delta, 0);
+        const down = moved.filter(p => p.delta < 0).reduce((a, p) => a - p.delta, 0);
+        const missing = list.filter(p => p.note && p.note.startsWith('No fee structure')).length;
+        const unbilled = list.filter(p => p.note && p.note.startsWith('Not billed')).length;
+        const parts = [];
+        if (up) parts.push('+' + up.toLocaleString() + ' UGX');
+        if (down) parts.push('−' + down.toLocaleString() + ' UGX');
+        let text = moved.length ? parts.join(', ') + ' across ' + moved.length + ' student' + (moved.length === 1 ? '' : 's') : 'No change';
+        if (unbilled) text += ' · ' + unbilled + ' not billed yet';
+        if (missing) text += ' · ' + missing + ' with no matching fee structure (left as is)';
+        row.innerHTML = '<span class="label">Term fees' + (data.term ? ' (' + escapeHtml(data.term) + ')' : '') + '</span><span class="value' + (moved.length ? ' changed' : '') + '">' + escapeHtml(text) + '</span>';
+      } catch (e) {
+        if (seq === feePreviewSeq) row.innerHTML = '<span class="label">Term fees</span><span class="value">Couldn’t check</span>';
       }
     }
 
@@ -1428,36 +1477,68 @@ Required:
     // TRANSFER OPERATION PREVIEW
     // ========================================================================
 
-    document.getElementById('bulkTargetClass')?.addEventListener('change', function() {
-      const preview = document.getElementById('transferPreviewContent');
-      const targetClass = this.options[this.selectedIndex];
+    // Stream moves stay within one level: offer only that level's streams.
+    function selectedLevels() {
+      const levels = window.BULK_STREAM_LEVELS || {};
+      const set = new Set();
+      selectedStudents.forEach(s => {
+        const item = document.querySelector(`.stu-list-item[data-student-id="${s.id}"]`);
+        const lv = levels[item?.dataset.classId];
+        if (lv !== undefined) set.add(lv);
+      });
+      return set;
+    }
 
-      if (this.value) {
-        preview.innerHTML = `
-                <div class="bulk-ops-preview-item">
-                    <span class="label">Students to Transfer</span>
-                    <span class="value">${selectedStudents.length}</span>
-                </div>
-                <div class="bulk-ops-preview-item">
-                    <span class="label">Target Class</span>
-                    <span class="value changed">${targetClass.text}</span>
-                </div>
-            `;
+    function prepareTransfer() {
+      const sel = document.getElementById('bulkTargetClass');
+      if (!sel) return;
+      const levels = selectedLevels();
+      const note = document.getElementById('transferLevelNote');
+      const text = document.getElementById('transferLevelText');
+      const one = levels.size === 1 ? [...levels][0] : null;
+      [...sel.options].forEach(o => { if (o.value) o.hidden = o.disabled = String(o.dataset.level) !== String(one); });
+      const choices = [...sel.options].filter(o => o.value && !o.disabled).length;
+      if (sel.selectedOptions[0]?.disabled) sel.value = '';
+      sel.disabled = one === null || choices < 2;
+      if (levels.size > 1) {
+        note.style.display = ''; text.innerHTML = '<strong>Pick students from one level.</strong> A stream move keeps students at their level; the ticked students are in ' + levels.size + ' different levels. To change a student\'s level, edit the student or use promotions.';
+      } else if (one !== null && choices < 2) {
+        note.style.display = ''; text.innerHTML = 'This level has only one stream, so there is nowhere to move these students.';
       } else {
-        preview.innerHTML = '<p class="text-muted">Select a target class to see preview</p>';
+        note.style.display = 'none';
+      }
+      document.getElementById('transferPreviewContent').innerHTML = '<p class="text-muted">Choose the stream to see a summary</p>';
+    }
+
+    let transferCheckSeq = 0;
+    document.getElementById('bulkTargetClass')?.addEventListener('change', async function() {
+      const preview = document.getElementById('transferPreviewContent');
+      if (!this.value) { preview.innerHTML = '<p class="text-muted">Choose the stream to see a summary</p>'; return; }
+      const target = this.options[this.selectedIndex].text;
+      const already = selectedStudents.filter(s => document.querySelector(`.stu-list-item[data-student-id="${s.id}"]`)?.dataset.classId === this.value).length;
+      const base = `<div class="bulk-ops-preview-item"><span class="label">Students to move</span><span class="value">${selectedStudents.length - already}</span></div>
+        <div class="bulk-ops-preview-item"><span class="label">To</span><span class="value changed">${escapeHtml(target)}</span></div>` +
+        (already ? `<div class="bulk-ops-preview-item"><span class="label">Already there, skipped</span><span class="value">${already}</span></div>` : '') +
+        `<div class="bulk-ops-preview-item"><span class="label">Fees</span><span class="value">No change</span></div>`;
+      preview.innerHTML = base + '<div class="bulk-ops-preview-item"><span class="label">Subjects</span><span class="value">Checking…</span></div>';
+      const seq = ++transferCheckSeq;
+      try {
+        const res = await fetch('{{ route("streams.check") }}', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }, body: JSON.stringify({ to: +this.value, students: selectedStudents.map(s => +s.id) }) });
+        const data = await res.json();
+        if (seq !== transferCheckSeq) return;
+        const warnings = Object.entries(data.warnings || {});
+        const names = Object.fromEntries(selectedStudents.map(s => [String(s.id), s.name]));
+        preview.innerHTML = base + (warnings.length
+          ? `<div class="bulk-ops-preview-item"><span class="label">Subjects</span><span class="value">${warnings.length} to check</span></div>` + warnings.map(([id, notes]) => `<p class="text-muted" style="margin:4px 0 0;font-size:.8rem"><strong>${escapeHtml(names[id] || 'Student')}:</strong> ${escapeHtml(notes.join(' '))}</p>`).join('')
+          : '<div class="bulk-ops-preview-item"><span class="label">Subjects</span><span class="value">No problems</span></div>');
+      } catch (e) {
+        if (seq === transferCheckSeq) preview.innerHTML = base;
       }
     });
 
     // ========================================================================
     // CONTACT OPERATION
     // ========================================================================
-
-    document.querySelectorAll('input[name="contact_type"]').forEach(input => {
-      input.addEventListener('change', function() {
-        const emailSubjectGroup = document.getElementById('emailSubjectGroup');
-        emailSubjectGroup.style.display = this.value === 'email' ? 'block' : 'none';
-      });
-    });
 
     document.getElementById('bulkMessage')?.addEventListener('input', function() {
       document.getElementById('charCount').textContent = this.value.length;
@@ -1564,22 +1645,43 @@ Required:
     }
 
     function executeBulkTransfer(studentIds) {
-      const targetClass = document.getElementById('bulkTargetClass').value;
+      const targetClass = document.getElementById('bulkTargetClass')?.value;
+      const reason = document.getElementById('bulkMoveReason')?.value;
+      const note = document.getElementById('bulkMoveNote')?.value.trim() || null;
 
       if (!targetClass) {
-        showOperationToast('Please select a target class', 'warning');
+        showOperationToast('Choose the stream to move the students to', 'warning');
+        return;
+      }
+      if (!reason) {
+        showOperationToast('Choose a reason for the move', 'warning');
         return;
       }
 
-      showProcessing('Transferring Students', 'Moving students to new class...');
+      showProcessing('Moving students', 'Moving the students to their new stream…');
 
-      // This would need a new endpoint - for now, simulate
-      simulateProgress(() => {
-        hideProcessing();
-        showOperationToast('Students transferred successfully!', 'success');
-        closeBulkOperations();
-        setTimeout(() => window.location.reload(), 1000);
-      });
+      fetch('{{ route("streams.move") }}', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        body: JSON.stringify({ to: +targetClass, students: studentIds.map(Number), reason, note }),
+      })
+        .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+          hideProcessing();
+          if (!ok) {
+            const first = data.errors ? Object.values(data.errors).flat()[0] : null;
+            showOperationToast(first || data.message || 'The move could not be saved. Nothing was changed.', 'error');
+            return;
+          }
+          showOperationToast(data.message, data.moved ? 'success' : 'info');
+          closeBulkOperations();
+          if (data.moved) setTimeout(() => window.location.reload(), 1200);
+        })
+        .catch(() => {
+          hideProcessing();
+          showOperationToast('The move could not be saved. Nothing was changed.', 'error');
+        });
     }
 
     function executeBulkDeactivate(studentIds) {
@@ -1651,30 +1753,48 @@ Required:
     }
 
     function executeBulkContact(studentIds) {
-      const contactType = document.querySelector('input[name="contact_type"]:checked').value;
-      const message = document.getElementById('bulkMessage').value.trim();
-      const subject = document.getElementById('bulkEmailSubject')?.value.trim() || '';
+      const field = document.getElementById('bulkMessage');
+      const message = field?.value.trim();
 
       if (!message) {
-        showOperationToast('Please enter a message', 'warning');
-        document.getElementById('bulkMessage').focus();
+        showOperationToast('Type the message to send', 'warning');
+        field?.focus();
+        return;
+      }
+      if (document.getElementById('contactCount')?.textContent === '0') {
+        showOperationToast('None of the ticked students has a guardian phone number', 'warning');
         return;
       }
 
-      if (contactType === 'email' && !subject) {
-        showOperationToast('Please enter an email subject', 'warning');
-        document.getElementById('bulkEmailSubject').focus();
-        return;
-      }
+      showProcessing('Sending texts', 'Sending to the guardians…');
 
-      showProcessing('Sending Messages', 'Sending to guardians...');
+      const fd = new FormData();
+      fd.append('contact_type', 'sms');
+      fd.append('recipient_filter', 'custom');
+      fd.append('message', message);
+      studentIds.forEach(id => fd.append('student_ids[]', id));
 
-      // This would call the bulk contact endpoint
-      simulateProgress(() => {
-        hideProcessing();
-        showOperationToast('Messages sent successfully!', 'success');
-        closeBulkOperations();
-      });
+      fetch('{{ route("students.bulk-contact") }}', {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+      })
+        .then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+        .then(({ ok, data }) => {
+          hideProcessing();
+          if (!ok) {
+            const first = data.errors ? Object.values(data.errors).flat()[0] : null;
+            showOperationToast(first || data.message || 'The messages could not be sent.', 'error');
+            return;
+          }
+          showOperationToast(data.message, data.sent ? (data.failed ? 'warning' : 'success') : 'error');
+          if (data.sent) closeBulkOperations();
+        })
+        .catch(() => {
+          hideProcessing();
+          showOperationToast('The messages could not be sent.', 'error');
+        });
     }
 
     // ========================================================================
@@ -1696,21 +1816,6 @@ Required:
     function updateProgress(percent) {
       document.getElementById('bulkOpsProgressBar').style.width = percent + '%';
       document.getElementById('bulkOpsProgressText').textContent = percent + '%';
-    }
-
-    function simulateProgress(callback) {
-      let progress = 0;
-      const interval = setInterval(() => {
-        progress += Math.random() * 20;
-        if (progress >= 100) {
-          progress = 100;
-          clearInterval(interval);
-          updateProgress(100);
-          setTimeout(callback, 500);
-        } else {
-          updateProgress(Math.floor(progress));
-        }
-      }, 300);
     }
 
     // ========================================================================

@@ -1009,7 +1009,8 @@ class StudentController extends Controller
     return view('content.students.bulk-edit', compact('classes'));
   }
 
-  public function bulkEdit(Request $request): RedirectResponse|JsonResponse
+  /** What Mass Edit or the bulk panel asked to change: [ids, sections, types, statuses]. */
+  private function bulkEditInput(Request $request): array
   {
     $validated = $request->validate([
       'student_ids' => 'required|array',
@@ -1043,13 +1044,38 @@ class StudentController extends Controller
     // Stored the way most records have them: "Day" / "Boarding".
     $sections = array_map(fn ($v) => $v === null || $v === '' ? $v : ucfirst(strtolower($v)), $sections);
 
+    return [$studentIds, $sections, $studentTypes, $statuses];
+  }
+
+  /** Each student's fee change for a proposed Mass Edit, before anything is saved. */
+  public function bulkEditPreview(Request $request, \App\Services\fees\StudentFeeChangeService $feeChange): JsonResponse
+  {
+    [$studentIds, $sections, $studentTypes] = $this->bulkEditInput($request);
+    $schoolId = Auth::user()->school_id;
+    $term = $feeChange->currentTerm($schoolId);
+    $out = [];
+    foreach (Student::withoutGlobalScopes()->where('school_id', $schoolId)->whereIn('id', $studentIds)->get() as $s) {
+      $p = $feeChange->preview($s, ['section' => $sections[$s->id] ?? null, 'student_type' => $studentTypes[$s->id] ?? null], $term);
+      $out[$s->id] = $p;
+    }
+
+    return response()->json(['term' => $term ? trim($term->type . ' ' . $term->academic_year) : null, 'students' => $out]);
+  }
+
+  public function bulkEdit(Request $request): RedirectResponse|JsonResponse
+  {
+    [$studentIds, $sections, $studentTypes, $statuses] = $this->bulkEditInput($request);
+    $feeChange = app(\App\Services\fees\StudentFeeChangeService::class);
+    $fees = ['adjusted' => 0, 'up' => 0.0, 'down' => 0.0, 'notes' => []];
+
     try {
       $updatedCount = 0;
 
       $schoolId = Auth::user()->school_id;
-      DB::transaction(function () use ($studentIds, $sections, $studentTypes, $statuses, $schoolId, &$updatedCount) {
+      DB::transaction(function () use ($studentIds, $sections, $studentTypes, $statuses, $schoolId, $feeChange, &$fees, &$updatedCount) {
         foreach ($studentIds as $studentId) {
           $student = Student::withoutGlobalScopes()->where('school_id', $schoolId)->findOrFail($studentId);
+          $before = \App\Services\fees\StudentFeeChangeService::snapshot($student);
           $changed = false;
 
           if (isset($sections[$studentId]) && $sections[$studentId] !== '') {
@@ -1069,6 +1095,18 @@ class StudentController extends Controller
           if ($changed && $student->isDirty()) {
             $student->save();
             $updatedCount++;
+            // Section or type decides the term fee: post the difference if already billed.
+            $r = $feeChange->apply($student, $before, (int) Auth::id());
+            if (!empty($r['statement_id'])) {
+              $fees['adjusted']++;
+              if ($r['delta'] > 0) {
+                $fees['up'] += $r['delta'];
+              } else {
+                $fees['down'] += -$r['delta'];
+              }
+            } elseif (!empty($r['note']) && str_starts_with($r['note'], 'No fee structure')) {
+              $fees['notes'][] = trim($student->first_name . ' ' . $student->surname) . ': ' . $r['note'];
+            }
           }
         }
       });
@@ -1076,12 +1114,23 @@ class StudentController extends Controller
       $message = $updatedCount > 0
         ? "Successfully updated {$updatedCount} student(s)."
         : 'No changes were made.';
+      if ($fees['adjusted']) {
+        $bits = array_filter([
+          $fees['up'] ? number_format($fees['up']) . ' UGX more' : null,
+          $fees['down'] ? number_format($fees['down']) . ' UGX less' : null,
+        ]);
+        $message .= ' Term fees adjusted for ' . $fees['adjusted'] . ' (' . implode(', ', $bits) . ').';
+      }
+      if ($fees['notes']) {
+        $message .= ' ' . count($fees['notes']) . ' had no matching fee structure, so their fees were left as they were.';
+      }
 
       if ($request->ajax() || $request->wantsJson()) {
         return response()->json([
           'success' => true,
           'message' => $message,
           'updated_count' => $updatedCount,
+          'fees' => $fees,
         ]);
       }
 
@@ -1412,7 +1461,7 @@ class StudentController extends Controller
     }
   }
 
-  private function sendSMS(StudentContact $contactLog): void
+  private function sendSMS(StudentContact $contactLog): bool
   {
     $smsService = app(SMSService::class);
 
@@ -1423,10 +1472,11 @@ class StudentController extends Controller
 
     if ($result['success']) {
       $contactLog->markAsSent($result['sid']);
-      $contactLog->markAsDelivered();
-    } else {
-      $contactLog->markAsFailed($result['error']);
+      return true;
     }
+
+    $contactLog->markAsFailed($result['error']);
+    return false;
   }
 
   private function sendEmail(StudentContact $contactLog): void
@@ -1468,8 +1518,18 @@ class StudentController extends Controller
     return view('content.students.bulk-contact', compact('classes', 'templates'));
   }
 
-  public function sendBulkContact(Request $request): RedirectResponse
+  public function sendBulkContact(Request $request): RedirectResponse|JsonResponse
   {
+    $refuse = function (string $msg, int $code = 422) use ($request) {
+      return $request->wantsJson() ? response()->json(['message' => $msg], $code) : redirect()->back()->withInput()->with('error', $msg);
+    };
+    if ($request->input('contact_type') === 'email') {
+      return $refuse('Email to guardians isn\'t available: the school has no guardian email addresses on file. Send a text message instead.');
+    }
+    if (!SMSService::isConnected()) {
+      return $refuse('Text messages aren\'t connected for this school yet, so nothing was sent. An SMS provider has to be set up first.');
+    }
+
     $validated = $request->validate([
       'contact_type' => 'required|in:sms,email',
       'message' => 'required|string|max:500',
@@ -1500,7 +1560,7 @@ class StudentController extends Controller
       $students = $studentsQuery->get();
 
       if ($students->isEmpty()) {
-        return redirect()->back()->with('error', 'No students found matching your criteria.');
+        return $refuse('No current students found matching your choice.');
       }
 
       $validStudents = $students->filter(function ($student) use ($validated) {
@@ -1511,8 +1571,9 @@ class StudentController extends Controller
         }
       });
 
+      $noPhone = $students->count() - $validStudents->count();
       if ($validStudents->isEmpty()) {
-        return redirect()->back()->with('error', 'No students have the required contact information.');
+        return $refuse('None of these students has a guardian phone number on file, so nothing was sent.');
       }
 
       $message = $validated['message'];
@@ -1534,7 +1595,10 @@ class StudentController extends Controller
 
       foreach ($validStudents as $student) {
         try {
-          $personalizedMessage = $message;
+          $personalizedMessage = strtr($message, [
+            '{student_name}' => trim($student->first_name . ' ' . $student->surname),
+            '{school_name}' => $school->name,
+          ]);
           if (isset($baseTemplate)) {
             $templateVariables = [
               'student_name' => $student->first_name . ' ' . $student->surname,
@@ -1560,10 +1624,8 @@ class StudentController extends Controller
             'metadata' => ['bulk_send' => true]
           ]);
 
-          if ($validated['contact_type'] === 'sms') {
-            $this->sendSMS($contactLog);
-          } else {
-            $this->sendEmail($contactLog);
+          if (!$this->sendSMS($contactLog)) {
+            throw new Exception($contactLog->fresh()->error_message ?? 'The SMS provider refused the message.');
           }
 
           $results['successful']++;
@@ -1587,16 +1649,25 @@ class StudentController extends Controller
         }
       }
 
-      Log::info('Bulk contact completed', $results);
+      Log::info('Bulk contact completed', collect($results)->except('details')->all());
 
-      return redirect()->back()->with('success',
-        "Bulk {$validated['contact_type']} completed. " .
-        "Sent: {$results['successful']}, Failed: {$results['failed']}"
-      );
+      $msg = ($results['successful'] === 1 ? '1 message' : $results['successful'] . ' messages') . ' sent.';
+      if ($results['failed']) {
+        $msg .= ' ' . $results['failed'] . ' failed.';
+      }
+      if ($noPhone) {
+        $msg .= ' ' . ($noPhone === 1 ? '1 student has' : $noPhone . ' students have') . ' no guardian phone number and ' . ($noPhone === 1 ? 'was' : 'were') . ' skipped.';
+      }
+
+      if ($request->wantsJson()) {
+        return response()->json(['sent' => $results['successful'], 'failed' => $results['failed'], 'skipped' => $noPhone, 'message' => $msg]);
+      }
+
+      return redirect()->back()->with($results['successful'] ? 'success' : 'error', $msg);
 
     } catch (Exception $e) {
       Log::error('Bulk contact error', ['error' => $e->getMessage()]);
-      return redirect()->back()->with('error', 'Failed to send bulk messages. Please try again.');
+      return $refuse('The messages could not be sent. Please try again.', 500);
     }
   }
 
@@ -1787,6 +1858,7 @@ class StudentController extends Controller
       'parent_guardian_contact' => 'required|string|max:20',
     ]);
 
+    $before = \App\Services\fees\StudentFeeChangeService::snapshot($student);
     $student->update([
       'first_name' => $validated['first_name'],
       'surname' => $validated['surname'],
@@ -1808,16 +1880,22 @@ class StudentController extends Controller
       'parent_guardian_contact' => $validated['parent_guardian_contact'],
     ]);
 
+    // A new section, type or class level changes the term fee: post the difference if already billed.
+    $fee = app(\App\Services\fees\StudentFeeChangeService::class)->apply($student, $before, (int) Auth::id());
+    $feeNote = !empty($fee['statement_id'])
+      ? ' Term fees ' . ($fee['delta'] > 0 ? 'increased' : 'reduced') . ' by ' . number_format(abs($fee['delta'])) . ' UGX for ' . $fee['term'] . '.'
+      : (!empty($fee['note']) && str_starts_with($fee['note'], 'No fee structure') ? ' ' . $fee['note'] : '');
+
     if ($request->ajax() || $request->wantsJson()) {
       return response()->json([
         'success' => true,
-        'message' => 'Student updated successfully',
+        'message' => 'Student updated successfully.' . $feeNote,
         'student' => $student->load('class', 'currentTerm'),
       ]);
     }
 
     return redirect()->route('students.show', $student->id)
-      ->with('success', 'Student updated successfully');
+      ->with('success', 'Student updated successfully.' . $feeNote);
   }
 
   public function getInterventionDetails($interventionId): JsonResponse

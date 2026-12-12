@@ -27,6 +27,13 @@ class SMSService
   }
 
 
+  /** True only when messages really leave the system (the "log" driver just writes them to the log). */
+  public static function isConnected(): bool
+  {
+    return config('services.sms.driver') === 'twilio'
+      && filled(config('services.twilio.sid')) && filled(config('services.twilio.token')) && filled(config('services.twilio.from'));
+  }
+
   public function sendBulk(array $recipients, string $message, array $options = []): array
   {
     $results = [];

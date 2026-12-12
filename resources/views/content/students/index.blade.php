@@ -66,7 +66,7 @@
 
     /* Kit bridge: inside the SP kit the --stu-* names follow the --tk-* tokens,
        so this page matches the rest of the app in light and dark mode. */
-    .sp-page, .sp-dialog {
+    .sp-page, .sp-dialog, .stu-bulk-actions {
       --stu-primary: var(--tk-primary);
       --stu-primary-light: var(--tk-primary-strong);
       --stu-primary-soft: var(--tk-primary-soft);
@@ -98,7 +98,7 @@
       --stu-shadow-sm: none; --stu-shadow-md: 0 4px 12px rgba(0, 0, 0, .3); --stu-shadow-lg: 0 8px 24px rgba(0, 0, 0, .35);
     }
     .sp-page.stu-hub { max-width: none; }
-    .stu-hub .stu-list-footer-actions .sp-button, .stu-hub .stu-bulk-actions .sp-button { white-space: nowrap; }
+    .stu-hub .stu-list-footer-actions .sp-button, .stu-bulk-actions .sp-button { white-space: nowrap; }
     .stu-hub .stu-empty-state .sp-button, .stu-hub .stu-no-selection .sp-button { margin-inline: auto; }
 
     /* ============================================
@@ -1385,28 +1385,41 @@
        BULK ACTIONS BAR
        ============================================ */
     .stu-bulk-actions {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      z-index: 1040;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 32px);
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 12px 16px;
-      background: var(--stu-primary-soft);
-      border-bottom: 1px solid var(--stu-primary);
-      animation: slideDown 0.2s ease;
+      padding: 10px 12px 10px 18px;
+      background: var(--stu-surface, #111827);
+      border: 1px solid var(--stu-primary);
+      border-radius: 14px;
+      box-shadow: var(--stu-shadow-lg, 0 12px 32px rgba(0, 0, 0, .28));
+      animation: stuBarIn 0.2s cubic-bezier(0.23, 1, 0.32, 1);
     }
 
-    @keyframes slideDown {
+    @keyframes stuBarIn {
       from {
         opacity: 0;
-        transform: translateY(-10px);
+        transform: translate(-50%, 12px);
       }
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translate(-50%, 0);
       }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .stu-bulk-actions { animation: none; }
+    }
+
     .stu-bulk-info {
-      flex: 1;
+      white-space: nowrap;
       font-size: 0.9rem;
       font-weight: 600;
       color: var(--stu-primary);
@@ -1469,6 +1482,19 @@
     .stu-select-all-row label {
       cursor: pointer;
       user-select: none;
+      color: var(--stu-text-primary);
+      font-weight: 600;
+    }
+
+    .stu-select-hint {
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: var(--stu-text-secondary);
+      text-align: right;
+    }
+
+    @media (max-width: 575px) {
+      .stu-select-hint { display: none; }
     }
 
     .stu-active-filters {
@@ -1691,8 +1717,17 @@
           </div>
         </div>
 
-        <!-- Bulk Actions Bar (hidden by default) -->
-        <div class="stu-bulk-actions" id="bulkActionsBar" style="display: none;">
+        <!-- Select all + hint -->
+        @if($students->count() > 0)
+          <div class="stu-select-all-row">
+            <input type="checkbox" class="stu-checkbox" id="selectAllStudents" aria-label="Select every student on this page">
+            <label for="selectAllStudents">Select all on this page</label>
+            <span class="stu-select-hint">Tick students to edit, move, export or deactivate them together</span>
+          </div>
+        @endif
+
+        <!-- Bulk Actions Bar (floats at the bottom once students are ticked) -->
+        <div class="stu-bulk-actions" id="bulkActionsBar" role="toolbar" aria-label="Actions for ticked students" style="display: none;">
           <div class="stu-bulk-info">
             <span id="selectedCount">0</span> selected
           </div>
@@ -1710,9 +1745,13 @@
             <button type="button" class="sp-button sp-quiet sp-sm" onclick="openBulkOperations('export')">
               <i class="bx bx-export"></i> Export
             </button>
-            <button type="button" class="sp-button sp-quiet sp-sm" onclick="openBulkOperations('contact')">
-              <i class="bx bx-message-rounded"></i> Contact
-            </button>
+            @if(\App\Services\SMS\SMSService::isConnected())
+              @can('contact parents')
+                <button type="button" class="sp-button sp-quiet sp-sm" onclick="openBulkOperations('contact')">
+                  <i class="bx bx-message-rounded"></i> Text guardians
+                </button>
+              @endcan
+            @endif
             <button type="button" class="sp-button sp-danger sp-sm" id="bulkDeactivateBtn" onclick="openBulkOperations('deactivate')">
               <i class="bx bx-user-x"></i> Deactivate
             </button>
@@ -1727,7 +1766,8 @@
                 data-student-id="{{ $student->id }}"
                 data-student-name="{{ $student->first_name }} {{ $student->surname }}"
                 data-student-code="{{ $student->student_code ?? $student->legacy_code ?? '' }}"
-                data-class-id="{{ $student->class_id ?? '' }}">
+                data-class-id="{{ $student->class_id ?? '' }}"
+                data-has-phone="{{ filled($student->parent_guardian_contact) ? 1 : 0 }}">
                 <div class="stu-list-checkbox">
                   <input type="checkbox" class="stu-checkbox student-select-checkbox"
                          value="{{ $student->id }}"
@@ -2864,6 +2904,8 @@
       const detailContent = document.getElementById('detailContent');
       const contextMenu = document.getElementById('contextMenu');
       const bulkActionsBar = document.getElementById('bulkActionsBar');
+      // The list panel's glass blur would pin a fixed bar inside it; float it from the body instead.
+      if (bulkActionsBar) document.body.appendChild(bulkActionsBar);
       const studentCheckboxes = document.querySelectorAll('.student-select-checkbox');
 
       // Load first student on page load
@@ -2921,6 +2963,11 @@
         const checkedBoxes = document.querySelectorAll('.student-select-checkbox:checked');
         const count = checkedBoxes.length;
 
+        if (selectAll) {
+          selectAll.checked = count > 0 && count === studentCheckboxes.length;
+          selectAll.indeterminate = count > 0 && count < studentCheckboxes.length;
+        }
+
         if (count > 0) {
           bulkActionsBar.style.display = 'flex';
           const selectedCountEl = document.getElementById('selectedCount');
@@ -2936,16 +2983,11 @@
         updateBulkActionsBar();
       });
 
-      // Bulk deactivate button
-      document.getElementById('bulkDeactivateBtn')?.addEventListener('click', function() {
-        const checkedBoxes = document.querySelectorAll('.student-select-checkbox:checked');
-        const studentIds = Array.from(checkedBoxes).map(cb => cb.value);
-
-        if (studentIds.length === 0) return;
-
-        document.getElementById('bulkDeactivationStudentIds').value = studentIds.join(',');
-        document.getElementById('bulkDeactivateCount').textContent = studentIds.length;
-        new bootstrap.Modal(document.getElementById('bulkDeactivateModal')).show();
+      // Select every student on this page
+      const selectAll = document.getElementById('selectAllStudents');
+      selectAll?.addEventListener('change', function() {
+        studentCheckboxes.forEach(cb => cb.checked = this.checked);
+        updateBulkActionsBar();
       });
 
       // Close context menu on click outside
@@ -3292,6 +3334,4 @@
       }
     });
   </script>
-
-  @include('content.students.bulk-operations-panel')
 @endsection

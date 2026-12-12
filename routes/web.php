@@ -230,6 +230,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::middleware('can:edit students')->group(function () {
       Route::get('/bulk-edit', [StudentController::class, 'showBulkEdit'])->name('bulk-edit');
       Route::post('/bulk-edit', [StudentController::class, 'bulkEdit']);
+      Route::post('/bulk-edit/preview', [StudentController::class, 'bulkEditPreview'])->name('bulk-edit.preview');
 
       // ============================================================
       // NEW ROUTE: Bulk Transfer for class changes
