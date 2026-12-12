@@ -1576,7 +1576,7 @@
         </button>
         <a href="{{ route('bulk-students.index') }}" class="sp-button sp-quiet">
           <i class="bx bx-cloud-upload" aria-hidden="true"></i>
-          Bulk Upload
+          Import students
         </a>
         <button type="button" class="sp-button sp-go" onclick="openStudentForm()">
           <i class="bx bx-plus" aria-hidden="true"></i>
@@ -1798,7 +1798,7 @@
             </button>
             <a href="{{ route('bulk-students.index') }}" class="sp-button sp-quiet">
               <i class="bx bx-upload"></i>
-              Bulk Upload
+              Import students
             </a>
           </div>
         </div>

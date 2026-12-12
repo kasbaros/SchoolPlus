@@ -1521,7 +1521,6 @@ Required:
 
       showProcessing('Updating Students', 'Applying changes to selected students...');
 
-      // Simulate API call - replace with actual endpoint
       const formData = new FormData();
       formData.append('_token', '{{ csrf_token() }}');
       studentIds.forEach(id => formData.append('student_ids[]', id));
@@ -1533,7 +1532,8 @@ Required:
         method: 'POST',
         body: formData,
         headers: {
-          'X-Requested-With': 'XMLHttpRequest'
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json'
         }
       })
         .then(response => {
@@ -1545,9 +1545,16 @@ Required:
         })
         .then(data => {
           hideProcessing();
-          showOperationToast('Students updated successfully!', 'success');
+          if (!data) return;
+          if (data.success === false || data.errors) {
+            const first = data.errors ? Object.values(data.errors).flat()[0] : null;
+            showOperationToast(first || data.message || 'Failed to update students', 'error');
+            return;
+          }
+          const n = data.updated_count ?? 0;
+          showOperationToast(n ? data.message : 'Nothing changed: the ticked students already had those values.', n ? 'success' : 'info');
           closeBulkOperations();
-          setTimeout(() => window.location.reload(), 1000);
+          if (n) setTimeout(() => window.location.reload(), 1000);
         })
         .catch(error => {
           hideProcessing();

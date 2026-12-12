@@ -179,7 +179,7 @@ class StudentService
     }
   }
 
-  protected function getLastStudentCode($schoolId): int
+  public function getLastStudentCode($schoolId): int
   {
     $lastStudent = Student::where('school_id', $schoolId)->orderBy('student_code', 'desc')->first();
     if ($lastStudent) {

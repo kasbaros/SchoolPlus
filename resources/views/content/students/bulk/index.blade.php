@@ -1,14 +1,6 @@
-@php
-  use Carbon\Carbon;
-  $buClasses = $classes->map(fn ($c) => [
-    'stream' => trim((string) $c->name),
-    'level' => trim((string) $c->level_name),
-    'order' => (int) $c->order,
-  ])->values();
-@endphp
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Bulk Upload Students')
+@section('title', 'Import students')
 
 @section('vendor-style')
 <style>
@@ -245,28 +237,135 @@
       --bu-warn: var(--tk-warn);
       --bu-warn-soft: var(--tk-warn-soft);
   }
+
+  /* ── Import students (2026-12) ── */
+  .bu-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .bu-mode { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: var(--bu-radius); border: 1px solid var(--bu-border); background: var(--bu-surface); cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
+  .bu-mode:hover { border-color: var(--bu-border-strong); }
+  .bu-mode input { position: absolute; opacity: 0; pointer-events: none; }
+  .bu-mode > i { font-size: 1.35rem; color: var(--bu-text-3); margin-top: 1px; }
+  .bu-mode b { display: block; font-size: .9375rem; font-weight: 650; color: var(--bu-text); }
+  .bu-mode span { display: block; font-size: .8125rem; color: var(--bu-text-2); margin-top: 2px; line-height: 1.45; }
+  .bu-mode:has(input:checked) { border-color: var(--bu-primary); background: var(--bu-primary-soft); box-shadow: inset 0 0 0 1px var(--bu-primary); }
+  .bu-mode:has(input:checked) > i { color: var(--bu-primary); }
+  .bu-mode:has(input:focus-visible) { outline: 2px solid var(--bu-primary); outline-offset: 2px; }
+  .bu-mode.is-locked { cursor: not-allowed; opacity: .6; }
+
+  [data-show-mode]:not(.is-mode) { display: none !important; }
+
+  .bu-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--bu-text-2); }
+  .bu-select, .bu-input { height: 34px; border-radius: 8px; border: 1px solid var(--bu-border-strong); background: var(--bu-surface); color: var(--bu-text); font-size: .8125rem; padding: 0 10px; min-width: 0; }
+  .bu-select:focus, .bu-input:focus { outline: 2px solid var(--bu-primary); outline-offset: 1px; border-color: var(--bu-primary); }
+  body[data-theme="dark"] .bu-select, body[data-theme="dark"] .bu-input { background: #0f172a; }
+
+  /* Column matching */
+  .bu-map { margin-top: 14px; border: 1px solid var(--bu-border); border-radius: 10px; }
+  .bu-map summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 11px 14px; font-size: .8125rem; color: var(--bu-text-2); }
+  .bu-map summary::-webkit-details-marker { display: none; }
+  .bu-map summary b { color: var(--bu-text); font-weight: 600; }
+  .bu-map summary .bu-map-go { margin-left: auto; color: var(--bu-primary); font-weight: 600; }
+  .bu-map.is-bad { border-color: var(--bu-bad); }
+  .bu-map.is-bad summary b { color: var(--bu-bad); }
+  .bu-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 16px; padding: 12px 14px 14px; border-top: 1px solid var(--bu-border); }
+  .bu-map-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; align-items: center; font-size: .8125rem; }
+  .bu-map-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bu-text); }
+  .bu-map-row > span em { font-style: normal; color: var(--bu-text-3); }
+  .bu-map-row .bu-select { width: 100%; }
+  .bu-map-row.is-off > span { color: var(--bu-text-3); text-decoration: line-through; }
+  .bu-map-need { padding: 0 14px 12px; font-size: .8125rem; color: var(--bu-bad); }
+
+  /* Review */
+  .bu-sum.is-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bu-filter { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bu-surface-2); border: 1px solid var(--bu-border); gap: 2px; flex-wrap: wrap; }
+  .bu-filter button { border: 0; background: transparent; color: var(--bu-text-2); font-size: .8125rem; font-weight: 600; padding: 6px 11px; border-radius: 7px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .bu-filter button em { font-style: normal; font-weight: 500; color: var(--bu-text-3); font-variant-numeric: tabular-nums; }
+  .bu-filter button[aria-pressed="true"] { background: var(--bu-surface); color: var(--bu-text); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  body[data-theme="dark"] .bu-filter button[aria-pressed="true"] { background: #1e293b; }
+  .bu-checking { font-size: .78rem; color: var(--bu-text-3); display: inline-flex; gap: 6px; align-items: center; }
+  .bu-checking .bu-spin { width: 12px; height: 12px; }
+
+  .bu-tbl tr:has(+ .bu-fixrow) td { border-bottom: 0; }
+  .bu-tbl tr.bu-fixrow td { padding-top: 0; white-space: normal; }
+  .bu-fixes { position: sticky; left: 12px; max-width: 620px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; padding: 10px 12px; border-radius: 8px; background: var(--bu-surface-2); border: 1px solid var(--bu-border); }
+  .bu-fixes label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: .78rem; }
+  .bu-fixes label > span { color: var(--bu-bad); font-weight: 500; }
+  .bu-fixes label.is-warn > span { color: var(--bu-warn); }
+  .bu-fixes .bu-select, .bu-fixes .bu-input { height: 32px; width: 100%; }
+  .bu-fixes label:not(.is-warn) .bu-select, .bu-fixes label:not(.is-warn) .bu-input { border-color: var(--bu-bad); }
+  .bu-note { font-size: .78rem; color: var(--bu-text-3); }
+  .bu-ok-note { font-size: .78rem; color: var(--bu-ok); font-weight: 600; }
+  .bu-tbl tr.is-pinned td { opacity: .72; }
+  .bu-changes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; white-space: normal; }
+  .bu-changes li { font-size: .8rem; }
+  .bu-changes b { font-weight: 600; color: var(--bu-text-2); }
+  .bu-changes s { color: var(--bu-text-3); }
+  .bu-changes ins { text-decoration: none; color: var(--bu-text); font-weight: 600; }
+  .bu-who b { display: block; font-weight: 600; }
+  .bu-who span { font-size: .76rem; color: var(--bu-text-3); }
+  .bu-tag { display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 5px; background: var(--bu-warn-soft); color: var(--bu-warn); margin-left: 4px; }
+
+  /* Saved banner */
+  .bu-done { margin-top: 16px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; background: var(--bu-ok-soft); color: var(--bu-ok); font-size: .875rem; }
+  .bu-done > i { font-size: 1.3rem; flex-shrink: 0; }
+  .bu-done strong { display: block; }
+  .bu-done span { color: var(--bu-text-2); }
+  .bu-done-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .bu-done.is-bad { background: var(--bu-bad-soft); color: var(--bu-bad); }
+
+  /* History */
+  .bu-hist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+  .bu-hist li { padding: 10px 0; border-top: 1px solid var(--bu-border); font-size: .8125rem; }
+  .bu-hist li:first-child { border-top: 0; padding-top: 0; }
+  .bu-hist-top { display: flex; gap: 8px; align-items: baseline; }
+  .bu-hist-top b { font-weight: 600; color: var(--bu-text); }
+  .bu-hist-top time { margin-left: auto; color: var(--bu-text-3); font-size: .76rem; white-space: nowrap; }
+  .bu-hist-meta { color: var(--bu-text-3); font-size: .76rem; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bu-hist li.is-undone .bu-hist-top b { text-decoration: line-through; color: var(--bu-text-3); }
+  .bu-hist-undo { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .bu-hist-undo .sp-button { height: 30px; padding: 0 10px; font-size: .78rem; }
+  .bu-hist-why { font-size: .76rem; color: var(--bu-text-3); }
+  .bu-hist-ask { font-size: .78rem; color: var(--bu-text); flex-basis: 100%; }
+
+  @media (max-width: 700px) {
+    .bu-modes { grid-template-columns: minmax(0, 1fr); }
+    .bu-map-row { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
 @endsection
 
 @section('content')
+@php
+  $termLabel = $term ? trim($term->type . ' ' . $term->academic_year) : null;
+@endphp
 <div class="sp-page bu-root">
-  <x-sp.page-header eyebrow="Students" title="Bulk upload students" lede="Add many students at once from a CSV file. The file is checked here first, so you can fix problems before anything is saved.">
+  <x-sp.page-header eyebrow="Students" title="Import students" lede="Add new students, or correct the details of students you already have, from a CSV or Excel file. Every row is checked before anything is saved, and the latest import can be undone.">
     <x-slot:actions>
       <a href="{{ route('students.index') }}" class="sp-button sp-quiet"><i class="bx bx-arrow-back" aria-hidden="true"></i> Back to Students</a>
-      <button type="button" class="sp-button sp-quiet" data-bu-template><i class="bx bx-download"></i> Download template</button>
     </x-slot:actions>
   </x-sp.page-header>
 
-
   @if(!$areFeesStructuresSet)
-    <div class="bu-flash is-warn" role="alert">
+    <div class="bu-flash is-warn" role="alert" data-show-mode="add">
       <i class="bx bx-info-circle"></i>
       <div>
         <strong>Fee structures aren't set up yet</strong>
-        <div class="bu-flash-msg">Students are billed from their class fee structure. Set these up first so new students get the right term fees. <a href="{{ route('feesStructures.index') }}">Set up fee structures</a></div>
+        <div class="bu-flash-msg">New students are charged the fees balance in your file now, and term fees come from the fee structures later. <a href="{{ route('feesStructures.index') }}">Set up fee structures</a></div>
       </div>
     </div>
   @endif
+
+  <div class="bu-modes" role="radiogroup" aria-label="What do you want to do?">
+    <label class="bu-mode" id="buModeAdd">
+      <input type="radio" name="bu-mode" value="add" @checked($startMode === 'add')>
+      <i class="bx bx-user-plus" aria-hidden="true"></i>
+      <div><b>Add new students</b><span>Each one is added to {{ $termLabel ?: 'the current term' }} with the fees balance in your file.</span></div>
+    </label>
+    <label class="bu-mode" id="buModeUpdate">
+      <input type="radio" name="bu-mode" value="update" @checked($startMode === 'update')>
+      <i class="bx bx-edit" aria-hidden="true"></i>
+      <div><b>Update existing students</b><span>Correct names, birth dates, parent phones and other details, matched by student number.</span></div>
+    </label>
+  </div>
 
   <div class="bu-grid">
     <div class="bu-steps">
@@ -275,11 +374,49 @@
         <div class="bu-step-top">
           <span class="bu-num">1</span>
           <div class="bu-step-body">
-            <h2>Get the template</h2>
-            <p>Start from the school's template. Keep its first two rows: row 1 holds hints, row 2 holds the column names the system looks for.</p>
-            <div class="bu-step-act">
-              <button type="button" class="sp-button sp-quiet" data-bu-template><i class="bx bx-download"></i> Download template (.csv)</button>
-              <span class="bu-hint">Already have a filled file? Skip to step 2.</span>
+            <div data-show-mode="add">
+              <h2>Get the file ready</h2>
+              <p>Use the school's template, or your own spreadsheet: on the next step you can say which column is which. One row per student.</p>
+              <div class="bu-step-act">
+                <button type="button" class="sp-button sp-quiet" data-bu-template><i class="bx bx-download"></i> Download template (.csv)</button>
+              </div>
+              <details class="bu-guide">
+                <summary>What each column takes <i class="bx bx-chevron-down"></i></summary>
+                <div class="bu-scroll">
+                  <table class="bu-tbl">
+                    <thead><tr><th>Column</th><th></th><th>What to enter</th></tr></thead>
+                    <tbody>
+                      <tr><td><code>class Name</code></td><td><span class="bu-req">Required</span></td><td>The level: <code>P1</code>, <code>S3</code>, <code>Baby</code>. <code>s.3</code> and <code>Senior 3</code> work too.</td></tr>
+                      <tr><td><code>class Stream</code></td><td><span class="bu-opt">If several</span></td><td>The stream, such as <code>Winners</code>. Leave blank when the level has no streams.</td></tr>
+                      <tr><td><code>first_name</code>, <code>surname</code></td><td><span class="bu-req">Required</span></td><td>The student's names. <code>other_names</code> can be blank.</td></tr>
+                      <tr><td><code>fees_balance</code></td><td><span class="bu-req">Required</span></td><td>What the student owes now, charged to this term. <code>1,200,000</code> is fine. <code>0</code> for none; a negative number is money in credit.</td></tr>
+                      <tr><td><code>section</code></td><td><span class="bu-req">Required</span></td><td><code>day</code> or <code>boarding</code>.</td></tr>
+                      <tr><td><code>student_type</code></td><td><span class="bu-req">Required</span></td><td>One of {!! collect($types)->map(fn ($t) => '<code>' . e($t) . '</code>')->implode(', ') !!}.</td></tr>
+                      <tr><td><code>date_of_birth</code></td><td><span class="bu-opt">Optional</span></td><td>Day first: <code>31/12/2012</code> or <code>31-12-2012</code>, or <code>2012-12-31</code>.</td></tr>
+                      <tr><td><code>gender</code></td><td><span class="bu-opt">Optional</span></td><td><code>M</code>, <code>F</code>, <code>Male</code> or <code>Female</code>.</td></tr>
+                      <tr><td><code>legacy_code</code></td><td><span class="bu-opt">Optional</span></td><td>The student's number from your old system, at least 3 characters. Left blank, a new number is given.</td></tr>
+                      <tr><td>Other columns</td><td><span class="bu-opt">Optional</span></td><td>nationality, religion, district, house, NIN, LIN, parent_guardian, parent_guardian_contact.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+            <div data-show-mode="update">
+              <h2>Download your students</h2>
+              <p>An Excel sheet of the students you have now, with their student numbers. Correct what's wrong and leave the rest: blank cells are left as they are, never wiped.</p>
+              <div class="bu-step-act">
+                <label class="bu-pick">
+                  <span>Students in</span>
+                  <select class="bu-select" id="buSheetClass">
+                    <option value="">Every class</option>
+                    @foreach($classOptions as $c)
+                      <option value="{{ $c['id'] }}">{{ $c['label'] }}</option>
+                    @endforeach
+                  </select>
+                </label>
+                <a class="sp-button sp-quiet" id="buSheetLink" href="{{ route('bulk-students.update-sheet') }}"><i class="bx bx-download"></i> Download (.xlsx)</a>
+              </div>
+              <p class="bu-hint" style="margin-top:10px">Can change: names, gender, date of birth, nationality, religion, district, house, NIN, LIN, parent or guardian, and their phone. Class, section, student type and balance affect fees, so they aren't changed here: use <a href="{{ route('students.bulk-edit') }}">Mass Edit</a> for section and type, and stream moves for streams.</p>
             </div>
           </div>
         </div>
@@ -290,29 +427,23 @@
         <div class="bu-step-top">
           <span class="bu-num">2</span>
           <div class="bu-step-body">
-            <h2>Fill one row per student</h2>
-            <p>Values are matched exactly, including capital letters. The guide lists what each column accepts.</p>
-
-            <details class="bu-guide">
-              <summary>Column guide <i class="bx bx-chevron-down"></i></summary>
-              <div class="bu-scroll">
-                <table class="bu-tbl">
-                  <thead><tr><th>Column</th><th></th><th>What to enter</th></tr></thead>
-                  <tbody>
-                    <tr><td><code>class Name</code></td><td><span class="bu-req">Required</span></td><td>The level, e.g. <code>P1</code>, <code>S3</code>, <code>Baby</code>. Must be a class this school has.</td></tr>
-                    <tr><td><code>class Stream</code></td><td><span class="bu-req">Required</span></td><td>The stream for that level, e.g. <code>East</code>. Use <code>N/A</code> if the class has no stream.</td></tr>
-                    <tr><td><code>first_name</code>, <code>surname</code></td><td><span class="bu-req">Required</span></td><td>The student's names.</td></tr>
-                    <tr><td><code>other_names</code></td><td><span class="bu-opt">Column required</span></td><td>Keep the column; the value can be blank.</td></tr>
-                    <tr><td><code>fees_balance</code></td><td><span class="bu-req">Required</span></td><td>A plain number with no commas: <code>1200000</code>, not 1,200,000. Use <code>0</code> for none; a negative number is a credit.</td></tr>
-                    <tr><td><code>section</code></td><td><span class="bu-req">Required</span></td><td><code>day</code> or <code>boarding</code>, lowercase.</td></tr>
-                    <tr><td><code>student_type</code></td><td><span class="bu-req">Required</span></td><td>One of <code>default</code>, <code>USE</code>, <code>UPOLET</code>, <code>Non-USE</code>, <code>Non-UPOLET</code>. <code>UPE</code> isn't accepted yet; use <code>default</code>.</td></tr>
-                    <tr><td><code>date_of_birth</code></td><td><span class="bu-opt">Optional</span></td><td><code>DD/MM/YYYY</code> or <code>YYYY-MM-DD</code>. The template hint says DD-MM-YYYY, but dashes with the day first (31-12-2012) are rejected. Blank saves 01/01/2010.</td></tr>
-                    <tr><td><code>gender</code></td><td><span class="bu-opt">Optional</span></td><td><code>M</code>, <code>F</code>, <code>Male</code> or <code>Female</code>. Anything else is left blank.</td></tr>
-                    <tr><td><code>legacy_code</code></td><td><span class="bu-opt">Optional</span></td><td>The student's code from your old system, at least 3 characters. A new code is generated when blank.</td></tr>
-                    <tr><td>Other columns</td><td><span class="bu-opt">Optional</span></td><td>nationality, religion, district, house, NIN, LIN, parent/guardian and contact.</td></tr>
-                  </tbody>
-                </table>
-              </div>
+            <h2>Choose the file</h2>
+            <p>CSV or Excel (.csv, .xlsx, .xls). Only the first sheet of an Excel file is read.</p>
+            <label class="bu-drop" id="buDrop">
+              <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls,.ods">
+              <i class="bx bx-cloud-upload"></i>
+              <b>Drop your file here, or click to choose</b>
+              <span>Up to 3,000 students at a time.</span>
+            </label>
+            <div class="bu-file" id="buFile" hidden>
+              <i class="bx bx-spreadsheet"></i>
+              <div class="bu-file-meta"><b id="buFileName"></b><span id="buFileInfo"></span></div>
+              <button type="button" class="bu-btn bu-plain" id="buReplace"><i class="bx bx-refresh"></i> Choose another</button>
+            </div>
+            <div class="bu-verdict is-bad" id="buReadError" hidden><i class="bx bx-error-circle"></i><div><strong>The file couldn't be read</strong><span id="buReadErrorText"></span></div></div>
+            <details class="bu-map" id="buMap" hidden>
+              <summary><i class="bx bx-columns" aria-hidden="true"></i> <span id="buMapSummary"></span> <span class="bu-map-go">Check columns</span></summary>
+              <div class="bu-map-grid" id="buMapGrid"></div>
             </details>
           </div>
         </div>
@@ -323,46 +454,33 @@
         <div class="bu-step-top">
           <span class="bu-num">3</span>
           <div class="bu-step-body">
-            <h2>Check and upload</h2>
-            <p>Drop the saved CSV below. It's checked against the same rules the server uses before you upload.</p>
+            <h2>Review and fix</h2>
+            <p id="buStep3Lede">Fix problems right here; each change is checked again straight away. Rows that still have problems are left out when you save, and you can download them.</p>
 
-            <form id="uploadForm" action="{{ route('bulk-students.upload') }}" method="POST" enctype="multipart/form-data" novalidate>
-              @csrf
-              <label class="bu-drop" id="buDrop">
-                <input type="file" id="fileInput" name="file" accept=".csv" required>
-                <i class="bx bx-cloud-upload"></i>
-                <b>Drop your CSV here, or click to choose</b>
-                <span>CSV only. In Excel use File › Save As › CSV (Comma delimited).</span>
-              </label>
-
-              <div class="bu-file" id="buFile" hidden>
-                <i class="bx bx-file"></i>
-                <div class="bu-file-meta"><b id="buFileName"></b><span id="buFileInfo"></span></div>
-                <button type="button" class="bu-btn bu-plain" id="buReplace"><i class="bx bx-refresh"></i> Replace</button>
-              </div>
-            </form>
+            <div id="buDone"></div>
 
             <div id="buResult" hidden>
               <div class="bu-sum">
-                <div class="bu-tile" id="buTileRows"><b id="buCountRows">0</b><span>Students found</span></div>
-                <div class="bu-tile" id="buTileBad"><b id="buCountBad">0</b><span>Must fix</span></div>
-                <div class="bu-tile" id="buTileWarn"><b id="buCountWarn">0</b><span>Worth a look</span></div>
+                <div class="bu-tile" id="buTileOk"><b id="buCountOk">0</b><span id="buCountOkLabel">Ready</span></div>
+                <div class="bu-tile" id="buTileBad"><b id="buCountBad">0</b><span>Need fixing</span></div>
+                <div class="bu-tile" id="buTileSkip"><b id="buCountSkip">0</b><span id="buCountSkipLabel">Skipped</span></div>
               </div>
-              <div class="bu-verdict" id="buVerdict"></div>
-              <ul class="bu-issues" id="buIssues" hidden></ul>
 
-              <div id="buPreviewWrap" hidden>
-                <div class="bu-prev-head">
-                  <h3>Preview</h3>
-                  <label class="bu-toggle"><input type="checkbox" id="buOnlyIssues"> Only rows with issues</label>
+              <div class="bu-prev-head">
+                <div class="bu-filter" role="group" aria-label="Show rows">
+                  <button type="button" data-filter="bad" aria-pressed="false">Need fixing <em id="buFBad">0</em></button>
+                  <button type="button" data-filter="ok" aria-pressed="false"><span id="buFOkLabel">Ready</span> <em id="buFOk">0</em></button>
+                  <button type="button" data-filter="skip" aria-pressed="false">Skipped <em id="buFSkip">0</em></button>
+                  <button type="button" data-filter="all" aria-pressed="false">All <em id="buFAll">0</em></button>
                 </div>
-                <div class="bu-scroll">
-                  <table class="bu-tbl">
-                    <thead><tr><th></th><th>Line</th><th>Student</th><th>Class</th><th>Section</th><th>Type</th><th style="text-align:right">Fees balance</th><th>Date of birth</th><th>Gender</th><th>Legacy code</th></tr></thead>
-                    <tbody id="buRows"></tbody>
-                  </table>
-                  <div class="bu-more" id="buMore" hidden></div>
-                </div>
+                <span class="bu-checking" id="buChecking" hidden><span class="bu-spin"></span> Checking…</span>
+              </div>
+              <div class="bu-scroll">
+                <table class="bu-tbl">
+                  <thead id="buHead"></thead>
+                  <tbody id="buRows"></tbody>
+                </table>
+                <div class="bu-more" id="buMore" hidden></div>
               </div>
             </div>
           </div>
@@ -372,26 +490,34 @@
 
     <aside class="bu-aside">
       <section class="bu-sheet bu-box">
+        <h3><i class="bx bx-history"></i> Recent imports</h3>
+        <ul class="bu-hist" id="buHistory"></ul>
+      </section>
+      <section class="bu-sheet bu-box">
         <h3><i class="bx bx-info-circle"></i> Good to know</h3>
-        <ul class="bu-facts">
-          <li><i class="bx bx-shield-quarter"></i><span>All or nothing: if any row fails on the server, no students are saved. Fix the file and upload again.</span></li>
-          <li><i class="bx bx-copy"></i><span>A student who already exists in the same class with the same names is skipped, not duplicated.</span></li>
-          <li><i class="bx bx-calendar"></i><span>New students are added to the current term and billed from their class fee structure.</span></li>
-          <li><i class="bx bx-list-check"></i><span>After uploading you're taken to the student list, where the result is shown.</span></li>
+        <ul class="bu-facts" data-show-mode="add">
+          <li><i class="bx bx-check-shield"></i><span>Only rows that pass are saved. The ones with problems stay on this page to fix, or download them as a file.</span></li>
+          <li><i class="bx bx-copy"></i><span>A student already in the same class with the same names is skipped, not added twice.</span></li>
+          <li><i class="bx bx-receipt"></i><span>Each fees balance is charged to {{ $termLabel ?: 'the current term' }}, and posted to the books if they're running.</span></li>
+          <li><i class="bx bx-undo"></i><span>You can undo the latest import while no payments, marks or other records have been added for those students.</span></li>
+        </ul>
+        <ul class="bu-facts" data-show-mode="update">
+          <li><i class="bx bx-search-alt"></i><span>Each row is matched by student number or old (legacy) code.</span></li>
+          <li><i class="bx bx-eraser"></i><span>Blank cells leave the detail as it is. Only real changes are saved, and each one shows in the student's history.</span></li>
+          <li><i class="bx bx-phone"></i><span>Phone numbers that lost their first 0 in Excel (772…) get it back.</span></li>
+          <li><i class="bx bx-undo"></i><span>Undo puts back the old values, except any changed again since.</span></li>
         </ul>
       </section>
-
-      <section class="bu-sheet bu-box">
-        <h3><i class="bx bx-grid-alt"></i> Your classes <span class="bu-hint" style="margin-left:auto;font-weight:400">{{ count($buClasses) }}</span></h3>
-        @if(count($buClasses))
-          <p class="bu-hint" style="margin:0 0 10px">Enter <b>class Name</b> and <b>class Stream</b> exactly as shown.</p>
+      <section class="bu-sheet bu-box" data-show-mode="add">
+        <h3><i class="bx bx-grid-alt"></i> Your classes <span class="bu-hint" style="margin-left:auto;font-weight:400">{{ count($classOptions) }}</span></h3>
+        @if(count($classOptions))
           <div class="bu-chips">
-            @foreach($buClasses->sortBy('order') as $c)
-              <span class="bu-chip">{{ $c['level'] }} <em>· {{ $c['stream'] }}</em></span>
+            @foreach($classOptions as $c)
+              <span class="bu-chip">{{ $c['level'] }}@if(!in_array(strtolower($c['stream']), ['n/a', 'na', 'none', '-', ''], true)) <em>· {{ $c['stream'] }}</em>@endif</span>
             @endforeach
           </div>
         @else
-          <p class="bu-hint" style="margin:0">No classes yet. Create classes before uploading students.</p>
+          <p class="bu-hint" style="margin:0">No classes yet. Create classes before adding students.</p>
         @endif
       </section>
     </aside>
@@ -400,8 +526,8 @@
   <div class="bu-bar" id="buBar" aria-live="polite">
     <div class="bu-bar-in">
       <div class="bu-bar-msg" id="buBarMsg"></div>
-      <button type="button" class="sp-button sp-quiet" id="buAnyway" hidden>Upload anyway</button>
-      <button type="button" class="sp-button sp-go" id="buSubmit"><i class="bx bx-upload"></i> <span>Upload students</span></button>
+      <button type="button" class="sp-button sp-quiet" id="buDownloadBad" hidden><i class="bx bx-download"></i> <span>Download rows to fix</span></button>
+      <button type="button" class="sp-button sp-go" id="buSubmit" disabled><i class="bx bx-check"></i> <span>Save</span></button>
     </div>
   </div>
 </div>
@@ -412,311 +538,467 @@
 (function () {
   'use strict';
 
-  const CLASSES = @json($buClasses);
-  const TEMPLATE_URL = @json(route('students.template'));
-  const LEVEL_ORDER = { 'Baby': 1, 'Middle': 2, 'Top': 3, 'P1': 4, 'P2': 5, 'P3': 6, 'P4': 7, 'P5': 8, 'P6': 9, 'P7': 10, 'S1': 11, 'S2': 12, 'S3': 13, 'S4': 14, 'S5': 15, 'S6': 16, 'First Year': 17, 'Second Year': 18, 'Third Year': 19, 'Fourth Year': 20 };
-  const REQUIRED = ['class stream', 'class name', 'first_name', 'surname', 'other_names'];
-  const TYPES = ['default', 'USE', 'UPOLET', 'Non-USE', 'Non-UPOLET'];
-  const SECTIONS = ['day', 'boarding'];
-  const PREVIEW_LIMIT = 300;
+  const URLS = {
+    read: @json(route('bulk-students.read')),
+    check: @json(route('bulk-students.check')),
+    save: @json(route('bulk-students.import')),
+    undo: @json(url('students/bulk/imports/__ID__/undo')),
+    sheet: @json(route('bulk-students.update-sheet')),
+    template: @json(route('students.template')),
+    students: @json(route('students.index')),
+  };
+  const FIELDS = @json($fields);
+  const UPDATABLE = @json($updatable);
+  const TYPES = @json($types);
+  const CLASSES = @json($classOptions);
+  const TERM = @json($termLabel);
+  let HISTORY = @json($history);
+  const REQUIRED = { add: ['level', 'first_name', 'surname', 'fees_balance', 'section', 'student_type'], update: ['student_number'] };
+  // Columns for a downloaded file of rows to fix: the template's own names, so it imports straight back.
+  const OUT_NAMES = { level: 'class Name', stream: 'class Stream' };
+  const PAGE = 150;
+  const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-  const classKeys = new Set(CLASSES.map(c => c.stream + '_' + c.order));
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+  const isNoStream = s => ['n/a', 'na', 'none', '-', ''].includes(String(s || '').trim().toLowerCase());
 
-  const form = $('uploadForm'), input = $('fileInput'), drop = $('buDrop');
-  let state = { rows: [], issues: [], blocking: 0, fatal: false };
+  const input = $('fileInput'), drop = $('buDrop');
+  const S = {
+    mode: document.querySelector('input[name="bu-mode"]:checked')?.value || 'add',
+    file: null, headers: [], raw: [], mapping: [],
+    rows: [],          // [{line, values}]
+    checked: new Map(),// line -> result
+    filter: 'bad', shown: PAGE, pinned: new Set(),
+    seq: 0, busy: false, saved: false,
+  };
 
-  // Template download (hidden iframe keeps the user on this page)
+  async function api(url, body, isForm) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: Object.assign({ 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }, isForm ? {} : { 'Content-Type': 'application/json' }),
+      body: isForm ? body : JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (!res.ok) {
+      const msg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : null) || (res.status === 419 ? 'Your session expired. Reload the page and sign in again.' : 'Something went wrong (' + res.status + ').');
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  // ── Mode ──
+  function applyMode() {
+    document.querySelectorAll('[data-show-mode]').forEach(el => el.classList.toggle('is-mode', el.dataset.showMode === S.mode));
+    $('buCountOkLabel').textContent = S.mode === 'add' ? 'Ready to add' : 'Ready to update';
+    $('buFOkLabel').textContent = 'Ready';
+    $('buCountSkipLabel').textContent = S.mode === 'add' ? 'Already in, skipped' : 'No change, skipped';
+    const u = new URL(location.href);
+    u.searchParams.set('mode', S.mode);
+    history.replaceState(null, '', u);
+  }
+  document.querySelectorAll('input[name="bu-mode"]').forEach(r => r.addEventListener('change', () => {
+    S.mode = r.value;
+    applyMode();
+    if (S.raw.length) {
+      // Same file, other mode: suggest columns again for it.
+      readFile(S.file);
+    }
+  }));
+
+  // ── Step 1 downloads ──
   document.querySelectorAll('[data-bu-template]').forEach(btn => btn.addEventListener('click', () => {
     const f = document.createElement('iframe');
     f.style.display = 'none';
-    f.src = TEMPLATE_URL;
+    f.src = URLS.template;
     document.body.appendChild(f);
     setTimeout(() => f.remove(), 60000);
     $('buStep1').classList.add('is-done');
   }));
+  $('buSheetClass').addEventListener('change', e => {
+    $('buSheetLink').href = URLS.sheet + (e.target.value ? '?class=' + encodeURIComponent(e.target.value) : '');
+  });
+  $('buSheetLink').addEventListener('click', () => $('buStep1').classList.add('is-done'));
 
-  // File selection
+  // ── Step 2: file ──
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('is-over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('is-over'); }));
-  drop.addEventListener('drop', e => {
-    const f = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (!f) return;
-    const dt = new DataTransfer();
-    dt.items.add(f);
-    input.files = dt.files;
-    handleFile(f);
-  });
-  input.addEventListener('change', () => input.files[0] && handleFile(input.files[0]));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) readFile(f); });
+  input.addEventListener('change', () => input.files[0] && readFile(input.files[0]));
   $('buReplace').addEventListener('click', () => { input.value = ''; input.click(); });
 
-  function handleFile(file) {
+  const fmtSize = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+
+  async function readFile(file) {
+    S.file = file; S.saved = false;
+    $('buDone').innerHTML = '';
     $('buFileName').textContent = file.name;
-    $('buFileInfo').textContent = formatSize(file.size) + ' · checking…';
-    drop.hidden = true;
-    $('buFile').hidden = false;
-    if (!/\.(csv|txt)$/i.test(file.name)) {
-      state = { rows: [], issues: [], blocking: 1, fatal: true };
-      render('This isn’t a CSV file', 'Save the spreadsheet as CSV (Comma delimited) and choose it again.');
-      return;
+    $('buFileInfo').textContent = fmtSize(file.size) + ' · reading…';
+    drop.hidden = true; $('buFile').hidden = false; $('buReadError').hidden = true;
+    $('buMap').hidden = true; $('buResult').hidden = true;
+    S.rows = []; S.checked = new Map(); updateBar();
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('mode', S.mode);
+    try {
+      const d = await api(URLS.read, fd, true);
+      S.headers = d.headers; S.raw = d.rows; S.mapping = d.mapping;
+      $('buFileInfo').textContent = fmtSize(file.size) + (d.sheet ? ' · sheet “' + d.sheet + '”' : '') + ' · ' + plural(d.rows.length, 'row');
+      $('buStep2').classList.add('is-done');
+      drawMap();
+      buildRows();
+    } catch (err) {
+      $('buFileInfo').textContent = fmtSize(file.size);
+      $('buReadError').hidden = false;
+      $('buReadErrorText').textContent = err.message;
+      $('buStep2').classList.remove('is-done');
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        check(String(reader.result || ''));
-      } catch (err) {
-        state = { rows: [], issues: [], blocking: 1, fatal: true };
-        render('The file couldn’t be read', err.message);
-      }
-    };
-    reader.readAsText(file);
   }
 
-  function formatSize(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+  // ── Column matching ──
+  function fieldChoices() {
+    const keys = Object.keys(FIELDS).filter(k => S.mode === 'update'
+      ? (k === 'student_number' || UPDATABLE.includes(k))
+      : (k !== 'student_number'));
+    return keys;
+  }
+  function drawMap() {
+    const keys = fieldChoices();
+    const used = new Set(S.mapping.filter(Boolean));
+    const missing = REQUIRED[S.mode].filter(k => !used.has(k));
+    const matched = S.mapping.filter(f => f && keys.includes(f)).length;
+    const map = $('buMap');
+    map.hidden = false;
+    map.classList.toggle('is-bad', missing.length > 0);
+    if (missing.length) map.open = true;
+    $('buMapSummary').innerHTML = missing.length
+      ? '<b>No column for ' + esc(missing.map(k => FIELDS[k]).join(', ')) + '.</b> Pick which column holds ' + (missing.length === 1 ? 'it' : 'them') + '.'
+      : '<b>' + matched + ' of ' + S.headers.length + ' columns matched.</b> ' + (S.headers.length - matched ? (S.headers.length - matched) + ' not imported.' : '');
+    $('buMapGrid').innerHTML = S.headers.map((h, i) => {
+      const f = S.mapping[i] && keys.includes(S.mapping[i]) ? S.mapping[i] : '';
+      const sample = S.raw.slice(0, 40).map(r => (r.cells[i] || '').trim()).find(Boolean) || '';
+      const opts = '<option value="">Don’t import</option>' + keys.map(k => '<option value="' + k + '"' + (k === f ? ' selected' : '') + '>' + esc(FIELDS[k]) + (REQUIRED[S.mode].includes(k) ? ' *' : '') + '</option>').join('');
+      return '<div class="bu-map-row' + (f ? '' : ' is-off') + '"><span title="' + esc(h + (sample ? ' — e.g. ' + sample : '')) + '">' + esc(h || 'Column ' + (i + 1)) + (sample ? ' <em>· ' + esc(sample) + '</em>' : '') + '</span><select class="bu-select" data-col="' + i + '" aria-label="Column ' + esc(h) + '">' + opts + '</select></div>';
+    }).join('');
+  }
+  $('buMapGrid').addEventListener('change', e => {
+    const sel = e.target.closest('select[data-col]');
+    if (!sel) return;
+    const i = +sel.dataset.col, f = sel.value || null;
+    // One column per field: picking a field here frees it elsewhere.
+    if (f) S.mapping = S.mapping.map((x, k) => (k !== i && x === f ? null : x));
+    S.mapping[i] = f;
+    drawMap();
+    $('buMap').open = true;
+    buildRows();
+  });
 
-  // CSV parser: quotes, escaped quotes, CRLF, BOM. Each record keeps its starting line number.
-  function parseCsv(text) {
-    text = text.replace(/^﻿/, '');
-    const out = [];
-    let row = [], cell = '', q = false, line = 1, start = 1;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (q) {
-        if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-        else { if (ch === '\n') line++; cell += ch; }
-        continue;
-      }
-      if (ch === '"') q = true;
-      else if (ch === ',') { row.push(cell); cell = ''; }
-      else if (ch === '\r') { /* skip */ }
-      else if (ch === '\n') { row.push(cell); out.push({ line: start, cells: row }); row = []; cell = ''; line++; start = line; }
-      else cell += ch;
-    }
-    if (cell !== '' || row.length) { row.push(cell); out.push({ line: start, cells: row }); }
-    return out;
+  function buildRows() {
+    const keys = fieldChoices();
+    const missing = REQUIRED[S.mode].filter(k => !S.mapping.includes(k));
+    S.rows = S.raw.map(r => {
+      const values = {};
+      S.mapping.forEach((f, i) => { if (f && keys.includes(f)) values[f] = r.cells[i] ?? ''; });
+      return { line: r.line, values };
+    }).filter(r => Object.values(r.values).some(v => String(v).trim() !== ''));
+    S.checked = new Map(); S.pinned = new Set(); S.shown = PAGE;
+    if (missing.length) { $('buResult').hidden = true; updateBar(); return; }
+    runCheck(true);
   }
 
-  function validDate(raw) {
-    let s = raw.trim().replace(/[^0-9\/-]/g, '').replace(/\/+/g, '/');
-    const ok = (y, m, d) => { const dt = new Date(y, m - 1, d); return dt.getFullYear() === +y && dt.getMonth() === m - 1 && dt.getDate() === +d; };
-    let m;
-    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return ok(m[3], +m[2], +m[1]) || ok(m[3], +m[1], +m[2]);
-    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return ok(m[1], +m[2], +m[3]);
-    if ((m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/))) return ok(m[1], +m[2], +m[3]) || ok(m[1], +m[3], +m[2]);
-    return false;
-  }
-  const isNumeric = v => /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/.test(v);
+  // ── Checking ──
+  let timer = null;
+  function scheduleCheck() { clearTimeout(timer); timer = setTimeout(() => runCheck(false), 250); }
 
-  function check(text) {
-    const records = parseCsv(text).filter(r => r.cells.some(c => c.trim() !== ''));
-    const issues = [];
-    const add = (line, col, msg, level) => issues.push({ line, col, msg, level: level || 'bad' });
-
-    if (records.length < 2) {
-      state = { rows: [], issues: [], blocking: 1, fatal: true };
-      render('No column names found', 'The file needs the template’s hint row and column-name row before the students. Download the template and paste your students under row 2.');
-      return;
+  async function runCheck(first) {
+    const seq = ++S.seq;
+    S.busy = true; $('buChecking').hidden = false; updateBar();
+    try {
+      const d = await api(URLS.check, { mode: S.mode, rows: S.rows });
+      if (seq !== S.seq) return;
+      S.checked = new Map(d.rows.map(r => [r.line, r]));
+      if (first) {
+        const c = counts();
+        S.filter = c.bad ? 'bad' : (c.ok ? 'ok' : 'all');
+      }
+      $('buResult').hidden = false;
+      render();
+    } catch (err) {
+      if (seq !== S.seq) return;
+      $('buDone').innerHTML = banner('bad', 'The rows couldn’t be checked', err.message);
+    } finally {
+      if (seq === S.seq) { S.busy = false; $('buChecking').hidden = true; updateBar(); }
     }
-
-    // Mirror the server: row 1 skipped, row 2 is the header; trim, lowercase, drop empties, drop the last two.
-    let header = records[1].cells.map(h => h.trim().toLowerCase()).filter(h => h !== '');
-    header = header.slice(0, Math.max(0, header.length - 2));
-    const missing = REQUIRED.filter(h => !header.includes(h));
-    if (missing.length) {
-      state = { rows: [], issues: [], blocking: 1, fatal: true };
-      const extra = header.length === 0 ? '' : ' Make sure row 2 holds the column names and the two reference columns (Available Streams, Available Classes) are still the last two.';
-      render('Missing columns: ' + missing.join(', '), 'Row 2 of the file must hold the template’s column names.' + extra);
-      return;
-    }
-
-    const rows = [];
-    const seenNames = new Map(), seenCodes = new Map();
-    for (let i = 2; i < records.length; i++) {
-      const rec = records[i];
-      const cells = rec.cells.slice(0, header.length);
-      if (cells.length !== header.length) continue;
-      const d = {};
-      header.forEach((h, k) => { d[h] = cells[k] ?? ''; });
-      const relevant = header.slice(0, -2).map(h => d[h]);
-      if (relevant.filter(v => v.trim() !== '' && v.trim() !== 'n/a').length < 3) continue;
-
-      const L = rec.line, flags = {};
-      const flag = (col, msg, level) => { add(L, col, msg, level); flags[col] = level || 'bad'; };
-      const first = (d['first_name'] || '').trim(), sur = (d['surname'] || '').trim(), other = (d['other_names'] || '').trim();
-      const level = (d['class name'] || '').trim(), stream = (d['class stream'] || '').trim();
-
-      if (!first) flag('first_name', 'First name is empty.');
-      if (!sur) flag('surname', 'Surname is empty.');
-
-      const dob = (d['date_of_birth'] || '').trim();
-      if (dob && !validDate(dob)) {
-        flag('date_of_birth', /^\d{1,2}-\d{1,2}-\d{4}$/.test(dob.replace(/[^0-9\/-]/g, ''))
-          ? '“' + dob + '” uses dashes with the day first. Write it as DD/MM/YYYY or YYYY-MM-DD.'
-          : '“' + dob + '” isn’t a date the system can read. Use DD/MM/YYYY or YYYY-MM-DD.');
-      }
-
-      const order = LEVEL_ORDER[level];
-      if (!order) flag('class name', level ? '“' + level + '” isn’t a known level. Use P1, S2, Baby… (capitals matter).' : 'Class name is empty.');
-      else if (!classKeys.has(stream + '_' + order)) {
-        const streams = CLASSES.filter(c => c.order === order).map(c => c.stream);
-        flag('class stream', streams.length
-          ? level + ' has no stream “' + stream + '”. Use ' + streams.join(' or ') + '.'
-          : 'This school has no ' + level + ' class.');
-      }
-
-      const legacy = (d['legacy_code'] || '').trim();
-      if (legacy && legacy.length < 3) flag('legacy_code', 'Legacy code “' + legacy + '” must be at least 3 characters.');
-      else if (legacy) {
-        if (seenCodes.has(legacy)) flag('legacy_code', 'Legacy code “' + legacy + '” is also used on line ' + seenCodes.get(legacy) + '.', 'warn');
-        else seenCodes.set(legacy, L);
-      }
-
-      const type = (d['student_type'] || '').trim();
-      if (!type) flag('student_type', 'Student type is empty. Use one of: ' + TYPES.join(', ') + '.');
-      else if (!TYPES.includes(type)) {
-        const near = TYPES.find(t => t.toLowerCase() === type.toLowerCase());
-        flag('student_type', near ? 'Write “' + near + '” exactly (capitals matter), not “' + type + '”.' : '“' + type + '” isn’t allowed. Use one of: ' + TYPES.join(', ') + '.');
-      }
-
-      const section = (d['section'] || '').trim();
-      if (!section) flag('section', 'Section is empty. Use day or boarding.');
-      else if (!SECTIONS.includes(section)) {
-        const near = SECTIONS.find(s => s === section.toLowerCase()) || (/^board/i.test(section) ? 'boarding' : null);
-        flag('section', near ? 'Write “' + near + '” in lowercase, not “' + section + '”.' : '“' + section + '” isn’t allowed. Use day or boarding.');
-      }
-
-      const fees = d['fees_balance'] ?? '';
-      if (fees === '') flag('fees_balance', 'Fees balance is empty. Enter 0 if there is none.');
-      else if (!isNumeric(fees)) flag('fees_balance', /^\s*-?[\d,]+(\.\d+)?\s*$/.test(fees) ? 'Remove the commas from “' + fees.trim() + '”.' : '“' + fees + '” isn’t a number.');
-
-      const g = (d['gender'] || '').trim().toLowerCase();
-      if (g && !['m', 'f', 'male', 'female'].includes(g)) flag('gender', '“' + d['gender'].trim() + '” will be saved as blank. Use M, F, Male or Female.', 'warn');
-
-      const nameKey = [first, sur, other, level, stream].join('|').toLowerCase();
-      if (first && seenNames.has(nameKey)) flag('first_name', 'Same student and class as line ' + seenNames.get(nameKey) + '. Only one will be added.', 'warn');
-      else seenNames.set(nameKey, L);
-
-      rows.push({ line: L, first, sur, other, level, stream, section, type, fees, dob, gender: d['gender'] || '', legacy, flags });
-    }
-
-    const blocking = issues.filter(x => x.level === 'bad').length;
-    state = { rows, issues, blocking, fatal: rows.length === 0 };
-    if (!rows.length) {
-      render('No students found in the file', 'Students go from row 3 down. Rows with fewer than three filled cells are skipped.');
-      return;
-    }
-    render();
   }
 
-  function render(fatalTitle, fatalText) {
-    const { rows, issues, blocking } = state;
-    const warns = issues.length - blocking;
-    const badRows = new Set(issues.filter(i => i.level === 'bad').map(i => i.line)).size;
+  function counts() {
+    const c = { ok: 0, bad: 0, skip: 0, all: 0 };
+    S.rows.forEach(r => { const k = S.checked.get(r.line); if (k) { c[k.status]++; c.all++; } });
+    return c;
+  }
 
-    $('buResult').hidden = false;
-    $('buFileInfo').textContent = formatSize(input.files[0] ? input.files[0].size : 0) + ' · ' + rows.length + ' student' + (rows.length === 1 ? '' : 's');
-    $('buCountRows').textContent = rows.length;
-    $('buCountBad').textContent = badRows;
-    $('buCountWarn').textContent = warns;
-    $('buTileBad').className = 'bu-tile' + (badRows ? ' is-bad' : '');
-    $('buTileWarn').className = 'bu-tile' + (warns ? ' is-warn' : '');
-    $('buTileRows').className = 'bu-tile' + (rows.length && !blocking ? ' is-ok' : '');
-    $('buStep2').classList.toggle('is-done', !!rows.length);
-    $('buStep3').classList.toggle('is-done', !!rows.length && !blocking && !state.fatal);
-
-    const v = $('buVerdict');
-    if (fatalTitle) {
-      v.className = 'bu-verdict is-bad';
-      v.innerHTML = '<i class="bx bx-error-circle"></i><div><strong>' + esc(fatalTitle) + '</strong><span>' + esc(fatalText) + '</span></div>';
-    } else if (blocking) {
-      v.className = 'bu-verdict is-bad';
-      v.innerHTML = '<i class="bx bx-error-circle"></i><div><strong>' + badRows + ' row' + (badRows === 1 ? '' : 's') + ' would stop the upload</strong><span>Fix them in your spreadsheet, save it as CSV again and choose Replace. Line numbers match the rows in your spreadsheet.</span></div>';
-    } else if (warns) {
-      v.className = 'bu-verdict is-warn';
-      v.innerHTML = '<i class="bx bx-info-circle"></i><div><strong>Ready to upload, with ' + warns + ' note' + (warns === 1 ? '' : 's') + '</strong><span>These won’t stop the upload, but check they’re what you expect.</span></div>';
-    } else {
-      v.className = 'bu-verdict is-ok';
-      v.innerHTML = '<i class="bx bx-check-circle"></i><div><strong>All ' + rows.length + ' students look good</strong><span>Students already in the system are checked on upload and skipped.</span></div>';
-    }
-
-    const list = $('buIssues');
-    const sorted = issues.slice().sort((a, b) => (a.level === b.level ? a.line - b.line : a.level === 'bad' ? -1 : 1));
-    list.hidden = !sorted.length;
-    list.innerHTML = sorted.slice(0, 500).map(i =>
-      '<li class="is-' + i.level + '"><span class="bu-ln">Line ' + i.line + '</span><span class="bu-col">' + esc(i.col) + '</span><span class="bu-msg">' + esc(i.msg) + '</span></li>'
-    ).join('') + (sorted.length > 500 ? '<li><span></span><span></span><span class="bu-msg">…and ' + (sorted.length - 500) + ' more</span></li>' : '');
-
-    $('buPreviewWrap').hidden = !rows.length;
-    $('buOnlyIssues').checked = blocking > 0;
+  // ── Review table ──
+  function render() {
+    const c = counts();
+    $('buCountOk').textContent = c.ok; $('buCountBad').textContent = c.bad; $('buCountSkip').textContent = c.skip;
+    $('buTileOk').className = 'bu-tile' + (c.ok ? ' is-ok' : '');
+    $('buTileBad').className = 'bu-tile' + (c.bad ? ' is-bad' : '');
+    $('buTileSkip').className = 'bu-tile';
+    $('buFBad').textContent = c.bad; $('buFOk').textContent = c.ok; $('buFSkip').textContent = c.skip; $('buFAll').textContent = c.all;
+    document.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === S.filter)));
+    $('buStep3').classList.toggle('is-done', c.ok > 0 && c.bad === 0);
+    drawHead();
     drawRows();
-    updateBar();
+  }
+
+  function drawHead() {
+    $('buHead').innerHTML = S.mode === 'add'
+      ? '<tr><th></th><th>Line</th><th>Student</th><th>Class</th><th>Section</th><th>Type</th><th style="text-align:right">Fees balance</th><th>Born</th><th>Gender</th></tr>'
+      : '<tr><th></th><th>Line</th><th>Student number</th><th>Student</th><th>Changes</th></tr>';
+  }
+
+  document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
+    S.filter = b.dataset.filter; S.pinned = new Set(); S.shown = PAGE; render();
+  }));
+
+  function visibleRows() {
+    return S.rows.filter(r => {
+      const k = S.checked.get(r.line);
+      if (!k) return false;
+      return S.filter === 'all' || k.status === S.filter || S.pinned.has(r.line);
+    });
+  }
+
+  function fixControl(line, field, value) {
+    const attrs = ' data-line="' + line + '" data-field="' + field + '"';
+    if (field === 'level' || field === 'stream') {
+      const v = S.rows.find(r => r.line === line).values;
+      const cur = CLASSES.find(c => c.level.toLowerCase() === String(v.level || '').trim().toLowerCase() && (c.stream.toLowerCase() === String(v.stream || '').trim().toLowerCase() || (isNoStream(c.stream) && isNoStream(v.stream))));
+      return '<select class="bu-select"' + attrs.replace('data-field="' + field + '"', 'data-field="class"') + '><option value="">Pick the class…</option>' +
+        CLASSES.map(c => '<option value="' + esc(c.value) + '"' + (cur && cur.value === c.value ? ' selected' : '') + '>' + esc(c.label) + '</option>').join('') + '</select>';
+    }
+    const opts = { section: ['day', 'boarding'], student_type: TYPES, gender: ['Male', 'Female'] }[field];
+    if (opts) {
+      const low = String(value || '').toLowerCase();
+      return '<select class="bu-select"' + attrs + '><option value="">' + (field === 'gender' ? 'Leave blank' : 'Pick…') + '</option>' +
+        opts.map(o => '<option' + (o.toLowerCase() === low ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+    }
+    const ph = { date_of_birth: 'DD/MM/YYYY', fees_balance: '0', student_number: 'Student number' }[field] || '';
+    return '<input class="bu-input" type="text"' + attrs + ' value="' + esc(value) + '" placeholder="' + ph + '"' + (field === 'fees_balance' ? ' inputmode="decimal"' : '') + '>';
+  }
+
+  function fixCell(r, k) {
+    const issues = Object.entries(k.issues || {});
+    if (!issues.length) {
+      if (k.status === 'skip') return '<span class="bu-note">' + esc(k.note || 'Skipped') + '</span>';
+      if (S.pinned.has(r.line) && k.status === 'ok') return '<span class="bu-ok-note"><i class="bx bx-check"></i> Fixed</span>';
+      return '';
+    }
+    // One class picker covers both class and stream problems.
+    const seen = new Set();
+    return '<div class="bu-fixes">' + issues.map(([f, i]) => {
+      const key = f === 'stream' ? 'level' : f;
+      if (seen.has(key)) return '<span class="bu-note">' + esc(i.msg) + '</span>';
+      seen.add(key);
+      return '<label class="' + (i.level === 'warn' ? 'is-warn' : '') + '"><span>' + esc(i.msg) + '</span>' + fixControl(r.line, f, r.values[f]) + '</label>';
+    }).join('') + '</div>';
+  }
+
+  // Fixes sit in a full-width strip under their row, so they stay on screen however wide the table is.
+  function fixRow(r, k, span) {
+    const inner = fixCell(r, k);
+    return inner ? '<tr class="bu-fixrow"><td></td><td></td><td colspan="' + span + '">' + inner + '</td></tr>' : '';
   }
 
   function drawRows() {
-    const only = $('buOnlyIssues').checked;
-    const src = only ? state.rows.filter(r => Object.keys(r.flags).length) : state.rows;
-    const cell = (r, col, val, cls) => {
-      const f = r.flags[col];
-      const shown = val === '' ? '<span class="bu-empty">blank</span>' : esc(val);
-      return '<td class="' + (cls || '') + (f ? ' is-' + f : '') + '">' + shown + '</td>';
-    };
-    const html = src.slice(0, PREVIEW_LIMIT).map(r => {
-      const lv = Object.values(r.flags);
-      const dot = lv.includes('bad') ? 'is-bad' : lv.includes('warn') ? 'is-warn' : '';
-      const nameFlag = r.flags['first_name'] || r.flags['surname'];
-      const name = [r.first, r.other, r.sur].filter(Boolean).join(' ');
-      const cls = r.flags['class name'] || r.flags['class stream'];
-      return '<tr>' +
-        '<td><span class="bu-dot ' + dot + '"></span></td>' +
-        '<td class="bu-ln">' + r.line + '</td>' +
-        '<td class="' + (nameFlag ? 'is-' + nameFlag : '') + '">' + (name ? esc(name) : '<span class="bu-empty">no name</span>') + '</td>' +
-        '<td class="' + (cls ? 'is-' + cls : '') + '">' + esc(r.level || '—') + ' <span style="opacity:.7">· ' + esc(r.stream || '—') + '</span></td>' +
-        cell(r, 'section', r.section) +
-        cell(r, 'student_type', r.type) +
-        cell(r, 'fees_balance', r.fees.trim(), 'bu-n') +
-        cell(r, 'date_of_birth', r.dob) +
-        cell(r, 'gender', r.gender.trim()) +
-        cell(r, 'legacy_code', r.legacy) +
-        '</tr>';
+    const src = visibleRows();
+    const html = src.slice(0, S.shown).map(r => {
+      const k = S.checked.get(r.line), v = r.values;
+      const dot = k.status === 'bad' ? 'is-bad' : k.status === 'skip' ? '' : Object.values(k.issues || {}).length ? 'is-warn' : '';
+      const pinned = S.pinned.has(r.line) && k.status !== S.filter && S.filter !== 'all';
+      const head = '<tr class="' + (pinned ? 'is-pinned' : '') + '"><td><span class="bu-dot ' + dot + '"' + (k.status === 'skip' ? ' style="background:var(--bu-text-3)"' : '') + '></span></td><td class="bu-ln">' + r.line + '</td>';
+      const cell = (f, val, cls) => '<td class="' + (cls || '') + (k.issues && k.issues[f] ? ' is-' + k.issues[f].level : '') + '">' + (String(val ?? '').trim() === '' ? '<span class="bu-empty">blank</span>' : esc(val)) + '</td>';
+      if (S.mode === 'add') {
+        const name = [v.first_name, v.other_names, v.surname].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+        const cls = k.class_label || [v.level, isNoStream(v.stream) ? '' : v.stream].filter(Boolean).join(' ');
+        return head +
+          '<td class="' + ((k.issues || {}).first_name || (k.issues || {}).surname ? 'is-bad' : '') + '">' + (name ? esc(name) : '<span class="bu-empty">no name</span>') + '</td>' +
+          '<td class="' + ((k.issues || {}).level || (k.issues || {}).stream ? 'is-bad' : '') + '">' + (cls ? esc(cls) : '<span class="bu-empty">blank</span>') + '</td>' +
+          cell('section', k.clean?.section || v.section) +
+          cell('student_type', k.clean?.student_type || v.student_type) +
+          cell('fees_balance', k.clean?.fees_balance != null ? Number(k.clean.fees_balance).toLocaleString() : v.fees_balance, 'bu-n') +
+          cell('date_of_birth', k.clean?.date_of_birth ? k.clean.date_of_birth.split('-').reverse().join('/') : v.date_of_birth) +
+          cell('gender', k.clean?.gender || v.gender) + '</tr>' + fixRow(r, k, 8);
+      }
+      const st = k.student;
+      const changes = (k.changes || []).length
+        ? '<ul class="bu-changes">' + k.changes.map(ch => '<li><b>' + esc(ch.label) + ':</b> ' + (ch.from ? '<s>' + esc(ch.field === 'date_of_birth' ? ch.from.split('-').reverse().join('/') : ch.from) + '</s> → ' : '') + '<ins>' + esc(ch.field === 'date_of_birth' ? ch.to.split('-').reverse().join('/') : ch.to) + '</ins></li>').join('') + '</ul>'
+        : '<span class="bu-empty">none</span>';
+      return head + cell('student_number', v.student_number) +
+        '<td class="bu-who">' + (st ? '<b>' + esc(st.name) + (st.inactive ? '<span class="bu-tag">Inactive</span>' : '') + '</b><span>' + esc(st.class || '') + '</span>' : '<span class="bu-empty">not found</span>') + '</td>' +
+        '<td style="white-space:normal">' + changes + '</td></tr>' + fixRow(r, k, 3);
     }).join('');
-    $('buRows').innerHTML = html || '<tr><td colspan="10" class="bu-empty" style="text-align:center;padding:18px">No rows with issues.</td></tr>';
+    const cols = S.mode === 'add' ? 9 : 5;
+    const empty = { bad: 'Nothing needs fixing.', ok: 'No rows are ready yet.', skip: 'No rows are skipped.', all: 'No rows.' }[S.filter];
+    $('buRows').innerHTML = html || '<tr><td colspan="' + cols + '" class="bu-empty" style="text-align:center;padding:18px">' + empty + '</td></tr>';
     const more = $('buMore');
-    more.hidden = src.length <= PREVIEW_LIMIT;
-    more.textContent = 'Showing the first ' + PREVIEW_LIMIT + ' of ' + src.length + ' rows.';
+    more.hidden = src.length <= S.shown;
+    more.innerHTML = 'Showing ' + S.shown + ' of ' + src.length + '. <button type="button" class="bu-btn bu-plain" id="buShowMore">Show more</button>';
   }
-  $('buOnlyIssues').addEventListener('change', drawRows);
+  $('buMore').addEventListener('click', e => { if (e.target.closest('#buShowMore')) { S.shown += PAGE; drawRows(); } });
 
-  function updateBar() {
-    const bar = $('buBar'), msg = $('buBarMsg'), go = $('buSubmit'), anyway = $('buAnyway');
-    const n = state.rows.length;
-    bar.classList.toggle('is-on', !!input.files[0]);
-    if (state.fatal || !n) {
-      msg.innerHTML = '<b>Nothing to upload yet.</b> Fix the file and choose Replace.';
-      go.disabled = true; anyway.hidden = true;
-    } else if (state.blocking) {
-      const badRows = new Set(state.issues.filter(i => i.level === 'bad').map(i => i.line)).size;
-      msg.innerHTML = '<b>' + badRows + ' row' + (badRows === 1 ? '' : 's') + ' to fix</b> before ' + n + ' students can be added.';
-      go.disabled = true; anyway.hidden = false;
+  // Editing a fix: keep the row on screen until the filter changes, then check again.
+  $('buRows').addEventListener('change', e => {
+    const el = e.target.closest('[data-line][data-field]');
+    if (!el) return;
+    const line = +el.dataset.line, row = S.rows.find(r => r.line === line);
+    if (!row) return;
+    if (el.dataset.field === 'class') {
+      const c = CLASSES.find(x => x.value === el.value);
+      row.values.level = c ? c.level : '';
+      row.values.stream = c ? (isNoStream(c.stream) ? '' : c.stream) : '';
     } else {
-      msg.innerHTML = '<b>' + n + ' student' + (n === 1 ? '' : 's') + '</b> ready to add to the current term.';
-      go.disabled = false; anyway.hidden = true;
+      row.values[el.dataset.field] = el.value;
     }
-    go.querySelector('span').textContent = 'Upload ' + (n ? n + ' ' : '') + 'student' + (n === 1 ? '' : 's');
+    visibleRows().slice(0, S.shown).forEach(r => S.pinned.add(r.line));
+    scheduleCheck();
+  });
+  $('buRows').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('input.bu-input')) { e.preventDefault(); e.target.blur(); }
+  });
+
+  // ── Bottom bar ──
+  function updateBar() {
+    const c = counts();
+    const bar = $('buBar'), msg = $('buBarMsg'), go = $('buSubmit'), dl = $('buDownloadBad');
+    bar.classList.toggle('is-on', !!S.file && S.rows.length > 0 && S.checked.size > 0);
+    const verb = S.mode === 'add' ? 'Add' : 'Update';
+    go.querySelector('span').textContent = c.ok ? verb + ' ' + plural(c.ok, 'student') : verb + ' students';
+    go.disabled = !c.ok || S.busy;
+    dl.hidden = !c.bad;
+    dl.querySelector('span').textContent = 'Download ' + plural(c.bad, 'row') + ' to fix';
+    if (!c.ok && !c.bad) msg.innerHTML = '<b>Nothing to save.</b> Every row is skipped.';
+    else if (!c.ok) msg.innerHTML = '<b>' + plural(c.bad, 'row') + ' to fix</b> before anything can be saved.';
+    else if (c.bad) msg.innerHTML = '<b>' + c.ok + ' ready.</b> ' + plural(c.bad, 'row') + ' with problems will stay here.';
+    else msg.innerHTML = '<b>' + plural(c.ok, 'student') + ' ready</b>' + (S.mode === 'add' && TERM ? ' to add to ' + esc(TERM) + '.' : '.');
   }
 
-  function submit() {
-    if (!input.files[0]) return;
-    const go = $('buSubmit');
-    go.disabled = true; $('buAnyway').disabled = true; $('buReplace').disabled = true;
-    go.innerHTML = '<span class="bu-spin"></span> <span>Uploading…</span>';
-    $('buBarMsg').innerHTML = '<b>Saving students.</b> Large files can take a minute; keep this tab open.';
-    form.submit();
-  }
-  $('buSubmit').addEventListener('click', submit);
-  $('buAnyway').addEventListener('click', async () => {
-    submit();
+  // ── Download the rows to fix ──
+  $('buDownloadBad').addEventListener('click', () => {
+    const keys = fieldChoices().filter(k => S.mapping.includes(k));
+    const bad = S.rows.filter(r => S.checked.get(r.line)?.status === 'bad');
+    const q = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [keys.map(k => OUT_NAMES[k] || k).concat(['line_in_original', 'what_to_fix']).map(q).join(',')];
+    bad.forEach(r => {
+      const k = S.checked.get(r.line);
+      const why = Object.entries(k.issues || {}).filter(([, i]) => i.level === 'bad').map(([, i]) => i.msg).join(' ');
+      lines.push(keys.map(f => r.values[f] ?? '').concat([r.line, why]).map(q).join(','));
+    });
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (S.file?.name || 'students').replace(/\.[^.]+$/, '') + ' - to fix.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
+
+  // ── Save ──
+  $('buSubmit').addEventListener('click', async () => {
+    const go = $('buSubmit');
+    const c = counts();
+    if (!c.ok) return;
+    go.disabled = true;
+    const label = go.innerHTML;
+    go.innerHTML = '<span class="bu-spin"></span> <span>Saving…</span>';
+    $('buBarMsg').innerHTML = '<b>Saving ' + plural(c.ok, 'student') + '.</b> Keep this tab open.';
+    S.busy = true;
+    try {
+      const d = await api(URLS.save, { mode: S.mode, rows: S.rows, file_name: S.file?.name || null });
+      const res = new Map(d.rows.map(r => [r.line, r]));
+      // Saved and skipped rows leave the page; rows still with problems stay to be fixed.
+      S.rows = S.rows.filter(r => res.get(r.line)?.status === 'bad');
+      S.checked = new Map(S.rows.map(r => [r.line, res.get(r.line)]));
+      S.pinned = new Set(); S.filter = S.rows.length ? 'bad' : 'all'; S.saved = true;
+      HISTORY = d.history || HISTORY;
+      drawHistory();
+      const n = d.counts.saved, verb = S.mode === 'add' ? 'added' : 'updated';
+      const title = plural(n, 'student') + ' ' + verb + (S.mode === 'add' && TERM ? ' to ' + TERM : '') + '.';
+      const parts = [];
+      if (d.counts.skipped) parts.push(plural(d.counts.skipped, 'row') + ' skipped (' + (S.mode === 'add' ? 'already in the system' : 'nothing to change') + ').');
+      if (S.rows.length) parts.push(plural(S.rows.length, 'row') + ' still ' + (S.rows.length === 1 ? 'needs' : 'need') + ' fixing below; fix them and save again, or download them.');
+      $('buDone').innerHTML = banner(n ? 'ok' : 'bad', n ? title : 'Nothing was saved.', parts.join(' '),
+        n ? '<a class="sp-button sp-quiet" href="' + URLS.students + '">View students</a>' + (d.import_id ? ' <button type="button" class="sp-button sp-quiet" data-undo-now="' + d.import_id + '"><i class="bx bx-undo"></i> Undo this import</button>' : '') : '');
+      $('buResult').hidden = !S.rows.length;
+      render();
+      $('buDone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (err) {
+      $('buDone').innerHTML = banner('bad', 'Nothing was saved', err.message);
+    } finally {
+      S.busy = false;
+      go.innerHTML = label;
+      updateBar();
+    }
+  });
+  $('buDone').addEventListener('click', e => {
+    const b = e.target.closest('[data-undo-now]');
+    if (b) { const el = document.querySelector('#buHistory [data-hist="' + b.dataset.undoNow + '"]'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('[data-undo-ask]')?.click(); }
+  });
+
+  function banner(kind, title, text, actions) {
+    return '<div class="bu-done' + (kind === 'bad' ? ' is-bad' : '') + '" role="status"><i class="bx ' + (kind === 'bad' ? 'bx-error-circle' : 'bx-check-circle') + '"></i><div><strong>' + esc(title) + '</strong>' + (text ? '<span>' + esc(text) + '</span>' : '') + (actions ? '<div class="bu-done-act">' + actions + '</div>' : '') + '</div></div>';
+  }
+
+  // ── History and undo ──
+  function drawHistory() {
+    const ul = $('buHistory');
+    if (!HISTORY.length) { ul.innerHTML = '<li class="bu-hist-why" style="border:0;padding:0">No imports yet. They\'ll be listed here, and the latest can be undone.</li>'; return; }
+    ul.innerHTML = HISTORY.map(h => {
+      const what = (h.mode === 'add' ? 'Added ' : 'Updated ') + plural(h.saved, 'student');
+      const meta = [h.file, h.by].filter(Boolean).join(' · ');
+      let act = '';
+      if (h.undone) act = '<div class="bu-hist-why">Undone ' + esc(h.undone) + '</div>';
+      else if (h.can_undo) act = '<div class="bu-hist-undo"><button type="button" class="sp-button sp-quiet" data-undo-ask="' + h.id + '"><i class="bx bx-undo"></i> Undo</button></div>';
+      else if (h.is_latest && h.undo_block) act = '<div class="bu-hist-why">Can’t be undone: ' + esc(h.undo_block.replace(/\.$/, '').toLowerCase()) + '.</div>';
+      return '<li data-hist="' + h.id + '" class="' + (h.undone ? 'is-undone' : '') + '"><div class="bu-hist-top"><b>' + esc(what) + '</b><time title="' + esc(h.at) + '">' + esc(h.when) + '</time></div>' +
+        (meta ? '<div class="bu-hist-meta" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '') + act + '</li>';
+    }).join('');
+  }
+  $('buHistory').addEventListener('click', async e => {
+    const ask = e.target.closest('[data-undo-ask]');
+    const yes = e.target.closest('[data-undo-yes]');
+    const no = e.target.closest('[data-undo-no]');
+    if (ask) {
+      const h = HISTORY.find(x => String(x.id) === ask.dataset.undoAsk);
+      const what = h.mode === 'add'
+        ? 'Remove these ' + plural(h.saved, 'student') + ' and cancel their opening charges?'
+        : 'Put back the old details of ' + plural(h.saved, 'student') + '?';
+      ask.parentElement.innerHTML = '<span class="bu-hist-ask">' + esc(what) + '</span><button type="button" class="sp-button sp-danger" data-undo-yes="' + h.id + '">Yes, undo</button><button type="button" class="sp-button sp-quiet" data-undo-no>Keep</button>';
+    } else if (no) {
+      drawHistory();
+    } else if (yes) {
+      yes.disabled = true; yes.innerHTML = '<span class="bu-spin"></span> Undoing…';
+      try {
+        const d = await api(URLS.undo.replace('__ID__', yes.dataset.undoYes), {});
+        HISTORY = d.history; drawHistory();
+        $('buDone').innerHTML = banner('ok', d.message, '');
+      } catch (err) {
+        drawHistory();
+        $('buDone').innerHTML = banner('bad', 'The import wasn’t undone', err.message);
+      }
+    }
+  });
+
+  // Unsaved work: ask before leaving.
+  window.addEventListener('beforeunload', e => {
+    if (S.rows.length && !S.saved && counts().ok) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  applyMode();
+  drawHistory();
+  updateBar();
 })();
 </script>
 @endsection

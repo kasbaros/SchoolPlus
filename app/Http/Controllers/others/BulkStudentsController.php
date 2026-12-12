@@ -5,6 +5,8 @@ namespace App\Http\Controllers\others;
 use App\Http\Controllers\Controller;
 use App\Models\Classes;
 use App\Models\FeesStructure;
+use App\Models\StudentImport;
+use App\Services\students\StudentImportService;
 use App\Services\students\StudentService;
 use Exception;
 use Illuminate\Contracts\Foundation\Application;
@@ -27,18 +29,119 @@ class BulkStudentsController extends Controller
     $this->studentService = $studentService;
   }
 
-  public function index(): View|\Illuminate\Foundation\Application|Factory|RedirectResponse|Application
+  public function index(Request $request): View|\Illuminate\Foundation\Application|Factory|RedirectResponse|Application
   {
     $school = Auth::user()->school;
     if (!$school) {
       return redirect()->route('home')->with('error', 'No associated school found.');
     }
 
-    $students = $school->students()->paginate(15);
-    $classes = Classes::where('school_id', $school->id)->get();
+    $import = app(StudentImportService::class);
     $areFeesStructuresSet = $this->studentService->areFeesStructuresSet($school);
+    $termId = $this->studentService->getCurrentTermId($school->id);
+    $term = $termId ? \App\Models\Term::withoutGlobalScopes()->find($termId) : null;
 
-    return view('content.students.bulk.index', compact('students', 'classes', 'school', 'areFeesStructuresSet'));
+    return view('content.students.bulk.index', [
+      'school' => $school,
+      'areFeesStructuresSet' => $areFeesStructuresSet,
+      'classOptions' => $import->classOptions($school),
+      'history' => $import->history($school),
+      'term' => $term,
+      'fields' => collect(StudentImportService::FIELDS)->map(fn ($f) => $f[0])->all(),
+      'updatable' => StudentImportService::UPDATABLE,
+      'types' => StudentImportService::TYPES,
+      'startMode' => $request->query('mode') === 'update' ? 'update' : 'add',
+    ]);
+  }
+
+  /** Read a CSV or Excel file and suggest which column is which. */
+  public function read(Request $request, StudentImportService $import): JsonResponse
+  {
+    $request->validate([
+      'file' => 'required|file|max:10240|mimes:csv,txt,xlsx,xls,ods',
+      'mode' => 'required|in:add,update',
+    ], ['file.mimes' => 'Choose a CSV or Excel file (.csv, .xlsx, .xls).', 'file.max' => 'The file is larger than 10 MB.']);
+
+    try {
+      return response()->json($import->read($request->file('file'), $request->input('mode')));
+    } catch (\RuntimeException $e) {
+      return response()->json(['message' => $e->getMessage()], 422);
+    }
+  }
+
+  /** Check mapped rows; called again after every edit on the page. */
+  public function check(Request $request, StudentImportService $import): JsonResponse
+  {
+    $data = $this->rowsInput($request);
+
+    return response()->json(['rows' => $import->check(Auth::user()->school, $data['mode'], $data['rows'])]);
+  }
+
+  /** Save the rows that pass; the rest come back to be fixed. */
+  public function save(Request $request, StudentImportService $import): JsonResponse
+  {
+    $data = $this->rowsInput($request);
+    $school = Auth::user()->school;
+    try {
+      $result = $import->save($school, (int) Auth::id(), $data['mode'], $data['rows'], $request->input('file_name'));
+    } catch (\RuntimeException $e) {
+      return response()->json(['message' => $e->getMessage()], 422);
+    } catch (\Throwable $e) {
+      Log::error('Student import failed', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+      return response()->json(['message' => 'Nothing was saved: the import hit an error. Try again, or contact support if it keeps happening.'], 500);
+    }
+
+    return response()->json([
+      'rows' => $result['checked'],
+      'counts' => $result['counts'],
+      'import_id' => $result['import']?->id,
+      'history' => $import->history($school),
+    ]);
+  }
+
+  public function undo(StudentImport $studentImport, StudentImportService $import): JsonResponse
+  {
+    $school = Auth::user()->school;
+    abort_unless((int) $studentImport->school_id === (int) $school->id, 404);
+    try {
+      $done = $import->undo($studentImport, (int) Auth::id());
+    } catch (\RuntimeException $e) {
+      return response()->json(['message' => $e->getMessage()], 422);
+    }
+    $what = $studentImport->mode === 'add'
+      ? $done['count'] . ' student' . ($done['count'] === 1 ? '' : 's') . ' removed and their opening charges cancelled.'
+      : $done['count'] . ' student' . ($done['count'] === 1 ? '' : 's') . ' put back as they were.' . ($done['kept'] ? ' ' . $done['kept'] . ' detail' . ($done['kept'] === 1 ? ' was' : 's were') . ' changed again since, so kept.' : '');
+
+    return response()->json(['message' => 'Import undone. ' . $what, 'history' => $import->history($school)]);
+  }
+
+  /** Current students as an Excel sheet, to correct and import in update mode. */
+  public function updateSheet(Request $request, StudentImportService $import)
+  {
+    $school = Auth::user()->school;
+    $classId = $request->integer('class') ?: null;
+    $path = $import->updateSheet($school, $classId);
+
+    return response()->download($path, 'students-' . now()->format('Y-m-d') . '.xlsx')->deleteFileAfterSend();
+  }
+
+  private function rowsInput(Request $request): array
+  {
+    $data = $request->validate([
+      'mode' => 'required|in:add,update',
+      'rows' => 'present|array|max:3000',
+      'rows.*.line' => 'required|integer',
+      'rows.*.values' => 'present|array',
+    ]);
+    $keys = array_keys(StudentImportService::FIELDS);
+    $data['rows'] = array_map(fn ($r) => [
+      'line' => (int) $r['line'],
+      'values' => array_map(fn ($v) => mb_substr((string) ($v ?? ''), 0, 500), array_intersect_key($r['values'] ?? [], array_flip($keys))),
+    ], $data['rows']);
+    // Rows with nothing in any matched column (such as the template's reference rows) are not students.
+    $data['rows'] = array_values(array_filter($data['rows'], fn ($r) => count(array_filter($r['values'], fn ($v) => trim($v) !== '')) > 0));
+
+    return $data;
   }
 
   public function bulkUpload(Request $request)

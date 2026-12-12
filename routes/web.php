@@ -331,6 +331,11 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     Route::get('students/bulk/upload', [BulkStudentsController::class, 'index'])->name('bulk-students.index');
     Route::post('students/bulk/upload', [BulkStudentsController::class, 'bulkUpload'])->name('bulk-students.upload');
     Route::post('students/bulk/save', [BulkStudentsController::class, 'bulkSave'])->name('bulk-students.save');
+    Route::post('students/bulk/read', [BulkStudentsController::class, 'read'])->name('bulk-students.read');
+    Route::post('students/bulk/check', [BulkStudentsController::class, 'check'])->name('bulk-students.check');
+    Route::post('students/bulk/import', [BulkStudentsController::class, 'save'])->name('bulk-students.import');
+    Route::post('students/bulk/imports/{studentImport}/undo', [BulkStudentsController::class, 'undo'])->whereNumber('studentImport')->name('bulk-students.undo');
+    Route::get('students/bulk/update-sheet', [BulkStudentsController::class, 'updateSheet'])->name('bulk-students.update-sheet');
   });
 
   // Student API Routes (outside prefix to avoid conflicts)

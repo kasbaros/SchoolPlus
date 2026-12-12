@@ -1013,20 +1013,43 @@ class StudentController extends Controller
   {
     $validated = $request->validate([
       'student_ids' => 'required|array',
+      'student_ids.*' => 'integer',
+      // Per student (Mass Edit page) …
       'sections' => 'nullable|array',
+      'sections.*' => 'nullable|in:Day,Boarding,day,boarding',
       'student_types' => 'nullable|array',
+      'student_types.*' => 'nullable|in:Default,default,USE,Non-USE,UPOLET,Non-UPOLET',
+      // … or one value for every ticked student (bulk panel on the Students list).
+      'section' => 'nullable|in:Day,Boarding,day,boarding',
+      'student_type' => 'nullable|in:Default,default,USE,Non-USE,UPOLET,Non-UPOLET',
+      'new_continuing' => 'nullable|in:New,Continuing,Returning',
     ]);
 
-    $studentIds = $validated['student_ids'];
+    $studentIds = array_map('intval', $validated['student_ids']);
     $sections = $validated['sections'] ?? [];
     $studentTypes = $validated['student_types'] ?? [];
+    $statuses = [];
+    foreach ($studentIds as $id) {
+      if (!empty($validated['section'])) {
+        $sections[$id] ??= $validated['section'];
+      }
+      if (!empty($validated['student_type'])) {
+        $studentTypes[$id] ??= $validated['student_type'];
+      }
+      if (!empty($validated['new_continuing'])) {
+        $statuses[$id] = $validated['new_continuing'];
+      }
+    }
+    // Stored the way most records have them: "Day" / "Boarding".
+    $sections = array_map(fn ($v) => $v === null || $v === '' ? $v : ucfirst(strtolower($v)), $sections);
 
     try {
       $updatedCount = 0;
 
-      DB::transaction(function () use ($studentIds, $sections, $studentTypes, &$updatedCount) {
+      $schoolId = Auth::user()->school_id;
+      DB::transaction(function () use ($studentIds, $sections, $studentTypes, $statuses, $schoolId, &$updatedCount) {
         foreach ($studentIds as $studentId) {
-          $student = Student::findOrFail($studentId);
+          $student = Student::withoutGlobalScopes()->where('school_id', $schoolId)->findOrFail($studentId);
           $changed = false;
 
           if (isset($sections[$studentId]) && $sections[$studentId] !== '') {
@@ -1037,8 +1060,13 @@ class StudentController extends Controller
             $student->student_type = $studentTypes[$studentId];
             $changed = true;
           }
+          if (isset($statuses[$studentId])) {
+            $student->new_continuing = $statuses[$studentId];
+            $changed = true;
+          }
 
-          if ($changed) {
+          // Count only students whose values really changed.
+          if ($changed && $student->isDirty()) {
             $student->save();
             $updatedCount++;
           }
