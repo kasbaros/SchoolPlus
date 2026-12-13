@@ -13,24 +13,22 @@
 
         <nav class="sp-footer-nav" aria-label="Footer">
           <a href="{{ route('school-partials') }}"><i class="bx bx-grid-alt" aria-hidden="true"></i>Dashboard</a>
-          <a href="#" data-bs-toggle="modal" data-bs-target="#contactModal"><i class="bx bx-message-rounded-dots" aria-hidden="true"></i>Contact us</a>
-          <a href="#"><i class="bx bx-help-circle" aria-hidden="true"></i>Help Center</a>
-          <a href="#"><i class="bx bx-shield-quarter" aria-hidden="true"></i>Privacy</a>
-          <a href="#"><i class="bx bx-file" aria-hidden="true"></i>Terms</a>
+          <a href="{{ route('support.contact') }}" @if (request()->routeIs('support.contact')) aria-current="page" @endif><i class="bx bx-message-rounded-dots" aria-hidden="true"></i>Contact us</a>
+          <a href="{{ route('support.help') }}" @if (request()->routeIs('support.help')) aria-current="page" @endif><i class="bx bx-help-circle" aria-hidden="true"></i>Help Center</a>
+          <a href="{{ route('support.privacy') }}" @if (request()->routeIs('support.privacy')) aria-current="page" @endif><i class="bx bx-shield-quarter" aria-hidden="true"></i>Privacy</a>
+          <a href="{{ route('support.terms') }}" @if (request()->routeIs('support.terms')) aria-current="page" @endif><i class="bx bx-file" aria-hidden="true"></i>Terms</a>
         </nav>
-
-        <div class="sp-footer-social">
-          <a href="#" aria-label="Facebook"><i class="bx bxl-facebook"></i></a>
-          <a href="#" aria-label="Twitter"><i class="bx bxl-twitter"></i></a>
-          <a href="#" aria-label="LinkedIn"><i class="bx bxl-linkedin"></i></a>
-        </div>
       </div>
 
       <div class="sp-footer-bottom">
         <span>© <span id="currentYear">{{ date('Y') }}</span> SchoolPlus</span>
         <span class="sp-footer-credit">
           Made with <i class="bx bxs-heart" aria-label="love"></i> by
-          <a href="{{ config('variables.creatorUrl', '#') }}" target="_blank" rel="noopener">{{ config('variables.creatorName', 'SchoolPlus') }}</a>
+          @if (config('variables.creatorUrl'))
+            <a href="{{ config('variables.creatorUrl') }}" target="_blank" rel="noopener">{{ config('variables.creatorName', 'SchoolPlus') }}</a>
+          @else
+            <b>{{ config('variables.creatorName', 'SchoolPlus') }}</b>
+          @endif
         </span>
       </div>
     </div>
@@ -41,36 +39,6 @@
     <i class="bx bx-up-arrow-alt" aria-hidden="true"></i>
   </button>
 </footer>
-
-<!-- Contact Modal -->
-<div class="modal fade" id="contactModal" tabindex="-1" aria-labelledby="contactModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="contactModalLabel">Contact Us</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <form id="contactForm">
-          @csrf
-          <div class="mb-3">
-            <label for="contactName" class="form-label">Name</label>
-            <input type="text" class="form-control" id="contactName" required>
-          </div>
-          <div class="mb-3">
-            <label for="contactEmail" class="form-label">Email</label>
-            <input type="email" class="form-control" id="contactEmail" required>
-          </div>
-          <div class="mb-3">
-            <label for="contactMessage" class="form-label">Message</label>
-            <textarea class="form-control" id="contactMessage" rows="3" required></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary">Send Message</button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
 
 <style>
   /* Footer: floating glass card, same material as the navbar (tokens in glass.css) */
@@ -110,19 +78,8 @@
     transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
   }
   .sp-footer-nav a i { font-size: 15px; opacity: .8; }
-  .sp-footer-nav a:hover, .sp-footer-nav a:focus-visible { background: var(--f-soft); color: var(--f-accent); }
+  .sp-footer-nav a:hover, .sp-footer-nav a:focus-visible, .sp-footer-nav a[aria-current="page"] { background: var(--f-soft); color: var(--f-accent); }
   .sp-footer-nav a:active { transform: scale(.96); }
-
-  .sp-footer-social { display: flex; gap: 6px; }
-  .sp-footer-social a {
-    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-    color: var(--f-muted); font-size: 17px; text-decoration: none;
-    background: var(--f-soft);
-    transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-  .sp-footer-social a:hover, .sp-footer-social a:focus-visible { color: #fff; background: var(--f-accent); }
-  html body[data-theme="dark"] .sp-footer-social a:hover { color: #0f172a; }
-  .sp-footer-social a:active { transform: scale(.94); }
 
   .sp-footer-bottom {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 16px;
@@ -131,7 +88,7 @@
     color: var(--f-muted); font-size: 12px;
   }
   .sp-footer-credit i { color: #f43f5e; vertical-align: -1px; }
-  .sp-footer-credit a { color: var(--f-ink); font-weight: 600; text-decoration: none; }
+  .sp-footer-credit b, .sp-footer-credit a { color: var(--f-ink); font-weight: 600; text-decoration: none; }
   .sp-footer-credit a:hover { color: var(--f-accent); }
 
   .sp-footer :focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
@@ -160,7 +117,7 @@
     .sp-to-top { right: 1rem; bottom: 1rem; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sp-footer-nav a, .sp-footer-social a, .sp-to-top { transition: opacity 200ms ease, visibility 200ms; transform: none !important; }
+    .sp-footer-nav a, .sp-to-top { transition: opacity 200ms ease, visibility 200ms; transform: none !important; }
   }
   @media print { .sp-footer, .sp-to-top { display: none !important; } }
 </style>
@@ -184,43 +141,5 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    const newsletterForm = document.getElementById('newsletterForm');
-    if (newsletterForm) {
-      newsletterForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = newsletterForm.querySelector('input[type="email"]').value;
-
-        try {
-          console.log('Newsletter subscription for:', email);
-          newsletterForm.reset();
-        } catch (error) {
-          console.error('Newsletter subscription error:', error);
-        }
-      });
-    }
-
-    const contactForm = document.getElementById('contactForm');
-    if (contactForm) {
-      contactForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const modal = bootstrap.Modal.getInstance(document.getElementById('contactModal'));
-        modal.hide();
-
-
-        contactForm.reset();
-      });
-    }
-
-    const updateActiveUsers = () => {
-      const activeUsersElement = document.querySelector('.active-users-count');
-      if (activeUsersElement) {
-        const randomUsers = Math.floor(Math.random() * 50) + 100;
-        activeUsersElement.textContent = randomUsers;
-      }
-    };
-
-    updateActiveUsers();
-    setInterval(updateActiveUsers, 30000);
   });
 </script>

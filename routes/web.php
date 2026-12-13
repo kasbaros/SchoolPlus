@@ -180,6 +180,12 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
   Route::get('/partials/school-partials/fees-comparison/{period?}', [AnalyticsController::class, 'getFeesComparison'])
     ->where('period', 'current_term|current_month|last_month|last_quarter');
 
+  // Footer pages: help, contact and legal (facts come from config/support.php)
+  Route::view('/help', 'content.support.help')->name('support.help');
+  Route::view('/contact', 'content.support.contact')->name('support.contact');
+  Route::view('/privacy', 'content.support.privacy')->name('support.privacy');
+  Route::view('/terms-of-use', 'content.support.terms')->name('support.terms');
+
   // ==================================================================
   // AI ASSISTANT (No specific permission)
   // ==================================================================
