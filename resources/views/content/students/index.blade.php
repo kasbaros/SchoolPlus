@@ -66,9 +66,10 @@
     .sh-bar .sp-seg button { display: inline-flex; align-items: center; height: 32px; padding: 0 .75rem; border: 0; border-radius: 7px; background: transparent; font-weight: 600; font-size: .8125rem; color: var(--tk-ink-2); cursor: pointer; }
     .sh-bar .sp-seg button:hover { color: var(--tk-ink); }
     .sh-bar .sp-seg button[aria-pressed="true"] { background: var(--tk-raised); color: var(--tk-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+    body[data-theme="dark"] .sh-bar .sp-seg button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
     .sh-bar .sp-seg button:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
     .sh-seg-lbl { font-size: .75rem; color: var(--tk-ink-3); padding: 0 .35rem 0 .45rem; align-self: center; }
-    .sh-chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem .85rem 0; }
+    .sh-chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem .85rem; border-bottom: 1px solid var(--tk-border); }
     .sh-chips:empty { display: none; }
     .sh-chip { display: inline-flex; align-items: center; gap: .3rem; height: 28px; padding: 0 .35rem 0 .65rem; border-radius: 99px; border: 1px solid var(--tk-border-strong); background: var(--tk-surface-2); font-size: .8125rem; color: var(--tk-ink); }
     .sh-chip button { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--tk-ink-3); cursor: pointer; }
@@ -475,8 +476,11 @@
       const fresh = items.filter(s => s.isNew).length;
       const girls = items.filter(s => s.gender === 'Female').length;
       const day = items.filter(s => s.section === 'Day').length;
-      if (state.groupBy !== 'gender') { if (boys) out.push(plural(boys, 'boy')); if (girls) out.push(plural(girls, 'girl')); }
-      if (state.groupBy !== 'section') { if (board) out.push(board + ' boarding'); if (day) out.push(day + ' day'); }
+      // Skip counts the grouping or the active stat filter already settles ("139 day" under Day scholars).
+      const byGender = state.groupBy === 'gender' || ['male', 'female'].includes(state.view);
+      const bySection = state.groupBy === 'section' || ['boarding', 'day'].includes(state.view);
+      if (!byGender) { if (boys) out.push(plural(boys, 'boy')); if (girls) out.push(plural(girls, 'girl')); }
+      if (!bySection) { if (board) out.push(board + ' boarding'); if (day) out.push(day + ' day'); }
       if (fresh) out.push(fresh + ' new');
       return out;
     }
