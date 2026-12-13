@@ -47,120 +47,65 @@ class StudentController extends Controller
   public function index(Request $request): View|\Illuminate\Foundation\Application|Factory|Application
   {
     $school = Auth::user()->school;
-    $query = Student::where('school_id', $school->id)
-      ->with(['class', 'currentTerm']);
 
-    // Apply filters
-    if ($request->filled('class_id')) {
-      $query->where('class_id', $request->class_id);
-    }
-
-    if ($request->filled('gender')) {
-      $query->where('gender', $request->gender);
-    }
-
-    if ($request->filled('section')) {
-      $query->where('section', $request->section);
-    }
-
-    if ($request->filled('new_continuing')) {
-      $query->where('new_continuing', $request->new_continuing);
-    }
-
-    if ($request->filled('student_type')) {
-      $query->where('student_type', $request->student_type);
-    }
-
-    // Handle status filter (supports both 'status' and 'search_deactivated' parameters)
-    if ($request->filled('status')) {
-      if ($request->status === 'active') {
-        $query->where('deactivated', false);
-      } elseif ($request->status === 'inactive') {
-        $query->where('deactivated', true);
-      }
-      // If status is empty string, show all
-    } elseif ($request->has('search_deactivated')) {
-      // Legacy parameter support
-      $query->where('deactivated', true);
-    } else {
-      // Default: show only active students
-      $query->where('deactivated', false);
-    }
-
-    if ($request->filled('search')) {
-      $search = $request->search;
-      $query->where(function ($q) use ($search) {
-        $q->where('first_name', 'like', "%{$search}%")
-          ->orWhere('surname', 'like', "%{$search}%")
-          ->orWhere('student_code', 'like', "%{$search}%")
-          ->orWhere('legacy_code', 'like', "%{$search}%");
-      });
-    }
-
-    // Default sorting
-    $query->orderBy('first_name')->orderBy('surname');
-
-    // Pagination
-    $students = $query->paginate(50);
-
-    // Get classes for filter dropdown with level + name
+    // The hub groups, filters and searches in the browser, so it gets every student at once
+    // (the largest school has about a thousand). Deactivated students come along, flagged.
     $classes = Classes::where('school_id', $school->id)
-      ->orderBy('order')
-      ->get()
-      ->map(function ($class) {
-        return (object)[
-          'id' => $class->id,
-          'name' => $class->level_name . ' ' . $class->name,
-        ];
-      });
+      ->whereNull('deleted_at')
+      ->orderBy('level')->orderBy('name')
+      ->get();
+    $classById = $classes->keyBy('id');
 
-    // Get current term
-    $currentTerm = Term::where('school_id', $school->id)
-      ->where('is_current', true)
-      ->first();
+    $students = Student::where('school_id', $school->id)
+      ->orderBy('first_name')->orderBy('surname')
+      ->get(['id', 'class_id', 'student_code', 'legacy_code', 'first_name', 'surname', 'other_names', 'gender',
+        'date_of_birth', 'student_type', 'section', 'new_continuing', 'house', 'NIN', 'LIN',
+        'parent_guardian', 'parent_guardian_contact', 'deactivated', 'deactivation_reason', 'created_at']);
 
-    // Stats for the stats bar
-    $stats = $this->getStudentStats($school->id);
+    $rows = $students->map(function (Student $s) use ($classById) {
+      $class = $classById->get($s->class_id);
+      $section = strtolower(trim((string) $s->section));
+      $gender = strtolower(trim((string) $s->gender));
+      $dob = $s->date_of_birth ? Carbon::parse($s->date_of_birth) : null;
+      $name = trim(preg_replace('/\s+/', ' ', $s->first_name . ' ' . $s->other_names . ' ' . $s->surname));
 
-    return view('content.students.index', compact(
-      'students',
-      'classes',
-      'currentTerm',
-      'school'
-    ))->with([
-      'totalStudents' => $stats['total'],
-      'maleStudents' => $stats['male'],
-      'femaleStudents' => $stats['female'],
-      'newStudents' => $stats['new'],
-      'boardingStudents' => $stats['boarding'],
-      'dayStudents' => $stats['day'],
+      return [
+        'id' => $s->id,
+        'name' => $name,
+        'initials' => strtoupper(mb_substr((string) $s->first_name, 0, 1) . mb_substr((string) $s->surname, 0, 1)),
+        'code' => $s->legacy_code ?: ($s->student_code ?: ''),
+        'classId' => $s->class_id,
+        'level' => $class ? (int) $class->level : 999,
+        'levelName' => $class ? $class->level_name : 'No class',
+        'cls' => $class ? $class->display_name : 'No class',
+        'stream' => $class && $class->display_name !== $class->level_name ? trim((string) $class->name) : '',
+        'section' => $section === 'boarding' ? 'Boarding' : ($section === 'day' ? 'Day' : ''),
+        'type' => ucfirst(trim((string) $s->student_type)) ?: 'Default',
+        'gender' => $gender === 'male' ? 'Male' : ($gender === 'female' ? 'Female' : ''),
+        'isNew' => strtolower((string) $s->new_continuing) === 'new',
+        'age' => $dob && $dob->isPast() ? $dob->age : null,
+        'dob' => $dob?->format('j M Y'),
+        'house' => $s->house ?: null,
+        'lin' => $s->LIN ?: null,
+        'nin' => $s->NIN ?: null,
+        'guardian' => $s->parent_guardian ?: null,
+        'phone' => $s->parent_guardian_contact ?: null,
+        'inactive' => (bool) $s->deactivated,
+        'reason' => $s->deactivated ? ($s->deactivation_reason ?: null) : null,
+        'added' => $s->created_at?->format('j M Y'),
+      ];
+    })->values();
+
+    $currentTerm = Term::where('school_id', $school->id)->where('is_current', true)->first();
+
+    return view('content.students.index', [
+      'rows' => $rows,
+      // The student form lists these by ->name, so name is the full label ("S2 Winners").
+      'classes' => $classes->where('active', true)->values()
+        ->map(fn ($c) => (object) ['id' => $c->id, 'name' => $c->display_name, 'level' => (int) $c->level]),
+      'currentTerm' => $currentTerm,
+      'school' => $school,
     ]);
-  }
-
-  /**
-   * Get student statistics for the school
-   */
-  private function getStudentStats($schoolId): array
-  {
-    $total = Student::where('school_id', $schoolId)->count();
-    $active = Student::where('school_id', $schoolId)->where('deactivated', false)->count();
-    $inactive = Student::where('school_id', $schoolId)->where('deactivated', true)->count();
-    $male = Student::where('school_id', $schoolId)->where('gender', 'Male')->where('deactivated', false)->count();
-    $female = Student::where('school_id', $schoolId)->where('gender', 'Female')->where('deactivated', false)->count();
-    $day = Student::where('school_id', $schoolId)->where('section', 'Day')->where('deactivated', false)->count();
-    $boarding = Student::where('school_id', $schoolId)->where('section', 'Boarding')->where('deactivated', false)->count();
-    $newStudents = Student::where('school_id', $schoolId)->where('new_continuing', 'New')->where('deactivated', false)->count();
-
-    return [
-      'total' => $total,
-      'active' => $active,
-      'inactive' => $inactive,
-      'male' => $male,
-      'female' => $female,
-      'day' => $day,
-      'boarding' => $boarding,
-      'new' => $newStudents,
-    ];
   }
 
   public function export(Request $request): BinaryFileResponse

@@ -1250,6 +1250,13 @@ Required:
     // ========================================================================
 
     function getSelectedStudentsData() {
+      // The Students hub keeps its own selection (ticked rows can sit in closed groups).
+      if (typeof window.studentHubSelected === 'function') {
+        return window.studentHubSelected().map(s => ({
+          id: String(s.id), name: s.name, code: s.code || '', initials: getInitials(s.name),
+          classId: s.classId == null ? '' : String(s.classId), hasPhone: !!s.phone
+        }));
+      }
       // Get selected student IDs from Student Hub checkboxes
       const checkboxes = document.querySelectorAll('.student-select-checkbox:checked');
       const students = [];
@@ -1261,7 +1268,9 @@ Required:
             id: listItem.dataset.studentId,
             name: listItem.dataset.studentName || 'Unknown',
             code: listItem.dataset.studentCode || '',
-            initials: getInitials(listItem.dataset.studentName || 'U')
+            initials: getInitials(listItem.dataset.studentName || 'U'),
+            classId: listItem.dataset.classId || '',
+            hasPhone: listItem.dataset.hasPhone === '1'
           });
         }
       });
@@ -1318,7 +1327,7 @@ Required:
       document.getElementById('exportCount').textContent = count;
       const contactCount = document.getElementById('contactCount');
       if (contactCount) {
-        const withPhone = selectedStudents.filter(st => document.querySelector(`.stu-list-item[data-student-id="${st.id}"]`)?.dataset.hasPhone === '1').length;
+        const withPhone = selectedStudents.filter(st => st.hasPhone).length;
         contactCount.textContent = withPhone;
         const skip = count - withPhone;
         document.getElementById('contactSkipNote').textContent = skip
@@ -1482,8 +1491,7 @@ Required:
       const levels = window.BULK_STREAM_LEVELS || {};
       const set = new Set();
       selectedStudents.forEach(s => {
-        const item = document.querySelector(`.stu-list-item[data-student-id="${s.id}"]`);
-        const lv = levels[item?.dataset.classId];
+        const lv = levels[s.classId];
         if (lv !== undefined) set.add(lv);
       });
       return set;
@@ -1515,7 +1523,7 @@ Required:
       const preview = document.getElementById('transferPreviewContent');
       if (!this.value) { preview.innerHTML = '<p class="text-muted">Choose the stream to see a summary</p>'; return; }
       const target = this.options[this.selectedIndex].text;
-      const already = selectedStudents.filter(s => document.querySelector(`.stu-list-item[data-student-id="${s.id}"]`)?.dataset.classId === this.value).length;
+      const already = selectedStudents.filter(s => s.classId === this.value).length;
       const base = `<div class="bulk-ops-preview-item"><span class="label">Students to move</span><span class="value">${selectedStudents.length - already}</span></div>
         <div class="bulk-ops-preview-item"><span class="label">To</span><span class="value changed">${escapeHtml(target)}</span></div>` +
         (already ? `<div class="bulk-ops-preview-item"><span class="label">Already there, skipped</span><span class="value">${already}</span></div>` : '') +

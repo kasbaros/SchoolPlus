@@ -32,7 +32,7 @@ Optional Variables:
 <div id="studentFormBackdrop" class="stu-form-backdrop" onclick="closeStudentForm()"></div>
 
 {{-- Slide-over Panel --}}
-<div id="studentFormPanel" class="stu-form-panel">
+<div id="studentFormPanel" class="stu-form-panel sp-dialog" role="dialog" aria-modal="true" aria-labelledby="formTitle">
   {{-- Panel Header --}}
   <div class="stu-form-header">
     <div class="stu-form-header-content">
@@ -372,636 +372,160 @@ Optional Variables:
 </div>
 
 <style>
-  /* ============================================================================
-     STUDENT FORM SLIDE-OVER PANEL STYLES
-     ============================================================================ */
-
-  /* Design System Variables */
-  :root {
-    --stuf-primary: #3b5bdb;
-    --stuf-primary-soft: rgba(59, 91, 219, 0.1);
-    --stuf-primary-hover: #364fc7;
-    --stuf-success: #12b886;
-    --stuf-success-soft: rgba(18, 184, 134, 0.1);
-    --stuf-danger: #fa5252;
-    --stuf-danger-soft: rgba(250, 82, 82, 0.1);
-    --stuf-warning: #fab005;
-    --stuf-warning-soft: rgba(250, 176, 5, 0.1);
-    --stuf-info: #228be6;
-    --stuf-info-soft: rgba(34, 139, 230, 0.1);
-
-    --stuf-text-primary: #1a1a2e;
-    --stuf-text-secondary: #6c757d;
-    --stuf-text-muted: #868e96;
-
-    --stuf-surface: #ffffff;
-    --stuf-surface-secondary: #f8f9fa;
-    --stuf-surface-tertiary: #f1f3f5;
-
-    --stuf-border: #e9ecef;
-    --stuf-border-light: #f1f3f5;
-
-    --stuf-radius-sm: 8px;
-    --stuf-radius-md: 12px;
-    --stuf-radius-lg: 16px;
-
-    --stuf-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
-    --stuf-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
-    --stuf-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-    --stuf-shadow-xl: 0 12px 48px rgba(0, 0, 0, 0.15);
-
-    --stuf-transition: 0.2s ease;
-    --stuf-transition-slow: 0.3s ease;
-
-    --stuf-panel-width: 520px;
-  }
-
-  /* Backdrop */
+  /* Student form modal, on the SP kit: the panel carries .sp-dialog, so --tk-* tokens
+     (light and dark) and the kit's look apply. Class names stay as the script expects. */
   .stu-form-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
-    z-index: 1040;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--stuf-transition-slow), visibility var(--stuf-transition-slow);
+    position: fixed; inset: 0; z-index: 1085;
+    background: rgba(15, 23, 42, .45);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    opacity: 0; visibility: hidden;
+    transition: opacity 200ms ease-out, visibility 200ms ease-out;
   }
+  .stu-form-backdrop.active { opacity: 1; visibility: visible; }
 
-  .stu-form-backdrop.active {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  /* Panel Container */
   .stu-form-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: var(--stuf-panel-width);
-    max-width: 100vw;
-    background: var(--stuf-surface);
-    box-shadow: var(--stuf-shadow-xl);
-    z-index: 1050;
-    display: flex;
-    flex-direction: column;
-    transform: translateX(100%);
-    transition: transform var(--stuf-transition-slow) cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .stu-form-panel.active {
-    transform: translateX(0);
-  }
-
-  /* Panel Header */
-  .stu-form-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 24px;
-    border-bottom: 1px solid var(--stuf-border);
-    background: linear-gradient(135deg, var(--stuf-primary) 0%, #4c6ef5 100%);
-    color: white;
-  }
-
-  .stu-form-header-content {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .stu-form-header-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--stuf-radius-md);
-    background: rgba(255, 255, 255, 0.2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-  }
-
-  .stu-form-header-text h2 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0 0 4px 0;
-  }
-
-  .stu-form-header-text p {
-    font-size: 13px;
-    margin: 0;
-    opacity: 0.85;
-  }
-
-  .stu-form-close {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--stuf-radius-sm);
-    border: none;
-    background: rgba(255, 255, 255, 0.15);
-    color: white;
-    font-size: 24px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background var(--stuf-transition);
-  }
-
-  .stu-form-close:hover {
-    background: rgba(255, 255, 255, 0.25);
-  }
-
-  /* Step Indicators */
-  .stu-form-steps {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px 24px;
-    gap: 8px;
-    background: var(--stuf-surface-secondary);
-    border-bottom: 1px solid var(--stuf-border);
-  }
-
-  .stu-form-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    transition: all var(--stuf-transition);
-  }
-
-  .stu-form-step .step-number {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--stuf-border);
-    color: var(--stuf-text-muted);
-    font-size: 14px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all var(--stuf-transition);
-  }
-
-  .stu-form-step .step-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--stuf-text-muted);
-    transition: color var(--stuf-transition);
-  }
-
-  .stu-form-step.active .step-number {
-    background: var(--stuf-primary);
-    color: white;
-  }
-
-  .stu-form-step.active .step-label {
-    color: var(--stuf-primary);
-  }
-
-  .stu-form-step.completed .step-number {
-    background: var(--stuf-success);
-    color: white;
-  }
-
-  .stu-form-step.completed .step-number::after {
-    content: '✓';
-    font-size: 14px;
-  }
-
-  .stu-form-step.completed .step-number span {
-    display: none;
-  }
-
-  .stu-form-step-line {
-    width: 40px;
-    height: 2px;
-    background: var(--stuf-border);
-    transition: background var(--stuf-transition);
-  }
-
-  .stu-form-step-line.completed {
-    background: var(--stuf-success);
-  }
-
-  /* Form Content Area */
-  .stu-form-content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 24px;
-    position: relative;
-  }
-
-  .stu-form-step-content {
-    display: none;
-    animation: fadeIn 0.3s ease;
-  }
-
-  .stu-form-step-content.active {
-    display: block;
-  }
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* Form Sections */
-  .stu-form-section {
-    margin-bottom: 24px;
-  }
-
-  .stu-form-section:last-child {
-    margin-bottom: 0;
-  }
-
-  .stu-form-section-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--stuf-text-primary);
-    margin-bottom: 16px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--stuf-border-light);
-  }
-
-  .stu-form-section-header i {
-    font-size: 18px;
-    color: var(--stuf-primary);
-  }
-
-  /* Form Groups */
-  .stu-form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
-  }
-
-  .stu-form-row:last-child {
-    margin-bottom: 0;
-  }
-
-  .stu-form-group {
-    margin-bottom: 16px;
-  }
-
-  .stu-form-group:last-child {
-    margin-bottom: 0;
-  }
-
-  .stu-form-label {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--stuf-text-secondary);
-    margin-bottom: 6px;
-  }
-
-  .stu-form-label.required::after {
-    content: ' *';
-    color: var(--stuf-danger);
-  }
-
-  /* Form Inputs */
-  .stu-form-input,
-  .stu-form-select {
-    width: 100%;
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--stuf-border);
-    border-radius: var(--stuf-radius-sm);
-    font-size: 14px;
-    color: var(--stuf-text-primary);
-    background: var(--stuf-surface);
-    transition: all var(--stuf-transition);
-  }
-
-  .stu-form-input:focus,
-  .stu-form-select:focus {
-    outline: none;
-    border-color: var(--stuf-primary);
-    box-shadow: 0 0 0 3px var(--stuf-primary-soft);
-  }
-
-  .stu-form-input::placeholder {
-    color: var(--stuf-text-muted);
-  }
-
-  .stu-form-input.is-invalid,
-  .stu-form-select.is-invalid {
-    border-color: var(--stuf-danger);
-  }
-
-  .stu-form-input.is-invalid:focus,
-  .stu-form-select.is-invalid:focus {
-    box-shadow: 0 0 0 3px var(--stuf-danger-soft);
-  }
-
-  /* Input Group */
-  .stu-form-input-group {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .stu-form-input-group .input-prefix {
-    position: absolute;
-    left: 14px;
-    color: var(--stuf-text-muted);
-    font-size: 16px;
-    pointer-events: none;
-  }
-
-  .stu-form-input.with-prefix {
-    padding-left: 42px;
-  }
-
-  /* Toggle Group (Radio Buttons) */
-  .stu-form-toggle-group {
-    display: flex;
-    gap: 12px;
-  }
-
-  .stu-form-toggle {
-    flex: 1;
-    cursor: pointer;
-  }
-
-  .stu-form-toggle input {
-    display: none;
-  }
-
-  .stu-form-toggle .toggle-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 44px;
-    border: 1px solid var(--stuf-border);
-    border-radius: var(--stuf-radius-sm);
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--stuf-text-secondary);
-    background: var(--stuf-surface);
-    transition: all var(--stuf-transition);
-  }
-
-  .stu-form-toggle input:checked + .toggle-label {
-    border-color: var(--stuf-primary);
-    background: var(--stuf-primary-soft);
-    color: var(--stuf-primary);
-  }
-
-  .stu-form-toggle:hover .toggle-label {
-    border-color: var(--stuf-primary);
-  }
-
-  /* Error and Hint Messages */
-  .stu-form-error {
-    display: none;
-    font-size: 12px;
-    color: var(--stuf-danger);
-    margin-top: 6px;
-  }
-
-  .stu-form-group.has-error .stu-form-error {
-    display: block;
-  }
-
-  .stu-form-hint {
-    display: block;
-    font-size: 12px;
-    color: var(--stuf-text-muted);
-    margin-top: 6px;
-  }
-
-  /* Info Box */
-  .stu-form-info-box {
-    display: flex;
-    gap: 12px;
-    padding: 14px 16px;
-    background: var(--stuf-info-soft);
-    border-radius: var(--stuf-radius-sm);
-    margin-bottom: 20px;
-  }
-
-  .stu-form-info-box i {
-    font-size: 20px;
-    color: var(--stuf-info);
-    flex-shrink: 0;
-  }
-
-  .stu-form-info-box p {
-    font-size: 13px;
-    color: var(--stuf-text-secondary);
-    margin: 0;
-    line-height: 1.5;
-  }
-
-  /* Summary Section */
-  .stu-form-summary {
-    background: var(--stuf-surface-secondary);
-    border-radius: var(--stuf-radius-sm);
-    padding: 16px;
-  }
-
-  .stu-form-summary-item {
-    display: flex;
-    justify-content: space-between;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--stuf-border-light);
-  }
-
-  .stu-form-summary-item:last-child {
-    border-bottom: none;
-  }
-
-  .stu-form-summary-item .label {
-    font-size: 13px;
-    color: var(--stuf-text-muted);
-  }
-
-  .stu-form-summary-item .value {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--stuf-text-primary);
-  }
-
-  .stu-form-summary-item .value.changed {
-    color: var(--stuf-warning);
-  }
-
-  /* Loading Overlay */
-  .stu-form-loading {
-    position: absolute;
-    inset: 0;
-    background: rgba(255, 255, 255, 0.95);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    z-index: 10;
-  }
-
-  .stu-form-loading-spinner {
-    width: 40px;
-    height: 40px;
-    border: 3px solid var(--stuf-border);
-    border-top-color: var(--stuf-primary);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .stu-form-loading p {
-    font-size: 14px;
-    color: var(--stuf-text-secondary);
-    margin: 0;
-  }
-
-  /* Panel Footer */
-  .stu-form-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 24px;
-    background: var(--stuf-surface);
-    border-top: 1px solid var(--stuf-border);
-  }
-
-  .stu-form-footer-left,
-  .stu-form-footer-right {
-    display: flex;
-    gap: 12px;
-  }
-
-  /* Form Buttons */
+    position: fixed; top: 50%; left: 50%; z-index: 1090;
+    width: min(640px, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 3rem); margin: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--tk-raised); color: var(--tk-ink);
+    border: 1px solid var(--tk-border); border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, .24);
+    opacity: 0; visibility: hidden;
+    transform: translate(-50%, -50%) scale(.96);
+    transition: opacity 200ms var(--tk-ease), transform 220ms var(--tk-ease), visibility 220ms;
+  }
+  /* The old glass rule in glass.css lists .stu-form-panel; a modal needs a solid face. */
+  html body #studentFormPanel { background: var(--tk-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .stu-form-panel.active { opacity: 1; visibility: visible; transform: translate(-50%, -50%); }
+  .stu-form-panel *, .stu-form-panel *::before, .stu-form-panel *::after { box-sizing: border-box; }
+
+  /* Header */
+  .stu-form-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem 1rem; }
+  .stu-form-header-content { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+  .stu-form-header-icon { width: 40px; height: 40px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; background: var(--tk-primary-soft); color: var(--tk-primary); }
+  .stu-form-header-text { min-width: 0; }
+  .stu-form-header-text h2 { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -.01em; color: var(--tk-ink); overflow-wrap: anywhere; }
+  .stu-form-header-text p { margin: .15rem 0 0; font-size: .8125rem; color: var(--tk-ink-3); }
+  .stu-form-close { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: var(--tk-surface-2); color: var(--tk-ink-2); font-size: 1.15rem; cursor: pointer; transition: color 160ms ease, background-color 160ms ease; }
+  .stu-form-close:hover { color: var(--tk-ink); background: var(--tk-border); }
+  .stu-form-close:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+
+  /* Steps */
+  .stu-form-steps { display: flex; align-items: center; gap: .5rem; padding: 0 1.5rem 1rem; border-bottom: 1px solid var(--tk-border); }
+  .stu-form-step { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
+  .stu-form-step .step-number { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--tk-surface-2); color: var(--tk-ink-3); border: 1px solid var(--tk-border-strong); transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+  .stu-form-step .step-label { font-size: .8125rem; font-weight: 600; color: var(--tk-ink-3); }
+  .stu-form-step.active .step-number { background: var(--tk-primary); border-color: var(--tk-primary); color: var(--tk-primary-ink); }
+  .stu-form-step.active .step-label { color: var(--tk-ink); }
+  .stu-form-step.completed .step-number { background: var(--tk-ok-soft); border-color: transparent; color: var(--tk-ok); font-size: 0; }
+  .stu-form-step.completed .step-number::after { content: ''; width: 12px; height: 12px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .stu-form-step.completed .step-label { color: var(--tk-ink-2); }
+  .stu-form-step-line { flex: 1; max-width: 48px; height: 1px; background: var(--tk-border-strong); }
+  .stu-form-step-line.completed { background: var(--tk-ok); }
+
+  /* Body */
+  .stu-form-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.5rem 1.5rem; position: relative; }
+  .stu-form-step-content { display: none; }
+  .stu-form-step-content.active { display: block; animation: stuf-in 200ms var(--tk-ease); }
+  @keyframes stuf-in { from { opacity: 0; transform: translateY(6px); } }
+
+  .stu-form-section { margin-bottom: 1.5rem; }
+  .stu-form-section:last-child { margin-bottom: 0; }
+  .stu-form-section-header { display: flex; align-items: center; gap: .5rem; margin-bottom: .85rem; font-size: .875rem; font-weight: 700; color: var(--tk-ink); }
+  .stu-form-section-header i { font-size: 1.05rem; color: var(--tk-ink-3); }
+
+  .stu-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-bottom: .85rem; }
+  .stu-form-row:last-child { margin-bottom: 0; }
+  .stu-form-group { margin-bottom: .85rem; min-width: 0; }
+  .stu-form-group:last-child { margin-bottom: 0; }
+  .stu-form-row .stu-form-group { margin-bottom: 0; }
+
+  .stu-form-label { display: block; margin-bottom: .35rem; font-size: .8125rem; font-weight: 600; color: var(--tk-ink-2); }
+  .stu-form-label.required::after { content: ' *'; color: var(--tk-bad); }
+
+  .stu-form-input, .stu-form-select {
+    width: 100%; height: 40px; padding: 0 .75rem; border-radius: 9px;
+    border: 1px solid var(--tk-border-strong); background: var(--tk-surface); color: var(--tk-ink);
+    font: inherit; font-size: .875rem;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  textarea.stu-form-input { height: auto; min-height: 88px; padding: .6rem .75rem; line-height: 1.5; resize: vertical; }
+  .stu-form-select { appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .75rem center; }
+  .stu-form-input::placeholder { color: var(--tk-ink-3); }
+  .stu-form-input:focus, .stu-form-select:focus { outline: none; border-color: var(--tk-primary); box-shadow: 0 0 0 3px var(--tk-primary-soft); }
+  .stu-form-input.is-invalid, .stu-form-select.is-invalid { border-color: var(--tk-bad); }
+  .stu-form-input.is-invalid:focus, .stu-form-select.is-invalid:focus { box-shadow: 0 0 0 3px var(--tk-bad-soft); }
+  body[data-theme="dark"] .stu-form-input, body[data-theme="dark"] .stu-form-select { color-scheme: dark; }
+
+  .stu-form-input-group { position: relative; display: flex; align-items: center; }
+  .stu-form-input-group .input-prefix { position: absolute; left: .75rem; color: var(--tk-ink-3); font-size: 1.05rem; pointer-events: none; }
+  .stu-form-input.with-prefix { padding-left: 2.3rem; }
+
+  /* Segmented choices (Day / Boarding and the like) */
+  .stu-form-toggle-group { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--tk-surface-2); border: 1px solid var(--tk-border); }
+  .stu-form-toggle { flex: 1; cursor: pointer; margin: 0; }
+  .stu-form-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .stu-form-toggle .toggle-label { display: flex; align-items: center; justify-content: center; gap: .4rem; height: 32px; border-radius: 7px; font-size: .8125rem; font-weight: 600; color: var(--tk-ink-2); transition: background-color 160ms ease, color 160ms ease; }
+  .stu-form-toggle:hover .toggle-label { color: var(--tk-ink); }
+  .stu-form-toggle input:checked + .toggle-label { background: var(--tk-raised); color: var(--tk-ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+  .stu-form-toggle input:focus-visible + .toggle-label { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+
+  .stu-form-error { display: none; margin-top: .35rem; font-size: .75rem; color: var(--tk-bad); }
+  .stu-form-group.has-error .stu-form-error { display: block; }
+  .stu-form-hint { display: block; margin-top: .35rem; font-size: .75rem; color: var(--tk-ink-3); }
+
+  .stu-form-info-box { display: flex; gap: .65rem; padding: .75rem .9rem; margin-bottom: 1.1rem; border-radius: 10px; background: var(--tk-surface-2); border: 1px solid var(--tk-border); }
+  .stu-form-info-box i { font-size: 1.1rem; color: var(--tk-primary); flex-shrink: 0; }
+  .stu-form-info-box p { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--tk-ink-2); }
+
+  .stu-form-summary { padding: .25rem .9rem; border-radius: 10px; background: var(--tk-surface-2); border: 1px solid var(--tk-border); }
+  .stu-form-summary-item { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--tk-border); }
+  .stu-form-summary-item:last-child { border-bottom: 0; }
+  .stu-form-summary-item .label { font-size: .8125rem; color: var(--tk-ink-3); }
+  .stu-form-summary-item .value { font-size: .8125rem; font-weight: 600; color: var(--tk-ink); text-align: right; }
+  .stu-form-summary-item .value.changed { color: var(--tk-warn); }
+
+  .stu-form-loading { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .85rem; background: color-mix(in srgb, var(--tk-raised) 92%, transparent); }
+  .stu-form-loading-spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--tk-border-strong); border-top-color: var(--tk-primary); animation: stuf-spin .7s linear infinite; }
+  @keyframes stuf-spin { to { transform: rotate(360deg); } }
+  .stu-form-loading p { margin: 0; font-size: .8125rem; color: var(--tk-ink-2); }
+
+  .stu-alert { padding: .7rem .9rem; border-radius: 10px; font-size: .8125rem; background: var(--tk-bad-soft); color: var(--tk-bad); }
+
+  /* Footer: the kit's buttons */
+  .stu-form-footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1.5rem; border-top: 1px solid var(--tk-border); background: var(--tk-raised); }
+  .stu-form-footer-left, .stu-form-footer-right { display: flex; gap: .5rem; }
   .stu-form-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 42px;
-    padding: 0 20px;
-    border-radius: var(--stuf-radius-sm);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--stuf-transition);
-    border: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+    height: 40px; padding: 0 1rem; border-radius: 9px; border: 1px solid transparent;
+    font: inherit; font-size: .875rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: transform 160ms var(--tk-ease), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
   }
+  .stu-form-btn i { font-size: 1.05rem; }
+  .stu-form-btn:active { transform: scale(.97); }
+  .stu-form-btn:focus-visible { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+  .stu-form-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+  .stu-form-btn.primary { background: var(--tk-primary); color: var(--tk-primary-ink); }
+  .stu-form-btn.primary:hover:not(:disabled) { background: var(--tk-primary-strong); }
+  .stu-form-btn.outline { background: var(--tk-surface); color: var(--tk-ink); border-color: var(--tk-border-strong); }
+  .stu-form-btn.outline:hover { background: var(--tk-surface-2); }
+  .stu-form-btn.secondary { background: transparent; color: var(--tk-ink-2); }
+  .stu-form-btn.secondary:hover { background: var(--tk-surface-2); color: var(--tk-ink); }
 
-  .stu-form-btn.primary {
-    background: var(--stuf-primary);
-    color: white;
-  }
-
-  .stu-form-btn.primary:hover {
-    background: var(--stuf-primary-hover);
-  }
-
-  .stu-form-btn.primary:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .stu-form-btn.secondary {
-    background: var(--stuf-surface-tertiary);
-    color: var(--stuf-text-secondary);
-  }
-
-  .stu-form-btn.secondary:hover {
-    background: var(--stuf-border);
-  }
-
-  .stu-form-btn.outline {
-    background: transparent;
-    color: var(--stuf-text-secondary);
-    border: 1px solid var(--stuf-border);
-  }
-
-  .stu-form-btn.outline:hover {
-    background: var(--stuf-surface-secondary);
-    border-color: var(--stuf-text-muted);
-  }
-
-  /* Responsive Design */
   @media (max-width: 576px) {
-    .stu-form-panel {
-      width: 100vw;
-    }
-
-    .stu-form-row {
-      grid-template-columns: 1fr;
-    }
-
-    .stu-form-header {
-      padding: 16px 20px;
-    }
-
-    .stu-form-header-icon {
-      width: 40px;
-      height: 40px;
-      font-size: 20px;
-    }
-
-    .stu-form-header-text h2 {
-      font-size: 16px;
-    }
-
-    .stu-form-steps {
-      padding: 16px 20px;
-    }
-
-    .stu-form-step .step-label {
-      display: none;
-    }
-
-    .stu-form-step-line {
-      width: 24px;
-    }
-
-    .stu-form-content {
-      padding: 20px;
-    }
-
-    .stu-form-footer {
-      padding: 12px 20px;
-      flex-direction: column-reverse;
-      gap: 12px;
-    }
-
-    .stu-form-footer-left,
-    .stu-form-footer-right {
-      width: 100%;
-    }
-
-    .stu-form-footer-right {
-      flex-direction: column;
-    }
-
-    .stu-form-btn {
-      width: 100%;
-    }
+    .stu-form-panel { width: 100vw; max-height: 100dvh; height: 100dvh; border: 0; border-radius: 0; }
+    .stu-form-row { grid-template-columns: minmax(0, 1fr); }
+    .stu-form-row .stu-form-group + .stu-form-group { margin-top: 0; }
+    .stu-form-header, .stu-form-content { padding-left: 1rem; padding-right: 1rem; }
+    .stu-form-steps { padding: 0 1rem .85rem; }
+    .stu-form-step .step-label { display: none; }
+    .stu-form-footer { padding: .75rem 1rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stu-form-panel, .stu-form-backdrop { transition: none; }
+    .stu-form-step-content.active { animation: none; }
   }
 </style>
 
@@ -1226,7 +750,7 @@ Optional Variables:
       // Section (radio buttons)
       const sectionRadios = document.querySelectorAll('input[name="section"]');
       sectionRadios.forEach(radio => {
-        radio.checked = radio.value === student.section;
+        radio.checked = radio.value.toLowerCase() === String(student.section || '').toLowerCase();
       });
 
       // Guardian Information
@@ -1241,9 +765,14 @@ Optional Variables:
 
     function setFieldValue(fieldId, value) {
       const field = document.getElementById(fieldId);
-      if (field) {
-        field.value = value;
+      if (!field) return;
+      // Stored values can differ in case from the option values ("day" vs "Day").
+      if (field.tagName === 'SELECT' && value !== '') {
+        const match = [...field.options].find(o => o.value.toLowerCase() === String(value).toLowerCase());
+        field.value = match ? match.value : value;
+        return;
       }
+      field.value = value;
     }
 
     function extractFirstName(fullName) {
