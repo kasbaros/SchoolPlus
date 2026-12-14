@@ -178,31 +178,22 @@ class RefreshStudentFeesJob implements ShouldQueue
   }
 
   /**
-   * Running balance of the last statement dated before $term starts, minus the net of
-   * this term's own rows (other than TERM_INITIAL) that the running balance absorbed.
+   * What the student brings into $term: the running balance of the last statement from an
+   * earlier term (or untagged) dated before $term starts. Rows already tagged to $term, such
+   * as early payments, are left out because calculateTermFees counts them as this term's own.
+   * (Balances never go below 0 here, so subtracting those rows back out, as this used to,
+   * turned an early payment into a debt.) Matches calculateTermFees' fallback.
    */
   private function balanceBroughtForward(int $studentId, Term $term): float
   {
     $last = StudentStatement::withoutGlobalScopes()->where('student_id', $studentId)
       ->where('transaction_date', '<', $term->start_date)
+      ->where(fn ($q) => $q->where('term_id', '!=', $term->id)->orWhereNull('term_id'))
       ->orderBy('transaction_date', 'desc')
       ->orderBy('id', 'desc')
       ->first();
-    if (!$last) {
-      return 0.0;
-    }
 
-    $ownRows = (float) StudentStatement::withoutGlobalScopes()->where('student_id', $studentId)
-      ->where('term_id', $term->id)
-      ->where('reference', 'not like', 'TERM_INITIAL%')
-      ->where(function ($q) use ($last) {
-        $q->where('transaction_date', '<', $last->transaction_date)
-          ->orWhere(fn ($q) => $q->where('transaction_date', $last->transaction_date)->where('id', '<=', $last->id));
-      })
-      ->selectRaw("COALESCE(SUM(CASE WHEN transaction_type = 'debit' THEN amount ELSE -amount END), 0) AS net")
-      ->value('net');
-
-    return (float) $last->balance - $ownRows;
+    return $last ? (float) $last->balance : 0.0;
   }
 
   /**
@@ -272,8 +263,11 @@ class RefreshStudentFeesJob implements ShouldQueue
 
     DB::beginTransaction();
     try {
+      // Same layout as applyNextTermFees: each term's running balance starts at its own
+      // fees, and what came in from before sits on its own TERM_TRANSITION row. (This used
+      // to start from the carried-forward and then add it again on the transition row.)
       // Step 1: Create base TERM_FEES statement
-      $currentBalance = $latestBalance + $newTermAmount;
+      $currentBalance = $newTermAmount;
       StudentStatement::create([
         'school_id' => $student->school_id,
         'student_id' => $student->id,
@@ -287,19 +281,22 @@ class RefreshStudentFeesJob implements ShouldQueue
         'narration' => 'System generated term fees entry',
       ]);
 
-      // Step 2: Create TERM_TRANSITION statement if there's a carried forward balance
-      if ($carriedForwardBalance > 0) {
+      // Step 2: TERM_TRANSITION for whatever came in, owed (debit) or in credit (credit).
+      // calculateTermFees reads this row as the carried-forward; without it, a credit was
+      // left to an older running balance and could be lost or counted twice.
+      if (abs($carriedForwardBalance) >= 0.01) {
+        $owed = $carriedForwardBalance > 0;
         $currentBalance += $carriedForwardBalance;
         StudentStatement::create([
           'school_id' => $student->school_id,
           'student_id' => $student->id,
           'term_id' => $term->id,
           'transaction_date' => $term->start_date,
-          'transaction_type' => 'debit',
-          'amount' => $carriedForwardBalance,
+          'transaction_type' => $owed ? 'debit' : 'credit',
+          'amount' => abs($carriedForwardBalance),
           'balance' => $currentBalance,
           'reference' => 'TERM_TRANSITION_' . $term->type . '_' . $term->academic_year,
-          'description' => 'Balance carried forward from previous terms',
+          'description' => $owed ? 'Balance carried forward from previous terms' : 'Credit carried forward from previous terms',
           'narration' => 'System generated entry for term transition',
         ]);
       }

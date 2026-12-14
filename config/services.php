@@ -41,6 +41,8 @@ return [
 
   'sms' => [
     'driver' => env('SMS_DRIVER', 'log'), // twilio, log, array
+    // Country used for local numbers such as 0772 123456 (256 = Uganda). See App\Support\PhoneNumber.
+    'country_code' => env('SMS_COUNTRY_CODE', '256'),
     'twilio' => [
       'sid' => env('TWILIO_SID'),
       'token' => env('TWILIO_TOKEN'),

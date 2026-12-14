@@ -1612,8 +1612,11 @@ class FeesCalculationService
     $termStartDate = $term->start_date;
 
     // Get the true balance from the end of the previous term. This is the correct carried-forward amount.
+    // Rows already tagged to this term (early payments and their excess lines) are left out:
+    // they are counted below as this term's own, and their running balance would count them twice.
     $lastStatement = StudentStatement::where('student_id', $student->id)
       ->where('transaction_date', '<', $termStartDate)
+      ->where(fn ($q) => $q->where('term_id', '!=', $term->id)->orWhereNull('term_id'))
       ->orderBy('transaction_date', 'desc')
       ->orderBy('id', 'desc') // same-day rows (TERM_FEES then TERM_TRANSITION): the later row holds the true running balance
       ->first();
@@ -1628,7 +1631,10 @@ class FeesCalculationService
       ->orderBy('id')
       ->first();
     if ($transitionStatement) {
-      $carriedForward = (float) $transitionStatement->amount;
+      // A first term that opens in credit carries it in as a credit row.
+      $carriedForward = $transitionStatement->transaction_type === 'credit'
+        ? -(float) $transitionStatement->amount
+        : (float) $transitionStatement->amount;
     }
 
     // Get the standard fees for this term from the fees structure.

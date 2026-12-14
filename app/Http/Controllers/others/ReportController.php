@@ -1465,12 +1465,7 @@ class ReportController extends Controller
       $student->student_name = trim($student->first_name . ' ' . $student->surname);
 
       // Format phone for WhatsApp (Uganda format)
-      $phone = preg_replace('/[^0-9]/', '', $student->parent_guardian_contact ?? '');
-      if (strlen($phone) === 9) {
-        $phone = '256' . $phone; // Add country code
-      } elseif (strlen($phone) === 10 && str_starts_with($phone, '0')) {
-        $phone = '256' . substr($phone, 1);
-      }
+      $phone = \App\Support\PhoneNumber::digits($student->parent_guardian_contact) ?? '';
       $student->whatsapp_phone = $phone;
       $student->whatsapp_link = $phone ? "https://wa.me/{$phone}" : null;
 

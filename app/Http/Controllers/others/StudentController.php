@@ -132,6 +132,12 @@ class StudentController extends Controller
 
   public function store(Request $request)
   {
+    // The student form posts LIN/NIN in capitals (the column names); accept either spelling.
+    $request->merge([
+      'lin' => $request->input('lin', $request->input('LIN')),
+      'nin' => $request->input('nin', $request->input('NIN')),
+    ]);
+
     $validated = $request->validate([
       'first_name' => 'required|string|max:100',
       'surname' => 'required|string|max:100',
@@ -1782,6 +1788,12 @@ class StudentController extends Controller
     $school = Auth::user()->school;
     $student = Student::where('school_id', $school->id)->findOrFail($id);
 
+    // The student form posts LIN/NIN in capitals (the column names); accept either spelling.
+    $request->merge([
+      'lin' => $request->input('lin', $request->input('LIN')),
+      'nin' => $request->input('nin', $request->input('NIN')),
+    ]);
+
     $validated = $request->validate([
       'first_name' => 'required|string|max:100',
       'surname' => 'required|string|max:100',
@@ -1818,8 +1830,8 @@ class StudentController extends Controller
       'section' => $validated['section'],
       'new_continuing' => $validated['new_continuing'],
       'student_type' => $validated['student_type'] ?? 'Default',
-      'lin' => $validated['lin'] ?? null,
-      'nin' => $validated['nin'] ?? null,
+      'LIN' => $validated['lin'] ?? null,
+      'NIN' => $validated['nin'] ?? null,
       'house' => $validated['house'] ?? null,
       'parent_guardian' => $validated['parent_guardian'],
       'parent_guardian_contact' => $validated['parent_guardian_contact'],
@@ -2165,10 +2177,10 @@ class StudentController extends Controller
           'section' => $student->section,
           'student_type' => $student->student_type,
           'new_continuing' => $student->new_continuing,
-          'lin' => $student->lin,
-          'LIN' => $student->lin, // Alias for compatibility
-          'nin' => $student->nin,
-          'NIN' => $student->nin, // Alias for compatibility
+          'lin' => $student->LIN,
+          'LIN' => $student->LIN, // Column names are capitals; $student->lin is always null
+          'nin' => $student->NIN,
+          'NIN' => $student->NIN,
           'house' => $student->house,
           'parent_guardian' => $student->parent_guardian,
           'parent_guardian_contact' => $student->parent_guardian_contact,

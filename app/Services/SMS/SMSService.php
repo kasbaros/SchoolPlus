@@ -78,10 +78,11 @@ class SMSService
   public function send(string $to, string $message, array $options = []): array
   {
     try {
-      $to = $this->cleanPhoneNumber($to);
+      $raw = $to;
+      $to = \App\Support\PhoneNumber::international($raw);
 
-      if (!$this->isValidPhoneNumber($to)) {
-        throw new Exception('Invalid phone number format: ' . $to);
+      if ($to === null) {
+        throw new Exception('Invalid phone number format: ' . $raw);
       }
 
       switch ($this->driver) {
@@ -111,28 +112,6 @@ class SMSService
   }
 
 
-  private function cleanPhoneNumber(string $phone): string
-  {
-    $cleaned = preg_replace('/[^\d+]/', '', $phone);
-
-    if (!str_starts_with($cleaned, '+')) {
-      if (str_starts_with($cleaned, '0')) {
-        $cleaned = '+254' . substr($cleaned, 1);
-      } elseif (str_starts_with($cleaned, '254')) {
-        $cleaned = '+' . $cleaned;
-      } else {
-        $cleaned = '+254' . $cleaned;
-      }
-    }
-
-    return $cleaned;
-  }
-
-
-  private function isValidPhoneNumber(string $phone): bool
-  {
-    return preg_match('/^\+\d{10,15}$/', $phone);
-  }
 
 
   private function sendViaTwilio(string $to, string $message, array $options = []): array

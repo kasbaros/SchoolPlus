@@ -190,7 +190,9 @@ class FixTermFeesBalancesJob implements ShouldQueue
       ->first();
 
     if ($termTransitionStatement) {
-      $expectedTransitionBalance = $expectedBalance + $termTransitionStatement->amount;
+      $expectedTransitionBalance = $expectedBalance + ($termTransitionStatement->transaction_type === 'credit'
+        ? -$termTransitionStatement->amount
+        : $termTransitionStatement->amount);
 
       if ($termTransitionStatement->balance != $expectedTransitionBalance) {
         Log::info('Fixing TERM_TRANSITION balance', [
