@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\StudentContact;
 use App\Models\Teacher;
 use App\Services\SMS\SMSService;
+use App\Services\attendance\AttendanceBoard;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -32,192 +33,10 @@ class AttendanceController extends Controller
   public function index(Request $request): View
   {
     $school = Auth::user()->school;
+    $date = $request->filled('date') ? $request->date('date')?->toDateString() : null;
+    $board = app(AttendanceBoard::class)->overview($school, $date);
 
-    // Get today's attendance stats
-    $todayStats = $this->getTodayAttendanceStats($school->id);
-
-    // Get class-wise attendance
-    $classAttendance = $this->getClassAttendanceStats($school->id);
-
-    // Get recent activities
-    $recentActivities = $this->getRecentActivities($school->id);
-
-    // Get attendance plan stats
-    $stats = $this->getAttendancePlanStats($school->id);
-    $improvementStats = $this->getImprovementStats($school->id);
-
-    // Get weekly trend data for chart
-    $weeklyTrend = $this->getWeeklyAttendanceTrend($school->id);
-
-    return view('content.attendance.index', compact(
-      'todayStats',
-      'classAttendance',
-      'recentActivities',
-      'stats',
-      'improvementStats',
-      'weeklyTrend'
-    ));
-  }
-
-  private function getTodayAttendanceStats($schoolId): array
-  {
-    $today = now()->toDateString();
-
-    $totalStudents = Student::where('school_id', $schoolId)
-      ->where('deactivated', false)
-      ->count();
-
-    $attendance = Attendance::where('school_id', $schoolId)
-      ->whereDate('date', $today)
-      ->get();
-
-    $present = $attendance->whereIn('status', [Attendance::STATUS_PRESENT, Attendance::STATUS_LATE])->count();
-    $absent = $attendance->where('status', Attendance::STATUS_ABSENT)->count();
-
-    return [
-      'total_students' => $totalStudents,
-      'present' => $present,
-      'absent' => $absent,
-      'attendance_rate' => $totalStudents > 0 ? round(($present / $totalStudents) * 100, 1) : 0,
-    ];
-  }
-
-  private function getClassAttendanceStats($schoolId): array
-  {
-    $classes = Classes::where('school_id', $schoolId)
-      ->with(['students' => fn($q) => $q->where('deactivated', false)])
-      ->orderBy('level')
-      ->orderBy('name')
-      ->get();
-
-    $today = now()->toDateString();
-
-    return $classes->map(function ($class) use ($today) {
-      $totalStudents = $class->students->count();
-
-      $attendance = Attendance::where('class_id', $class->id)
-        ->whereDate('date', $today)
-        ->get();
-
-      $present = $attendance->where('status', Attendance::STATUS_PRESENT)->count();
-      $late = $attendance->where('status', Attendance::STATUS_LATE)->count();
-      $absent = $attendance->where('status', Attendance::STATUS_ABSENT)->count();
-      $excused = $attendance->where('status', Attendance::STATUS_EXCUSED)->count();
-
-      // For attendance rate, count present + late as "attended"
-      $attended = $present + $late;
-      $rate = $totalStudents > 0 ? round(($attended / $totalStudents) * 100, 1) : 0;
-
-      return [
-        'id' => $class->id,
-        'name' => $class->name,
-        'level' => $class->level_name ?? $class->level,
-        'total_students' => $totalStudents,
-        'present' => $present,
-        'late' => $late,
-        'absent' => $absent,
-        'excused' => $excused,
-        'rate' => $rate,
-      ];
-    })->toArray();
-  }
-
-  private function getRecentActivities($schoolId): array
-  {
-    $activities = [];
-
-    // Get recent check-ins
-    $recentCheckIns = AttendanceCheckIn::whereHas('student', function ($q) use ($schoolId) {
-      $q->where('school_id', $schoolId);
-    })
-      ->with(['student', 'checkedBy'])
-      ->orderBy('created_at', 'desc')
-      ->limit(5)
-      ->get();
-
-    foreach ($recentCheckIns as $checkIn) {
-      $activities[] = [
-        'type' => 'check-in',
-        'title' => 'Daily Check-in',
-        'description' => "{$checkIn->student->first_name} {$checkIn->student->surname} - {$checkIn->status}",
-        'time' => $checkIn->created_at->diffForHumans(),
-        'timestamp' => $checkIn->created_at,
-      ];
-    }
-
-    // Get recent attendance results
-    $recentAttendance = Attendance::where('school_id', $schoolId)
-      ->with(['student', 'class'])
-      ->orderBy('created_at', 'desc')
-      ->limit(10)
-      ->get();
-
-    foreach ($recentAttendance as $attendance) {
-      $statusLabel = ucfirst($attendance->status);
-      $className = $attendance->class->name ?? 'Unknown';
-
-      $activities[] = [
-        'type' => 'attendance',
-        'title' => "Attendance Marked - {$className}",
-        'description' => "{$attendance->student->first_name} {$attendance->student->surname} marked as {$statusLabel}",
-        'time' => $attendance->created_at->diffForHumans(),
-        'timestamp' => $attendance->created_at,
-      ];
-    }
-
-    // Sort by timestamp descending and take top 10
-    usort($activities, fn($a, $b) => $b['timestamp'] <=> $a['timestamp']);
-
-    // Remove timestamp from final output and limit to 10
-    return array_map(function ($activity) {
-      unset($activity['timestamp']);
-      return $activity;
-    }, array_slice($activities, 0, 10));
-  }
-
-  private function getAttendancePlanStats($schoolId): array
-  {
-    $plans = AttendancePlan::forSchool($schoolId);
-
-    return [
-      'total_plans' => $plans->count(),
-      'active_plans' => $plans->active()->count(),
-      'overdue_plans' => $plans->overdue()->count(),
-      'requiring_review' => $plans->requiringReview()->count(),
-      'avg_current_rate' => round($plans->avg('current_attendance_rate') ?: 0, 2),
-      'avg_target_rate' => round($plans->avg('target_attendance_rate') ?: 0, 2),
-    ];
-  }
-
-  private function getImprovementStats($schoolId, Carbon $startDate = null): array
-  {
-    $startDate = $startDate ?: now()->subMonths(3);
-
-    $plans = AttendancePlan::forSchool($schoolId)
-      ->where('created_at', '>=', $startDate)
-      ->get();
-
-    $totalImprovement = 0;
-    $plansWithImprovement = 0;
-
-    foreach ($plans as $plan) {
-      $currentRate = $plan->getCurrentAttendanceRate();
-      $improvement = $currentRate - $plan->current_attendance_rate;
-
-      if ($improvement > 0) {
-        $totalImprovement += $improvement;
-        $plansWithImprovement++;
-      }
-    }
-
-    return [
-      'total_plans' => $plans->count(),
-      'plans_with_improvement' => $plansWithImprovement,
-      'avg_improvement' => $plansWithImprovement > 0 ?
-        round($totalImprovement / $plansWithImprovement, 2) : 0,
-      'success_rate' => $plans->count() > 0 ?
-        round(($plansWithImprovement / $plans->count()) * 100, 2) : 0,
-    ];
+    return view('content.attendance.index', ['b' => $board, 'school' => $school]);
   }
 
   /**
@@ -263,38 +82,58 @@ class AttendanceController extends Controller
   public function markAttendance(Request $request): View
   {
     $school = Auth::user()->school;
-    $user = Auth::user();
+    $board = app(AttendanceBoard::class);
+    $today = now()->startOfDay();
 
-    // Get classes this user can mark attendance for
-    $classes = $this->getUserClasses($user, $school);
+    $allowed = $this->getUserClasses(Auth::user(), $school)->pluck('id');
+    $classes = $board->classes($school->id, $allowed);
 
-    $selectedClassId = $request->get('class_id', $classes->first()?->id);
-    $selectedDate = $request->get('date', now()->toDateString());
-    $selectedSession = $request->get('session', Attendance::SESSION_FULL_DAY);
+    // Registers are only open in term. On a holiday the page shows the last register day, read-only.
+    $closed = $board->closedReason($school->id, $today);
+    $term = $board->termFor($school->id, $today);
+    $default = $term ? $today : Carbon::parse(Attendance::withoutGlobalScopes()->where('school_id', $school->id)->whereDate('date', '<=', $today)->max('date') ?? $today);
+    $date = $request->filled('date') ? Carbon::parse($request->get('date'))->startOfDay() : $default->startOfDay();
+    $session = in_array($request->get('session'), array_keys(Attendance::getSessions()), true) ? $request->get('session') : Attendance::SESSION_FULL_DAY;
 
-    $attendanceData = [];
-    $selectedClass = null;
-
-    if ($selectedClassId) {
-      $selectedClass = $classes->firstWhere('id', $selectedClassId);
-      $attendanceData = Attendance::getClassAttendanceForDate(
-        $selectedClassId,
-        $selectedDate,
-        $selectedSession
-      );
+    $closed = $closed ?? $board->closedReason($school->id, $date);
+    $taken = $board->registersOn($school->id, $date);
+    $selectedClassId = (int) $request->get('class_id', 0);
+    if (!$classes->firstWhere('id', $selectedClassId)) {
+      // Open day: start on the first class still to do. Closed day: start on one that has a register to read.
+      $first = $closed ? $classes->first(fn ($c) => $taken->has($c->id)) : $classes->first(fn ($c) => !$taken->has($c->id));
+      $selectedClassId = ($first ?? $classes->first())?->id;
     }
+    $selectedClass = $classes->firstWhere('id', $selectedClassId);
 
-    $stats = $this->getAttendanceStats($selectedClassId, $selectedDate, $selectedSession);
+    $roster = $selectedClass ? Attendance::getClassAttendanceForDate($selectedClass->id, $date->toDateString(), $session) : [];
+    $marked = collect($roster)->filter(fn ($r) => $r['is_marked']);
+    $takenBy = null;
+    if ($marked->isNotEmpty()) {
+      $first = $marked->sortBy(fn ($r) => $r['attendance']->created_at)->first()['attendance'];
+      $last = $marked->sortByDesc(fn ($r) => $r['attendance']->updated_at)->first()['attendance'];
+      $takenBy = [
+        'name' => \App\Models\User::find($first->marked_by)?->name ?? 'someone',
+        'at' => $first->created_at,
+        'changedAt' => $last->updated_at->gt($first->created_at->copy()->addMinutes(2)) ? $last->updated_at : null,
+      ];
+    }
+    $onPlan = AttendancePlan::forSchool($school->id)->active()->pluck('student_id')->flip();
 
-    return view('content.attendance.mark', compact(
-      'classes',
-      'selectedClass',
-      'selectedClassId',
-      'selectedDate',
-      'selectedSession',
-      'attendanceData',
-      'stats'
-    ));
+    return view('content.attendance.mark', [
+      'classes' => $classes,
+      'taken' => $taken,
+      'selectedClass' => $selectedClass,
+      'date' => $date,
+      'session' => $session,
+      'sessions' => Attendance::getSessions(),
+      'roster' => $roster,
+      'takenBy' => $takenBy,
+      'onPlan' => $onPlan,
+      'closed' => $closed,
+      'holiday' => !$term,
+      'minDate' => $term ? Carbon::parse($term->start_date)->toDateString() : null,
+      'maxDate' => $today->toDateString(),
+    ]);
   }
 
   /**
@@ -397,8 +236,16 @@ class AttendanceController extends Controller
 
     try {
       $school = Auth::user()->school;
+      if ($why = app(AttendanceBoard::class)->closedReason($school->id, Carbon::parse($validated['date']))) {
+        return response()->json(['success' => false, 'message' => $why], 422);
+      }
       $class = Classes::where('school_id', $school->id)
         ->findOrFail($validated['class_id']);
+
+      // What each student was before this save, so guardians are only told about a new absence.
+      $before = Attendance::whereIn('student_id', collect($validated['attendance'])->pluck('student_id'))
+        ->whereDate('date', $validated['date'])->where('session', $validated['session'])
+        ->pluck('status', 'student_id');
 
       // Get or create teacher_id - MUST have a valid teacher_id
       $teacherId = $this->getTeacherIdForUser(Auth::user(), $school);
@@ -436,12 +283,14 @@ class AttendanceController extends Controller
         ]);
       }
 
-      // Send notifications for absences
-      $this->sendAbsenceNotifications($results['success'], $validated['date']);
+      // Text guardians only about students who weren't already marked absent (a re-save sends nothing twice).
+      $newlyAbsent = array_filter($results['success'], fn ($a) => ($before[$a->student_id] ?? null) !== Attendance::STATUS_ABSENT);
+      $this->sendAbsenceNotifications($newlyAbsent, $validated['date']);
 
       return response()->json([
         'success' => true,
-        'message' => 'Attendance marked successfully',
+        'message' => count($results['failed']) ? 'Register saved, but ' . count($results['failed']) . ' students could not be saved.' : 'Register saved.',
+        'saved_at' => now()->format('H:i'),
         'data' => [
           'marked' => count($results['success']),
           'failed' => count($results['failed']),
@@ -547,6 +396,9 @@ class AttendanceController extends Controller
 
     try {
       $school = Auth::user()->school;
+      if ($why = app(AttendanceBoard::class)->closedReason($school->id, Carbon::parse($validated['date']))) {
+        return response()->json(['success' => false, 'message' => $why], 422);
+      }
       $class = Classes::where('school_id', $school->id)
         ->findOrFail($validated['class_id']);
 
@@ -593,54 +445,10 @@ class AttendanceController extends Controller
     }
   }
 
-  public function plan($id): View
+  /** Starting a plan from a student now opens the short form on the plans list. */
+  public function plan($id): RedirectResponse
   {
-    $school = Auth::user()->school;
-    $student = Student::where('school_id', $school->id)->findOrFail($id);
-
-    $existingPlans = AttendancePlan::forStudent($student->id)
-      ->with(['createdBy', 'updatedBy'])
-      ->orderBy('created_at', 'desc')
-      ->take(5)
-      ->get();
-
-    $attendanceStats = $this->calculateStudentAttendanceStats($student->id, 30);
-
-    $strategies = AttendancePlan::getCommonStrategies();
-    $supportTypes = AttendancePlan::getSupportTypes();
-    $planTypes = AttendancePlan::getPlanTypes();
-
-    return view('content.attendance.plan', compact(
-      'student',
-      'existingPlans',
-      'attendanceStats',
-      'strategies',
-      'supportTypes',
-      'planTypes'
-    ));
-  }
-
-  private function calculateStudentAttendanceStats($studentId, $days = 30): array
-  {
-    $startDate = now()->subDays($days);
-
-    $records = Attendance::where('student_id', $studentId)
-      ->where('date', '>=', $startDate)
-      ->get();
-
-    $totalDays = $records->count();
-    $presentDays = $records->whereIn('status', ['present', 'late'])->count();
-    $absentDays = $records->where('status', 'absent')->count();
-    $excusedDays = $records->where('status', 'excused')->count();
-
-    return [
-      'total_days' => $totalDays,
-      'present_days' => $presentDays,
-      'absent_days' => $absentDays,
-      'excused_days' => $excusedDays,
-      'attendance_rate' => $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 2) : 0,
-      'period_days' => $days,
-    ];
+    return redirect()->route('attendance.plans.index', ['start' => (int) $id]);
   }
 
   public function createPlan(Request $request, $id): RedirectResponse
@@ -752,22 +560,18 @@ class AttendanceController extends Controller
   public function dailyCheckIn(Request $request): View
   {
     $school = Auth::user()->school;
-    $date = $request->get('date', now()->toDateString());
+    $board = app(AttendanceBoard::class);
+    $today = now()->startOfDay();
+    $followUps = $board->followUps($school, $today);
+    $term = $board->termFor($school->id, $today) ?? $board->lastTermBefore($school->id, $today);
+    $missing = $followUps->isEmpty() && $term ? $board->missingALot($school->id, $term, $today) : collect();
 
-    $studentsWithPlans = AttendancePlan::forSchool($school->id)
-      ->active()
-      ->with(['student.class'])
-      ->get()
-      ->map(function ($plan) use ($date) {
-        $existingCheckIn = AttendanceCheckIn::where('attendance_plan_id', $plan->id)
-          ->forDate(Carbon::parse($date))
-          ->first();
-
-        $plan->today_check_in = $existingCheckIn;
-        return $plan;
-      });
-
-    return view('content.attendance.daily-check-in', compact('studentsWithPlans', 'date'));
+    return view('content.attendance.daily-check-in', [
+      'followUps' => $followUps,
+      'missing' => $missing,
+      'closed' => $board->closedReason($school->id, $today),
+      'today' => $today,
+    ]);
   }
 
 
@@ -787,6 +591,9 @@ class AttendanceController extends Controller
 
     try {
       $school = Auth::user()->school;
+      if ($why = app(AttendanceBoard::class)->closedReason($school->id, now())) {
+        return response()->json(['success' => false, 'message' => $why], 422);
+      }
       $plan = AttendancePlan::forSchool($school->id)->findOrFail($validated['plan_id']);
 
       $existingCheckIn = AttendanceCheckIn::where('attendance_plan_id', $validated['plan_id'])
@@ -798,13 +605,19 @@ class AttendanceController extends Controller
         'student_id' => $plan->student_id,
         'check_in_date' => now()->toDateString(),
         'status' => $validated['status'],
-        'reason_for_absence' => $validated['reason_for_absence'],
+        'reason_for_absence' => $validated['reason_for_absence'] ?? null,
         'follow_up_action' => $validated['follow_up_action'],
-        'notes' => $validated['notes'],
+        'notes' => $validated['notes'] ?? null,
         'checked_by' => Auth::id(),
       ];
+      // "Called the guardian" is recorded as the guardian being told, by phone.
+      if ($validated['follow_up_action'] === 'parent_call') {
+        $checkInData['parent_notified'] = true;
+        $checkInData['notification_method'] = 'call';
+        $checkInData['notification_time'] = now();
+      }
 
-      if ($validated['check_in_time']) {
+      if (!empty($validated['check_in_time'])) {
         $checkInData['check_in_time'] = now()->toDateString() . ' ' . $validated['check_in_time'];
       }
 
@@ -817,7 +630,8 @@ class AttendanceController extends Controller
 
       $this->syncWithExistingAttendance($plan->student, $validated);
 
-      if ($validated['status'] === 'absent' && $validated['follow_up_action'] !== 'none') {
+      // A text goes only when that is the follow-up chosen; a phone call needs no text on top.
+      if ($validated['status'] === 'absent' && $validated['follow_up_action'] === 'send_sms') {
         $this->sendAbsenceNotification($plan->student, $checkIn);
       }
 
@@ -842,20 +656,25 @@ class AttendanceController extends Controller
 
   private function syncWithExistingAttendance(Student $student, array $checkInData): void
   {
+    // The class register is the record of the day; a follow-up only fills in a day nobody registered.
+    if (Attendance::where('student_id', $student->id)->whereDate('date', now()->toDateString())->exists()) {
+      return;
+    }
     Attendance::updateOrCreate(
       [
         'student_id' => $student->id,
         'date' => now()->toDateString(),
         'school_id' => $student->school_id,
+        'session' => Attendance::SESSION_FULL_DAY,
       ],
       [
         'class_id' => $student->class_id,
         'teacher_id' => $student->class->teachers()->first()?->id,
         'status' => $checkInData['status'],
-        'check_in_time' => $checkInData['check_in_time'] ?
+        'check_in_time' => !empty($checkInData['check_in_time']) ?
           Carbon::parse($checkInData['check_in_time'])->format('H:i:s') : null,
-        'remarks' => $checkInData['notes'],
-        'absence_reason' => $checkInData['reason_for_absence'],
+        'remarks' => $checkInData['notes'] ?? null,
+        'absence_reason' => $checkInData['reason_for_absence'] ?? null,
         'marked_by' => Auth::id(),
         'updated_by' => Auth::id(),
       ]

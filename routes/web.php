@@ -770,10 +770,13 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
       Route::middleware('can:create attendance plans')->group(function () {
         Route::get('/create', [AttendancePlanController::class, 'create'])->name('create');
         Route::post('/', [AttendancePlanController::class, 'store'])->name('store');
+        Route::get('/record/{student}', [AttendancePlanController::class, 'record'])->whereNumber('student')->name('record');
       });
 
       Route::middleware('can:edit attendance plans')->group(function () {
         Route::put('/{id}/progress', [AttendancePlanController::class, 'updateProgress'])->name('update-progress');
+        Route::get('/{id}/details', [AttendancePlanController::class, 'editDetails'])->name('edit-details');
+        Route::put('/{id}/details', [AttendancePlanController::class, 'updateDetails'])->name('update-details');
         Route::put('/{id}/complete', [AttendancePlanController::class, 'complete'])->name('complete');
         Route::put('/{id}/status', [AttendancePlanController::class, 'changeStatus'])->name('change-status');
         Route::get('/{id}/check-in', [AttendancePlanController::class, 'checkIn'])->name('check-in');

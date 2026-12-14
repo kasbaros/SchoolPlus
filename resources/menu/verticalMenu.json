@@ -69,11 +69,12 @@
     {
       "name": "Attendance",
       "icon": "menu-icon tf-icons bx bx-calendar-check",
-      "slug": ["attendance.index", "attendance.mark", "attendance.daily-check-in"],
+      "slug": ["attendance.index", "attendance.mark", "attendance.daily-check-in", "attendance.plans"],
       "submenu": [
         { "url": "/attendance", "name": "Overview", "slug": "attendance.index", "permission": "view attendance" },
-        { "url": "/attendance/mark", "name": "Mark Attendance", "slug": "attendance.mark", "permission": "mark attendance" },
-        { "url": "/attendance/daily-check-in", "name": "Daily Check-in", "slug": "attendance.daily-check-in", "permission": "manage attendance check-ins" }
+        { "url": "/attendance/mark", "name": "Take a register", "slug": "attendance.mark", "permission": "mark attendance" },
+        { "url": "/attendance/daily-check-in", "name": "Plan follow-ups", "slug": "attendance.daily-check-in", "permission": "manage attendance check-ins" },
+        { "url": "/attendance/plans", "name": "Attendance plans", "slug": "attendance.plans", "permission": "view attendance plans" }
       ]
     },
     {
@@ -159,13 +160,12 @@
     {
       "name": "School calendar",
       "icon": "menu-icon tf-icons bx bx-calendar",
-      "slug": ["academic-years", "terms", "grading-scales", "attendance.plans"],
-      "hint": "Years, terms, grading, attendance plans",
+      "slug": ["academic-years", "terms", "grading-scales"],
+      "hint": "Years, terms, grading",
       "submenu": [
         { "url": "/academic-years", "name": "Academic Years", "slug": "academic-years", "permission": "view academic years" },
         { "url": "/terms", "name": "Terms", "slug": "terms", "permission": "view terms" },
-        { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grading-scales" },
-        { "url": "/attendance/plans", "name": "Attendance Plans", "slug": "attendance.plans", "permission": "view attendance plans" }
+        { "url": "/grading-scales", "name": "Grading Scales", "slug": "grading-scales", "permission": "view grading-scales" }
       ]
     },
     {
