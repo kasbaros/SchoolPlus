@@ -32,9 +32,10 @@
     {
       "name": "Teachers",
       "icon": "menu-icon tf-icons bx bxs-user-badge",
-      "slug": ["teachers", "duty."],
+      "slug": ["teachers", "subject-teachers.", "duty."],
       "submenu": [
         { "url": "/teachers", "name": "Teachers", "slug": "teachers.index", "permission": "view teachers" },
+        { "url": "/subject-teachers", "name": "Who teaches what", "slug": "subject-teachers.index", "permission": "view teachers" },
         { "url": "/duty", "name": "Duty roster", "slug": "duty." }
       ]
     },

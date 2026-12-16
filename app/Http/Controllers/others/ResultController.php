@@ -111,6 +111,16 @@ class ResultController extends Controller
     return $exam ? app(\App\Services\exams\MarkEntryWindow::class)->problem($exam) : null;
   }
 
+  /**
+   * Why the signed-in person may not enter this subject's marks (the school's
+   * "only the subject teacher" rule, see SubjectTeachers), or null.
+   */
+  private function teacherProblem($examId, $classId, $subjectId): ?string
+  {
+    $exam = Exam::with('term')->find((int) $examId);
+    return $exam ? app(\App\Services\exams\SubjectTeachers::class)->marksProblem(Auth::user(), $exam, (int) $classId, (int) $subjectId) : null;
+  }
+
   /** The exam and class for whole-class bulk entry, checked to belong together. */
   private function bulkTarget(Request $request): array
   {
@@ -147,6 +157,23 @@ class ResultController extends Controller
     if ($problem = app(\App\Services\exams\MarkEntryWindow::class)->problem($exam)) {
       return response()->json(['success' => false, 'message' => $problem], 423);
     }
+    // Subjects this person may not enter are left out, and said so.
+    $blocked = 0;
+    $blockedNames = [];
+    foreach (array_keys($found['marks']) as $sid) {
+      if ($problem = $this->teacherProblem($exam->id, $class->id, $sid)) {
+        unset($found['marks'][$sid]);
+        $found['problems'][] = 'Not saved: ' . $problem;
+        $blockedNames[] = Subject::whereKey($sid)->value('name');
+        $blocked++;
+      }
+    }
+    if ($blocked && isset($found['subjects'])) {
+      $found['subjects'] = array_values(array_filter($found['subjects'], fn($s) => !in_array($s['name'], $blockedNames, true)));
+    }
+    if ($blocked && !$found['marks']) {
+      return response()->json(['success' => false, 'message' => implode(' ', array_map(fn($p) => substr($p, 11), array_slice($found['problems'], -$blocked)))], 403);
+    }
     if (!$request->boolean('save')) {
       unset($found['marks']);
       return response()->json(['success' => true] + $found);
@@ -175,6 +202,10 @@ class ResultController extends Controller
     $exam = Exam::with(['gradingScale', 'term'])->findOrFail($examId);
     $class = Classes::findOrFail($classId);
     $subject = Subject::findOrFail($subjectId);
+
+    if ($problem = $this->teacherProblem($examId, $classId, $subjectId)) {
+      return redirect()->route('results.index')->with('error', $problem);
+    }
 
     // Get students with existing results
     $marksData = Result::getMarksEntryData($examId, $classId, $subjectId);
@@ -242,6 +273,9 @@ class ResultController extends Controller
 
     if ($problem = $this->entryProblem($validated['exam_id'])) {
       return response()->json(['success' => false, 'message' => $problem], 423);
+    }
+    if ($problem = $this->teacherProblem($validated['exam_id'], $validated['class_id'], $validated['subject_id'])) {
+      return response()->json(['success' => false, 'message' => $problem], 403);
     }
 
     try {
@@ -319,6 +353,9 @@ class ResultController extends Controller
 
     if ($problem = $this->entryProblem($validated['exam_id'])) {
       return response()->json(['success' => false, 'message' => $problem], 423);
+    }
+    if ($problem = $this->teacherProblem($validated['exam_id'], $validated['class_id'], $validated['subject_id'])) {
+      return response()->json(['success' => false, 'message' => $problem], 403);
     }
 
     // Subjects marked per paper are saved through the marks grid, never as one score.

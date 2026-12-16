@@ -54,6 +54,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   SubjectController};
 use App\Http\Controllers\promotions\PromotionController;
 use App\Http\Controllers\others\StreamMoveController;
+use App\Http\Controllers\others\SubjectTeacherController;
 use App\Http\Controllers\others\DutyController;
 use App\Http\Controllers\roles\SecurityOfficerController;
 use App\Http\Controllers\roles_and_permissions\{PermissionController, RolesController};
@@ -410,6 +411,15 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
   // Teacher API Routes
   Route::get('/get-teachers', [TeacherController::class, 'getTeachers'])->name('teachers.get')->middleware('can:view teachers');
+
+  // Who teaches what: each subject's teacher per class and year, and the marks rule.
+  Route::prefix('subject-teachers')->name('subject-teachers.')->group(function () {
+    Route::get('/', [SubjectTeacherController::class, 'index'])->name('index')->middleware('can:view teachers');
+    Route::post('/assign', [SubjectTeacherController::class, 'assign'])->name('assign')->middleware('can:edit teachers');
+    Route::post('/suggestions', [SubjectTeacherController::class, 'acceptSuggestions'])->name('suggestions')->middleware('can:edit teachers');
+    Route::post('/copy', [SubjectTeacherController::class, 'copyYear'])->name('copy')->middleware('can:edit teachers');
+    Route::post('/rule', [SubjectTeacherController::class, 'rule'])->name('rule')->middleware('can:manage exams');
+  });
 
   // Duty roster: who is on duty each turn of the term, and the daily duty report.
   // Everyone signed in can see it; the team on duty writes reports; managing teachers edits turns.
