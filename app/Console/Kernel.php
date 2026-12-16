@@ -85,6 +85,10 @@ class Kernel extends ConsoleKernel
     // General ledger catch-up: posts any fee line the automatic posting missed.
     $schedule->command('gl:post-fees')->dailyAt('02:30')->withoutOverlapping()->runInBackground();
 
+    // Duty roster: remind next week's teams (Friday) and weekend teams (Wednesday).
+    $schedule->command('duty:remind', ['--rotation' => 'weekly'])->weeklyOn(5, '14:00')->withoutOverlapping()->runInBackground();
+    $schedule->command('duty:remind', ['--rotation' => 'weekend'])->weeklyOn(3, '14:00')->withoutOverlapping()->runInBackground();
+
     // Early warning: saved balances that differ from a fresh calculation, and charges the
     // calculation ignores. Read-only; writes storage/app/reports/fees-drift-latest.json.
     $schedule->command('fees:check-drift')->dailyAt('03:00')->withoutOverlapping()->runInBackground();

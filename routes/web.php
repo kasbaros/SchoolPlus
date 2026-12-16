@@ -54,6 +54,7 @@ use App\Http\Controllers\others\{AttendancePlanController,
   SubjectController};
 use App\Http\Controllers\promotions\PromotionController;
 use App\Http\Controllers\others\StreamMoveController;
+use App\Http\Controllers\others\DutyController;
 use App\Http\Controllers\roles\SecurityOfficerController;
 use App\Http\Controllers\roles_and_permissions\{PermissionController, RolesController};
 use App\Http\Controllers\search\SearchController;
@@ -409,6 +410,17 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
 
   // Teacher API Routes
   Route::get('/get-teachers', [TeacherController::class, 'getTeachers'])->name('teachers.get')->middleware('can:view teachers');
+
+  // Duty roster: who is on duty each turn of the term, and the daily duty report.
+  // Everyone signed in can see it; the team on duty writes reports; managing teachers edits turns.
+  Route::prefix('duty')->name('duty.')->group(function () {
+    Route::get('/', [DutyController::class, 'index'])->name('index');
+    Route::get('/report', [DutyController::class, 'report'])->name('report');
+    Route::post('/report', [DutyController::class, 'saveReport'])->name('report.save');
+    Route::post('/fill', [DutyController::class, 'fill'])->name('fill')->middleware('can:edit teachers');
+    Route::post('/turn', [DutyController::class, 'setTurn'])->name('turn')->middleware('can:edit teachers');
+    Route::post('/types', [DutyController::class, 'addType'])->name('types.add')->middleware('can:edit teachers');
+  });
 
   // ==================================================================
   // CLASSES MODULE
