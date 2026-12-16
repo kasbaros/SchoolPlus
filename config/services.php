@@ -39,6 +39,12 @@ return [
     'from' => env('TWILIO_FROM'),
   ],
 
+  // Keys outside callers must send in the X-Api-Key header. See App\Http\Middleware\RequireApiKey.
+  'api_keys' => [
+    'partner' => env('PARTNER_API_KEY'),     // MSACCO bank: student lookup and payments
+    'migration' => env('MIGRATION_API_KEY'), // V1 data export; refused while unset
+  ],
+
   'sms' => [
     'driver' => env('SMS_DRIVER', 'log'), // twilio, log, array
     // Country used for local numbers such as 0772 123456 (256 = Uganda). See App\Support\PhoneNumber.

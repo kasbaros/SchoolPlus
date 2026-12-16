@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('migration')
-  ->middleware(['throttle:migration'])
+  ->middleware(['api.key:migration', 'throttle:migration'])
   ->name('migration.')
   ->group(function () {
 

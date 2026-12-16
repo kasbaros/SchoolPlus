@@ -931,8 +931,10 @@ class StudentController extends Controller
   public function getRecentPayments($schoolId = null, $limit = 10): JsonResponse
   {
     try {
-      if (!$schoolId && auth()->check() && auth()->user()->school) {
-        $schoolId = auth()->user()->school->id;
+      // Always the signed-in user's own school; the id in the address is ignored
+      // so nobody can read another school's payments by changing it.
+      if (auth()->check() && auth()->user()->school_id) {
+        $schoolId = auth()->user()->school_id;
       }
 
       if (!$schoolId) {

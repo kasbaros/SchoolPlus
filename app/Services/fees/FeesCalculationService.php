@@ -1377,6 +1377,7 @@
 namespace App\Services\fees;
 
 use App\Exceptions\FeesCalculationException;
+use App\Support\LedgerKind;
 use App\Models\Fees;
 use App\Models\FeesStructure;
 use App\Models\School;
@@ -1718,23 +1719,15 @@ class FeesCalculationService
 
     $termPayments = StudentStatement::where('student_id', $student->id)
       ->where('term_id', $term->id)
-      ->where('transaction_type', 'credit')
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
-      ->where(fn ($q) => StudentStatement::whereNotAdjustment($q))
+      ->where(fn ($q) => LedgerKind::scopeTermCredits($q))
       ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
     $preTermPayments = StudentStatement::where('student_id', $student->id)
       ->where('term_id', $term->id)
-      ->where('transaction_type', 'credit')
       ->where('transaction_date', '<', $termStartDate)
       ->where('transaction_date', '>=', $paymentStartDate)
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', 'PRE_TERM_PAYMENTS_%')
-      ->where(fn ($q) => StudentStatement::whereNotAdjustment($q))
+      ->where(fn ($q) => LedgerKind::scopeTermCredits($q))
       ->whereNotIn('id', $reversedIds)
       ->sum('amount');
 
@@ -1771,14 +1764,17 @@ class FeesCalculationService
       ->sum('amount');
     $excessCarriedForward = max($excessAmount - $excessUsed, 0.0);
 
-    if ($excessCarriedForward > $staticTotalAmount * 10) {
-      Log::warning('Excess amount capped', [
+    // A credit is the family's money, so it is always kept. An unusually large one
+    // (over ten times what was billed) is only flagged for someone to look at. It
+    // used to be set to zero here, which also wiped every credit of a student
+    // whose billed total was 0.
+    if ($excessCarriedForward > 0 && $excessCarriedForward > max($staticTotalAmount, 0.0) * 10) {
+      Log::warning('Unusually large credit kept; please check it', [
         'student_id' => $student->id,
         'term_id' => $term->id,
-        'original_excess' => $excessCarriedForward,
-        'capped_excess' => 0,
+        'excess' => $excessCarriedForward,
+        'billed' => $staticTotalAmount,
       ]);
-      $excessCarriedForward = 0.0;
     }
 
     $termDebits = StudentStatement::where('student_id', $student->id)

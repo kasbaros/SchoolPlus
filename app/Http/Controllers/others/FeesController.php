@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\others;
 
 use App\Exports\FeesExport;
+use App\Support\LedgerKind;
 use App\Exports\StudentsFeesExport;
 use App\Http\Controllers\Controller;
 use App\Jobs\RefreshStudentFeesJob;
@@ -1493,10 +1494,7 @@ class FeesController extends Controller
     // Total paid = SUM of all CREDIT transactions for current term (excluding EXCESS)
     $totalPaid = StudentStatement::whereIn('student_id', $studentIds)
       ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'credit')
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', '%EXCESS_APPLICATION%')
+      ->where(fn ($q) => LedgerKind::scopeMoneyReceived($q))
       ->sum('amount');
 
 //    // Get latest statement per student to get current balance
@@ -1685,10 +1683,7 @@ class FeesController extends Controller
     $totalPaidPerStudent = DB::table('student_statements')
       ->whereIn('student_id', $studentIds)
       ->where('term_id', $currentTerm->id)
-      ->where('transaction_type', 'credit')
-      ->where('reference', 'not like', '%_EXCESS')
-      ->where('reference', 'not like', 'EXCESS_USED_%')
-      ->where('reference', 'not like', '%EXCESS_APPLICATION%')
+      ->where(fn ($q) => LedgerKind::scopeMoneyReceived($q))
       ->groupBy('student_id')
       ->select('student_id', DB::raw('SUM(amount) as total_paid'))
       ->pluck('total_paid', 'student_id')
@@ -1762,10 +1757,7 @@ class FeesController extends Controller
       $totalPaidPerStudent = DB::table('student_statements')
         ->whereIn('student_id', $studentIds)
         ->where('term_id', $currentTerm->id)
-        ->where('transaction_type', 'credit')
-        ->where('reference', 'not like', '%_EXCESS')
-        ->where('reference', 'not like', 'EXCESS_USED_%')
-        ->where('reference', 'not like', '%EXCESS_APPLICATION%')
+        ->where(fn ($q) => LedgerKind::scopeMoneyReceived($q))
         ->groupBy('student_id')
         ->select('student_id', DB::raw('SUM(amount) as total_paid'))
         ->pluck('total_paid', 'student_id')

@@ -191,6 +191,25 @@ class StudentStatement extends Model
   protected static function booted(): void
   {
     static::addGlobalScope(new SchoolScope);
+
+    // Stamp the row's kind once the column exists (see LedgerKind). Bulk inserts
+    // skip this; `php artisan ledger:fill-kinds --write` catches those.
+    static::saving(function (self $line) {
+      if (!self::hasKindColumn()) {
+        return;
+      }
+      if ($line->kind === null || $line->isDirty(['reference', 'transaction_type', 'description'])) {
+        $line->kind = \App\Support\LedgerKind::classify((string) $line->transaction_type, $line->reference, $line->description);
+      }
+    });
+  }
+
+  private static ?bool $kindColumn = null;
+
+  /** Whether the kind column has been added yet (checked once per process). */
+  public static function hasKindColumn(): bool
+  {
+    return self::$kindColumn ??= \Illuminate\Support\Facades\Schema::hasColumn('student_statements', 'kind');
   }
 
   public function student(): BelongsTo

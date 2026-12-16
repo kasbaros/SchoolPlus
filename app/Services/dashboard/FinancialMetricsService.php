@@ -4,6 +4,7 @@
 namespace App\Services\dashboard;
 
 use App\Models\Fees;
+use App\Support\LedgerKind;
 use App\Models\Student;
 use App\Models\Term;
 use App\Services\fees\FeesCalculationService;
@@ -220,10 +221,7 @@ class FinancialMetricsService
       $paidQuery = fn() => DB::table('student_statements')
         ->whereIn('student_id', $studentIds)
         ->whereIn('term_id', $termIds)
-        ->where('transaction_type', 'credit')
-        ->where('reference', 'not like', '%_EXCESS')
-        ->where('reference', 'not like', 'EXCESS_USED_%')
-        ->where('reference', 'not like', '%EXCESS_APPLICATION%');
+        ->where(fn ($q) => LedgerKind::scopeMoneyReceived($q));
 
       // For a past month or quarter, only payments received inside it count.
       $totalPaid = $window['start']
