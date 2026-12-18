@@ -62,19 +62,24 @@ Main code: `ExamController`, `ResultController`, `GradingScaleController`; servi
 11. The mark sheet is one subject for one class: learner number, name, mark (and per paper for A-level). Search, "missing only" filter, previous/next subject, Ctrl+S to save. **Only changed learners are saved.** Marks above the exam's max are rejected with a message.
 12. Only learners **who take the subject** that year are listed ([guide 24](24-subjects.md)). A learner who no longer takes it keeps their old mark, shown read-only ("No longer takes this subject…").
 13. **Whole-class Excel entry:** download a template for a class, fill marks for every subject, upload, check, then save.
+14. **The subject-teacher marks rule** (optional, off by default; set on Who teaches what, [guide 21](21-classes-staff.md) rule 18). When on, every way of saving marks checks it first, using the teacher set for the exam's class, subject and academic year:
+    - opening the mark sheet: sent back to Results with "Only Okello Patrick enters Mathematics marks for this class. The DOS or the head teacher can also enter them.";
+    - saving the sheet or a single mark: refused with the same message (HTTP 403);
+    - Excel upload: the subjects the person may not enter are left out and listed as "Not saved: Only …"; the rest are saved. If nothing is left, the whole upload is refused.
+    It never blocks people who can manage exams, admins, or subjects with no teacher set.
 
 ### 3.6 Grading
 
-14. Scales are in **percent**. A mark is converted to a percentage of the exam's max (papers out of 100), then given the **highest band whose minimum is reached** (no gaps like 79.99).
-15. Competence-based (CBC) scales give no points and no division.
-16. **Primary (PLE style):** aggregate of the 4 core subjects' points (D1 = 1 … F9 = 9). Divisions: 4–12 Division 1, ≤ 23 Division 2, ≤ 29 Division 3, ≤ 34 Division 4, otherwise Ungraded. Ranked by lower aggregate, then higher average.
-17. **O-level:** never ranked under the new curriculum; best 8 subjects, "Incomplete" below 8. (Old UCE divisions: ≤ 32 Div 1, ≤ 45 Div 2, ≤ 58 Div 3, ≤ 72 Div 4.)
-18. **A-level (`UnebGrader`):** each paper graded 1–9 (D1 85+, D2 80+, C3 75+, C4 70+, C5 65+, C6 60+, P7 50+, P8 40+, F9 below). Papers combine into a subject letter A–E (principal pass), O (subsidiary pass) or F, using UNEB's two-paper and many-paper rules (science subjects differ). Subsidiaries pass at paper grade ≤ 6 (C6). Points: A 6, B 5, C 4, D 3, E 2, O 1, F 0. UACE total = best 3 principals + one subsidiary, out of 20.
-19. A command `results:regrade` regrades an exam after a scale change.
+15. Scales are in **percent**. A mark is converted to a percentage of the exam's max (papers out of 100), then given the **highest band whose minimum is reached** (no gaps like 79.99).
+16. Competence-based (CBC) scales give no points and no division.
+17. **Primary (PLE style):** aggregate of the 4 core subjects' points (D1 = 1 … F9 = 9). Divisions: 4–12 Division 1, ≤ 23 Division 2, ≤ 29 Division 3, ≤ 34 Division 4, otherwise Ungraded. Ranked by lower aggregate, then higher average.
+18. **O-level:** never ranked under the new curriculum; best 8 subjects, "Incomplete" below 8. (Old UCE divisions: ≤ 32 Div 1, ≤ 45 Div 2, ≤ 58 Div 3, ≤ 72 Div 4.)
+19. **A-level (`UnebGrader`):** each paper graded 1–9 (D1 85+, D2 80+, C3 75+, C4 70+, C5 65+, C6 60+, P7 50+, P8 40+, F9 below). Papers combine into a subject letter A–E (principal pass), O (subsidiary pass) or F, using UNEB's two-paper and many-paper rules (science subjects differ). Subsidiaries pass at paper grade ≤ 6 (C6). Points: A 6, B 5, C 4, D 3, E 2, O 1, F 0. UACE total = best 3 principals + one subsidiary, out of 20.
+20. A command `results:regrade` regrades an exam after a scale change.
 
 ### 3.7 Progress
 
-20. The Results board counts, per exam, class × subject, how many learners who take the subject have marks, exactly matching the mark sheet. A "Still to do" list shows the gaps.
+21. The Results board counts, per exam, class × subject, how many learners who take the subject have marks, exactly matching the mark sheet. A "Still to do" list shows the gaps.
 
 ## 4. Pages
 
@@ -90,7 +95,7 @@ Main code: `ExamController`, `ResultController`, `GradingScaleController`; servi
 
 - Old exams keep stored subject ranks out of a larger number of learners than the class has now.
 - Topic scores (an earlier O-level idea) are retired: `/topic-scores` redirects; the tables remain.
-- Teacher-to-subject assignment doesn't exist, so anyone with permission can enter any subject's marks.
+- The subject-teacher marks rule is off by default; until a school turns it on (and its teachers can sign in), anyone with permission can enter any subject's marks.
 
 ## 6. Compare with the desktop app
 
@@ -100,4 +105,5 @@ Main code: `ExamController`, `ResultController`, `GradingScaleController`; servi
 - [ ] Are PLE aggregates and divisions, and UACE paper → subject → points, implemented?
 - [ ] Does marks entry close when the term moves on, with an audited reopen?
 - [ ] Does the mark sheet list only learners who take the subject?
+- [ ] Can marks entry for a subject be limited to its own teacher, with the DOS and head teacher as exceptions, on every save path including Excel?
 - [ ] Is there a progress board of missing marks?

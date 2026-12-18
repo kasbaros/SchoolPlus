@@ -42,7 +42,7 @@ Main code: `users\UserController`, `roles_and_permissions\RolesController`, `Per
 
 ## 4. Known gaps
 
-- API routes (`routes/api.php`) are unauthenticated.
+- **API keys (since 2026-12-16).** The bank's routes (student lookup, payment update, school list) need the partner key in an `X-Api-Key` header or as a Bearer token, once `PARTNER_API_KEY` is set; until then they stay open and log a warning. The V1 data export needs `MIGRATION_API_KEY` and is switched off while it is unset. Fee posting and recent payments need a signed-in user, and recent payments only ever show that user's own school. Still to do: set the partner key and give it to MSACCO.
 - No standard "Teacher" role exists for legacy teacher accounts.
 
 ## 5. Compare with the desktop app

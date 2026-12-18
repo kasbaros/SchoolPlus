@@ -64,7 +64,7 @@ Rules inside it:
 7. Financial aid (`AID-…` credits) counts as money received.
 8. A cancelled receipt writes `REVERSAL_<id>_PAYMENT`; the original payment and its `_EXCESS` part stop counting.
 9. Payments dated before the term start but tagged to the term are already inside `paid`. They used to be added a second time (bug fixed 2026-12-10). The figure is kept separately only for reports.
-10. A credit more than 10× the term's billed total is treated as a data error and dropped (logged as "Excess amount capped"). This is a known limitation, not a rule to copy.
+10. **Credit is always kept,** however large. A credit more than 10× the term's billed total is only logged ("Unusually large credit kept; please check it") so someone can look at it. (Until 2026-12-16 such credit was dropped; that was a bug.)
 11. After calculating, it writes the `fees` row for the term and, **only if no later term has started yet**, the student's headline balance: `fees_balance = balance_due` if anything is owed, otherwise `−credit`.
 
 ### 3.3 Recording a payment (`processPayment`)
@@ -175,8 +175,8 @@ Full page descriptions are in guides 12 and 22; this is where the engine shows u
 
 ## 6. Known gaps
 
-1. Statement kinds are told apart by reference prefixes repeated across several files (see foundations, section 8).
-2. Large credits (more than 10× the term) are dropped instead of kept.
+1. Statement kinds are told apart by reference prefixes. The "paid" totals now share one definition (`LedgerKind`), but other files still keep their own lists and the `kind` column isn't added yet (see foundations, section 8).
+2. ~~Large credits (more than 10× the term) are dropped.~~ Fixed 2026-12-16; they are kept and logged.
 3. `RefreshStudentFeesJob` builds the carry-over from the latest running balance, so early payments tagged to the new term can be netted in. `applyNextTermFees` is correct; prefer it.
 4. **1st Term 2025** at one school was never billed in the ledger; six students there are over-credited. Repair deferred.
 5. Seven students at other schools have no `TERM_TRANSITION` row for their current term; their carry-over comes from running balances, which already absorbed an early payment.

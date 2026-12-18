@@ -12,7 +12,7 @@ Take this file to the computer with the Rust app. For each question, note what t
 Ranked by how much trouble they save. Each was learned the hard way on the web app (see the Known gaps sections).
 
 1. **A ledger of rows as the single source of truth** for what each student owes, with balances worked out from it ([10](10-fees-engine.md)). Everything else (statements, receipts, reversals, reports, books) depends on it.
-2. **A proper `kind` column on ledger rows** instead of reference prefixes. The web app's prefix lists drifted apart twice and caused double counting ([00](00-foundations.md) §8).
+2. **A proper `kind` column on ledger rows** instead of reference prefixes. The web app's prefix lists drifted apart twice and caused double counting ([00](00-foundations.md) §8). The web app's `LedgerKind` list of kinds ([00](00-foundations.md) §4) is a ready-made enum to copy.
 3. **Billing at the switch-over, safe to repeat:** bill the new term only after the old one ends plus a grace period; carry the balance in as its own row; apply credit as its own row; never bill twice ([10](10-fees-engine.md) §3.6).
 4. **What was billed beats today's price;** price changes after billing become adjustment rows ([10](10-fees-engine.md) rule 3, [11](11-fee-structures.md)).
 5. **Draft → confirmed → billed prices** with a reminder before billing ([11](11-fee-structures.md)).
@@ -28,6 +28,7 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 
 - Payment method stored in the reference instead of its own field.
 - Running balances that go wrong when a row is inserted with an earlier date.
+- Silently dropping data the code thinks is too large (the web app hid 155 students' credit this way until 2026-12-16): keep it and flag it instead.
 - Dropping a large credit as a "data error" instead of keeping it.
 - Bulk inserts that skip the side effects (ledger posting, plan progress).
 - 1,400 lines of commented-out code left in the main service.
@@ -129,14 +130,15 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 | Does closing a year keep a snapshot of final figures? Should it lock anything? | | |
 | What happens when the app hasn't been used for a whole term? (Here: re-onboarding from a fresh class list rather than billing every missed term.) | | |
 
-### [21 · Classes, streams, departments and teachers](21-classes-staff.md)
+### [21 · Classes, streams, departments, teachers and who teaches what](21-classes-staff.md)
 
 | Question | Desktop app does | Verdict |
 |---|---|---|
 | Are classes modelled as level + stream, with fees by level? | | |
 | Can students be moved between streams in bulk, with a reason and an undo, without touching fees or past results? | | |
 | Are teachers deactivated with a reason rather than deleted? | | |
-| Does the desktop app record which teacher teaches which subject in which class? (Neither does the web app yet.) | | |
+| Does the desktop app record which teacher teaches which subject in which class, per year? Can it suggest teachers and copy last year forward? | | |
+| Can a school limit marks entry for a subject to its own teacher (plus the DOS and head teacher)? | | |
 
 ### [22 · Students: hub, profile, adding, import, mass edit, deactivation, statements](22-students.md)
 
@@ -171,6 +173,17 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 | Do marks entry and report cards use each student's own subjects? | | |
 | Are subjects carried over on promotion (S3 → S4, S5 → S6)? | | |
 
+### [25 · Duty roster and daily duty reports](25-duty-roster.md)
+
+| Question | Desktop app does | Verdict |
+|---|---|---|
+| Does the desktop app keep a duty roster at all? If so, by week, by day or by weekend? | | |
+| Are turns handed out fairly and carried on across terms, or typed in by hand? | | |
+| Is there a daily duty report, and does it reuse the attendance registers for late-comers instead of retyping them? | | |
+| Can the head teacher be alerted about a serious incident the same day? | | |
+| Does the team get reminded before its turn? | | |
+| Can a school run several duties (weekend, prep, games) on the same model? | | |
+
 ### [30 · Exams, marks entry, results and grading scales](30-exams-results.md)
 
 | Question | Desktop app does | Verdict |
@@ -181,6 +194,7 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 | Are PLE aggregates and divisions, and UACE paper → subject → points, implemented? | | |
 | Does marks entry close when the term moves on, with an audited reopen? | | |
 | Does the mark sheet list only learners who take the subject? | | |
+| Can marks entry for a subject be limited to its own teacher, with the DOS and head teacher as exceptions, on every save path including Excel? | | |
 | Is there a progress board of missing marks? | | |
 
 ### [31 · Competence assessment (O-level): activities, projects, UNEB CA export](31-competence-assessment.md)

@@ -1,6 +1,6 @@
 # 01 · Data model
 
-Every table the app uses, grouped by module. Generated from the live database on 2026-12-16 and then annotated.
+Every table the app uses, grouped by module. Generated from the live database on 2026-12-16 and then annotated; the duty roster tables and the `teacher_assignments` count were added on 2026-12-18.
 
 **Reading the column lists**
 - `school_id` is left out everywhere. On the web every row carries it; a single-school desktop app does not need it.
@@ -146,7 +146,9 @@ Every table the app uses, grouped by module. Generated from the live database on
 | `deactivated_by` | bigint | optional, → `users` |
 | `reactivated_by` | bigint | optional, → `users` |
 
-### `teacher_assignments` — 0 rows
+### `teacher_assignments` — 54 rows
+
+Who teaches what: one teacher per class + subject + academic year (see [21](21-classes-staff.md)). Filled since 2026-12-16.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -157,6 +159,8 @@ Every table the app uses, grouped by module. Generated from the live database on
 | `academic_year` | varchar(255) |  |
 
 ### `subject_teacher` — 0 rows
+
+An older version of the same link; unused. Leave it out on desktop.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -429,6 +433,8 @@ Every table the app uses, grouped by module. Generated from the live database on
 | `excess_amount` | decimal(15,2) | default 0.00 |
 | `payment_date` | date |  |
 | `term_id` | bigint | optional, → `terms` |
+
+Prepared but **not yet added**: `kind` varchar(24), indexed with `student_id` and `term_id` (migration `2026_12_16_090000`, uncommitted). Values are the `LedgerKind` names in [00](00-foundations.md) §4.
 
 ### `term_fees_history` — 870 rows
 
@@ -1245,6 +1251,54 @@ Every table the app uses, grouped by module. Generated from the live database on
 | `end_date` | date | optional |
 | `created_by` | bigint | → `users` |
 | `updated_by` | bigint | optional, → `users` |
+
+## Duty roster
+
+See [25](25-duty-roster.md). Added 2026-12-16.
+
+### `duty_types` — 1 row
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | primary key |
+| `name` | varchar(60) | unique per school |
+| `rotation` | varchar(12) | `weekly` (Mon–Fri) or `weekend` (Sat–Sun), default weekly |
+| `per_turn` | tinyint | teachers each turn, default 2 |
+| `has_report` | tinyint(1) | default 1 |
+| `is_active` | tinyint(1) | default 1 |
+| `sort_order` | smallint | default 0 |
+
+### `duty_assignments` — 26 rows
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | primary key |
+| `duty_type_id` | bigint | → `duty_types` |
+| `term_id` | bigint | optional, → `terms` |
+| `starts_on` | date | first day of the turn |
+| `ends_on` | date | last day of the turn |
+| `teacher_id` | bigint | → `teachers` |
+| `position` | tinyint | 1 = lead, default 1 |
+| `created_by` | bigint | optional, → `users` |
+
+Unique: `duty_type_id` + `starts_on` + `teacher_id`.
+
+### `duty_reports` — 0 rows
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | primary key |
+| `duty_type_id` | bigint | → `duty_types` |
+| `term_id` | bigint | optional, → `terms` |
+| `report_date` | date | unique per duty |
+| `status` | varchar(10) | `draft` or `submitted`, default draft |
+| `data` | json | optional: assembly time and leader, prefects, late-comer action, sick bay, visitors, grounds ratings, what needs fixing, staff absent, remarks, handover |
+| `incidents` | json | optional: list of {what, who, action, urgent} |
+| `needs_head` | tinyint(1) | default 0; set when an incident is marked urgent |
+| `written_by` | bigint | optional, → `users` |
+| `submitted_at` | timestamp | optional |
+| `seen_by` | bigint | optional, → `users` |
+| `seen_at` | timestamp | optional |
 
 ## Interventions
 

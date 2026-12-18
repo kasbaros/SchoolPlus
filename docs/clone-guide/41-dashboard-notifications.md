@@ -17,7 +17,7 @@ Sections, top to bottom:
 | Fee collection | Collected and still owed this term (UGX), % collected; **How old the balances are** (the aged receivables buckets from [guide 14](14-financial-reports.md)) |
 | Attendance | Today's registers and a small calendar of the term's attendance |
 | Enrolment by class | Students per class |
-| Recent payments | The latest payments (student, amount, reference, when), loaded from `/api/fees/recent-payments` |
+| Recent payments | The latest payments (student, amount, reference, when), loaded from `/api/fees/recent-payments` (needs a signed-in user; always the user's own school) |
 | Staff & departments | Teaching staff count, qualifications, experience, departments |
 | Shortcuts | Quick links to the most-used pages |
 

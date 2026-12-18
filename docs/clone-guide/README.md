@@ -2,7 +2,7 @@
 
 A developer manual for rebuilding SchoolPlus module by module, page by page, without having to read the PHP. It is written so each module can be laid next to the matching part of the Rust desktop app to see which logic is better, missing or different.
 
-**Scope.** This guide describes the web app as it stands on branch `schoolplus-v2-playground` (December 2026). Two areas are left out on purpose because the desktop app works differently:
+**Scope.** This guide describes the web app as it stands on branch `schoolplus-v2-playground` (December 2026; last updated 2026-12-18 for the duty roster, Who teaches what and the 2026-12-16 fixes). Two areas are left out on purpose because the desktop app works differently:
 
 - **Sign-in and account security** (login, two-step login, password resets, invitations, set-up links).
 - **Keeping schools' data apart** (the web app serves many schools from one database and filters every query by school). The desktop app serves one school, so wherever this guide mentions a school, read it as "the school".
@@ -33,10 +33,11 @@ Every module file uses the same sections, so they compare cleanly with the deskt
 | 15 | [Accounting](15-accounting.md): chart of accounts, journal, general ledger, trial balance, cash receipts book, ledger setup |
 | 16 | [Financial aid](16-financial-aid.md): sponsors, programmes, eligibility, awards |
 | 20 | [School calendar](20-school-calendar.md): terms, academic years, next-year terms, re-onboarding |
-| 21 | [Classes, streams and stream moves, departments, teachers](21-classes-staff.md) |
+| 21 | [Classes, streams and stream moves, departments, teachers, who teaches what](21-classes-staff.md) |
 | 22 | [Students](22-students.md): hub, profile, adding, import, mass edit, deactivation, statements |
 | 23 | [Year-end promotion and demotion](23-promotions.md) |
 | 24 | [Subjects, electives and A-level combinations](24-subjects.md) |
+| 25 | [Duty roster and daily duty reports](25-duty-roster.md) |
 | 30 | [Exams, marks entry, results and grading scales](30-exams-results.md) |
 | 31 | [Competence assessment (O-level)](31-competence-assessment.md): activities, projects, UNEB CA export |
 | 32 | [Report cards](32-report-cards.md) |
@@ -44,7 +45,7 @@ Every module file uses the same sections, so they compare cleanly with the deskt
 | 41 | [Dashboard, notifications, search, interventions, texting](41-dashboard-notifications.md) |
 | 42 | [Users, roles, permissions and audit trail (simplified for one school)](42-users-roles-audit.md) |
 | 43 | [School colour and logo, help and support pages, developer-only parts](43-school-look-help.md) |
-| 90 | [Desktop comparison worksheet](90-desktop-comparison.md): what to port first, mistakes not to repeat, and all 108 questions in one place |
+| 90 | [Desktop comparison worksheet](90-desktop-comparison.md): what to port first, mistakes not to repeat, and all 116 questions in one place |
 
 ## Suggested reading order
 
@@ -59,7 +60,9 @@ Every module file uses the same sections, so they compare cleanly with the deskt
 | Dashboard | Dashboard | `/` | [41](41-dashboard-notifications.md) |
 | Academics | Classes | `/classes` | [21](21-classes-staff.md) |
 | Academics | Subjects | `/subjects` | [24](24-subjects.md) |
-| Academics | Teachers, Departments | `/teachers`, `/departments` | [21](21-classes-staff.md) |
+| Academics | Departments | `/departments` | [21](21-classes-staff.md) |
+| Academics | Teachers → Teachers, Who teaches what | `/teachers`, `/subject-teachers` | [21](21-classes-staff.md) |
+| Academics | Teachers → Duty roster | `/duty`, `/duty/report` | [25](25-duty-roster.md) |
 | Students | Students Hub, Mass Edit | `/students`, `/students/bulk-edit` | [22](22-students.md) |
 | Students | Promotions | `/promotions` | [23](23-promotions.md) |
 | Students | Attendance (4 pages) | `/attendance…` | [40](40-attendance.md) |

@@ -91,9 +91,18 @@ The most important design decision in the app: **every amount a student owes or 
 | `REVERSAL_<statementId>_PAYMENT` | debit | Cancelling a receipt | Undoes a payment row |
 | `PRE_TERM_PAYMENTS_…` | credit | Old code | Ignored by the calculation |
 
-The adjustment prefixes are defined once in `StudentStatement::ADJUSTMENT_PREFIXES`, with the helpers `whereAdjustment()` and `whereNotAdjustment()`. Other prefix lists are still repeated in several files (a known weakness: see section 8).
+The adjustment prefixes are defined once in `StudentStatement::ADJUSTMENT_PREFIXES`, with the helpers `whereAdjustment()` and `whereNotAdjustment()`.
 
-**For the desktop app:** consider a proper `kind` column (an enum) instead of reference prefixes. Keep the free-text reference for the human-readable slip number.
+**`App\Support\LedgerKind`** (added 2026-12-16) is the one place that names each row's kind from its reference: term fees, opening balance, uploaded fees, new-student fees, charge, carry-in, adjustment, payment, overpayment, credit applied, credit used, credit created, aid, aid reversal, payment reversal, ignored, and *other* (not recognised: check it). A row with no reference is a charge if it is a debit; a credit is aid if its description mentions a bursary or scholarship, otherwise a payment. It also holds the two different "paid" totals the app uses:
+
+- **Term credits** (`scopeTermCredits`): what the fees engine counts as settled for a term. Includes credit brought forward and aid; leaves out overpayment parts, credit used, old pre-term rows and adjustments.
+- **Money received** (`scopeMoneyReceived`): what the fees pages and dashboard count as received. Leaves out credit brought forward and overpayment parts.
+
+The fees calculation, the fees pages and the dashboard now use these two instead of their own copies. About a dozen other files (receipts, GL posting, weekly collections, statements, re-onboarding, payment plans) still test prefixes themselves (see section 8).
+
+A `kind` column is prepared but **not yet added**: migration `2026_12_16_090000_add_kind_to_student_statements` (not committed, not run). Once it exists, every saved row is stamped with its kind, and `php artisan ledger:fill-kinds` previews (or with `--write` fills) the kind of older rows. A dry run on the development copy recognised every row.
+
+**For the desktop app:** use a proper `kind` column (an enum, with the values listed above) instead of reference prefixes. Keep the free-text reference for the human-readable slip number.
 
 ### Two summary tables kept in step with the ledger
 
@@ -157,6 +166,7 @@ Scheduled in `app/Console/Kernel.php`:
 | 01:00 and 12:00 daily | `school:manage-terms --school-id=all` | The term switch-over: sets the current term, bills the new term, creates next year's provisional terms, copies draft fees, sends reminders. See [10-fees-engine.md](10-fees-engine.md). |
 | 02:30 daily | `gl:post-fees` | Posts the day's fee rows into the general ledger (only for schools whose books have been started). |
 | 03:00 daily | `fees:check-drift` | Compares the ledger with the fee rows and reports differences. |
+| Fridays 14:00, Wednesdays 14:00 | `duty:remind --rotation=weekly` / `weekend` | Reminds each duty team before its turn (text and in-app). See [25-duty-roster.md](25-duty-roster.md). |
 | 03:00 daily | `school:update-active-status` | Marks schools active or inactive (multi-school only; desktop can skip). |
 | Hourly / 5 min | `telescope:prune`, `horizon:snapshot` | Developer tooling (skip). |
 
@@ -166,8 +176,8 @@ Background jobs (`app/Jobs/`): `RefreshStudentFeesJob` (recalculate a student's 
 
 ## 8. Known weaknesses worth not copying
 
-1. **Statement kinds are recognised by reference prefixes,** and the prefix lists are repeated across `FeesCalculationService`, `FeesController`, `WeeklyCollections`, `GlPostingService` and `ReceiptService`. A missed prefix has caused real double counting twice. Use an enum column on desktop.
+1. **Statement kinds are recognised by reference prefixes.** A missed prefix has caused real double counting twice. Since 2026-12-16 the "paid" totals in the fees calculation, fees pages and dashboard share one definition (`LedgerKind`), but receipts, GL posting, weekly collections and several other files still keep their own lists, and the `kind` column isn't added yet. Use an enum column on desktop.
 2. **Desk payments store the payment method in `reference`** (`CASH PAYMENT`, `BANK DEPOSITED`). The method should be its own column. Receipts now store `method` separately.
 3. **`FeesCalculationService.php` has 1,400 lines of commented-out old code** at the top. Only the class from line ~1395 is live.
 4. **The running `balance` column can go wrong** when a row is inserted with an earlier date than existing rows. Some code rebalances later rows (`rebalanceStatementsAfter`), not all. On desktop, either compute balances on read or always rebalance after an insert.
-5. **An overpayment more than 10× the term's fees is dropped** by the calculation (treated as a data error). It should be kept as credit.
+5. ~~An overpayment more than 10× the term's fees is dropped.~~ Fixed 2026-12-16: credit is always kept; an unusually large one (more than 10× what was billed) is only logged as "Unusually large credit kept; please check it". When this went live, 155 students had credit that had been hidden (UGX 16.4 million, 134 of them at one school); it now carries at the next switch-over.
