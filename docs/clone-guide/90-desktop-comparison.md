@@ -32,6 +32,7 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 - Dropping a large credit as a "data error" instead of keeping it.
 - Bulk inserts that skip the side effects (ledger posting, plan progress).
 - 1,400 lines of commented-out code left in the main service.
+- A "provisional" flag that warns but doesn't actually hold billing: if dates need checking, make the check stop the switch-over.
 
 ## Every question, by module
 
@@ -126,6 +127,8 @@ Ranked by how much trouble they save. Each was learned the hard way on the web a
 |---|---|---|
 | Does the desktop app know the current term from dates, a flag, or both? | | |
 | Does it create next year's terms itself, marked provisional until someone confirms them? | | |
+| How are terms added: one at a time, or a whole year at once from suggested dates? Where do the suggested dates come from? | | |
+| Do unconfirmed (copied) term dates stop billing until someone checks them? | | |
 | Are ended terms read-only? | | |
 | Does closing a year keep a snapshot of final figures? Should it lock anything? | | |
 | What happens when the app hasn't been used for a whole term? (Here: re-onboarding from a fresh class list rather than billing every missed term.) | | |

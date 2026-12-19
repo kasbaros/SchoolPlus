@@ -2,7 +2,7 @@
 
 A developer manual for rebuilding SchoolPlus module by module, page by page, without having to read the PHP. It is written so each module can be laid next to the matching part of the Rust desktop app to see which logic is better, missing or different.
 
-**Scope.** This guide describes the web app as it stands on branch `schoolplus-v2-playground` (December 2026; last updated 2026-12-18 for the duty roster, Who teaches what and the 2026-12-16 fixes). Two areas are left out on purpose because the desktop app works differently:
+**Scope.** This guide describes the web app as it stands on branch `schoolplus-v2-playground` (December 2026; last updated 2026-12-19 for Add terms, and 2026-12-18 for the duty roster, Who teaches what and the 2026-12-16 fixes). Two areas are left out on purpose because the desktop app works differently:
 
 - **Sign-in and account security** (login, two-step login, password resets, invitations, set-up links).
 - **Keeping schools' data apart** (the web app serves many schools from one database and filters every query by school). The desktop app serves one school, so wherever this guide mentions a school, read it as "the school".
@@ -45,7 +45,7 @@ Every module file uses the same sections, so they compare cleanly with the deskt
 | 41 | [Dashboard, notifications, search, interventions, texting](41-dashboard-notifications.md) |
 | 42 | [Users, roles, permissions and audit trail (simplified for one school)](42-users-roles-audit.md) |
 | 43 | [School colour and logo, help and support pages, developer-only parts](43-school-look-help.md) |
-| 90 | [Desktop comparison worksheet](90-desktop-comparison.md): what to port first, mistakes not to repeat, and all 116 questions in one place |
+| 90 | [Desktop comparison worksheet](90-desktop-comparison.md): what to port first, mistakes not to repeat, and all 118 questions in one place |
 
 ## Suggested reading order
 

@@ -133,7 +133,7 @@
     @unless ($resumeLabel)
       <ul class="rob-notes is-warn" style="margin-bottom:1rem">
         <li><i class="bx bx-error" aria-hidden="true"></i>
-          <span>There is no term after {{ $lastLabel }} yet. <a href="{{ route('terms.index') }}">Create the term the school comes back in</a> before importing the class list.</span></li>
+          <span>There is no term after {{ $lastLabel }} yet. <a href="{{ route('terms.index', ['setup' => 1]) }}">Create the term the school comes back in</a> before importing the class list.</span></li>
       </ul>
     @endunless
 

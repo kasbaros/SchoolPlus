@@ -120,7 +120,7 @@ Each run, for the school:
 26. **No terms at all →** notify "No Terms Defined" and stop.
 27. **Brand-new school with only a future term →** make it current, copy fee structures, move students onto it. Older schools need `ALLOW_FUTURE_TERM_AS_CURRENT` for this.
 28. **The term by date differs from the flagged term →** flag the right one current, move students onto it, and if its fees had to be copied, bill everyone for it. Report fees that were never confirmed.
-29. **During the last term of the year →** create next year's terms as provisional copies of this year's dates, copy this year's fees into next year's first term as drafts, and email the admin to check them ([guide 20](20-school-calendar.md)).
+29. **During the last term of the year →** create next year's terms as provisional copies of this year's dates, copy this year's fees into next year's first term as drafts, and email the admin to check them ([guide 20](20-school-calendar.md)). The provisional flag only warns: it does not stop rule 31's switch-over from billing those dates.
 30. **During any other term →** copy this term's fees into the next term of the same year as drafts, if that term isn't billed yet.
 31. **Once the current term has ended and the grace period has passed** (default 5 days): find the next term, check it, make sure it has fee structures (copy them if not; if the copy fails, notify "Fee Structure Duplication Failed" and stop), switch `is_current`, then bill every active student with `applyNextTermFees`.
 
