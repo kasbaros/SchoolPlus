@@ -480,7 +480,7 @@
           @if($termState === 'ended' && !$nextTerm)
             <div class="d-flex flex-wrap align-items-center gap-2 mt-1" style="font-size:.8125rem">
               <span>The next term hasn't been set up, so dates and fee targets below still refer to {{ $cur->name }} {{ $cur->year }}.</span>
-              <a href="{{ route('terms.index') }}" class="db-link">Set up next term <i class="bx bx-right-arrow-alt"></i></a>
+              <a href="{{ route('terms.index', ['setup' => 1]) }}" class="db-link">Set up next term <i class="bx bx-right-arrow-alt"></i></a>
             </div>
           @elseif($nextTerm)
             <div class="db-note mt-1">Next: {{ $nextTerm->name }} {{ $nextTerm->year }} starts {{ $nextTerm->start->format('j M Y') }}</div>

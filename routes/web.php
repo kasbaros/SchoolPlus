@@ -571,7 +571,7 @@ Route::middleware(['auth', '2fa', 'check.twofactor', 'block.developer'])->group(
     });
 
     Route::middleware('can:create terms')->group(function () {
-      Route::post('/', [TermController::class, 'store'])->name('store');
+      Route::post('/setup', [TermController::class, 'setup'])->name('setup');
     });
 
     Route::middleware('can:edit terms')->group(function () {

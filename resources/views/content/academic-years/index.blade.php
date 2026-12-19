@@ -276,7 +276,7 @@
       <x-sp.empty icon="bx-calendar" title="No academic years yet"
                   text="A year appears here as soon as it has a term. Add the year's terms and it will show up with them.">
         @can('view terms')
-          <a href="{{ route('terms.index') }}" class="sp-button sp-go"><i class="bx bx-plus" aria-hidden="true"></i> Add terms</a>
+          <a href="{{ route('terms.index', ['setup' => 1]) }}" class="sp-button sp-go"><i class="bx bx-plus" aria-hidden="true"></i> Add terms</a>
         @endcan
       </x-sp.empty>
     @else

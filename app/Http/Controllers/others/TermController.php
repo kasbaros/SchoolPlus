@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\School;
 use App\Models\Term;
 use App\Rules\EndDateAfterStartDate;
-use App\Rules\FutureDateForNewTerm;
 use App\Services\term\ReonboardingService;
 use App\Services\term\TermManagementService;
+use App\Services\term\TermSetupService;
 use App\Services\term\TermSyncService;
 use Artisan;
 use Carbon\Carbon;
@@ -49,52 +49,52 @@ class TermController extends Controller
       ? $reonboardCheck['last_term']->type . ' ' . $reonboarding->yearOf($reonboardCheck['last_term'])
       : null;
 
-    return view('content.terms.index', compact('terms', 'schoolType', 'lastTermUpdateRun', 'reonboardCheck', 'reonboardSince'));
+    // "Set up the year's terms": suggestions for this year and next.
+    $setupService = app(TermSetupService::class);
+    $setupYears = [];
+    foreach ($setupService->years() as $y) {
+      $setupYears[$y] = $setupService->suggest($school, $y);
+    }
+    $setupDefault = (int) old('setup_year', $setupService->defaultYear($school));
+    $setupNeeded = $setupService->hasRoom($school, $setupDefault)
+      && !Term::where('school_id', $school->id)->where('end_date', '>=', Carbon::today())->exists();
+
+    return view('content.terms.index', compact(
+      'terms', 'schoolType', 'lastTermUpdateRun', 'reonboardCheck', 'reonboardSince',
+      'setupYears', 'setupDefault', 'setupNeeded'
+    ));
   }
 
-  public function store(Request $request): RedirectResponse
+  /** Save the terms ticked in "Set up the year's terms". */
+  public function setup(Request $request, TermSetupService $setup): RedirectResponse
   {
     $school = auth()->user()->school;
-    $schoolType = $school->type;
 
-    if ($schoolType === 'tertiary') {
-      $validTypes = ['1st Semester', '2nd Semester'];
-    } else {
-      $validTypes = ['1st Term', '2nd Term', '3rd Term'];
-    }
-
-    $validatedData = $request->validate([
-      'start_date' => ['required', 'date', new FutureDateForNewTerm],
-      'end_date' => [
-        'required',
-        'date',
-        new EndDateAfterStartDate($request->start_date)
-      ],
-      'type' => 'required|in:' . implode(',', $validTypes),
-      'academic_year' => 'required|integer|max:9999',
+    $data = $request->validate([
+      'setup_year' => 'required|integer',
+      'rows' => 'array',
+      'rows.*.include' => 'nullable|boolean',
+      'rows.*.start' => 'nullable|date_format:Y-m-d',
+      'rows.*.end' => 'nullable|date_format:Y-m-d',
     ]);
 
-    $overlapping = Term::where('school_id', $school->id)
-      ->where('academic_year', $request->academic_year)
-      ->where(function ($query) use ($request) {
-        $query->whereBetween('start_date', [$request->start_date, $request->end_date])
-          ->orWhereBetween('end_date', [$request->start_date, $request->end_date]);
-      })->exists();
-
-    if ($overlapping) {
-      return redirect()->back()->withErrors(['error' => 'The new term dates overlap with an existing term.']);
+    try {
+      $created = $setup->create($school, (int) $data['setup_year'], $data['rows'] ?? [], auth()->user());
+    } catch (\Illuminate\Validation\ValidationException $e) {
+      return redirect()->back()->withInput()->withErrors($e->errors(), 'setup');
     }
 
-    $validatedData['school_id'] = $school->id;
+    $names = collect($created)->pluck('type')->all();
+    $list = count($names) > 1
+      ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names)
+      : $names[0];
 
-    $existingTermsCount = Term::where('school_id', $school->id)->count();
-    $isFirstTerm = ($existingTermsCount === 0) ? 1 : 0;
+    $msg = "Added {$list} {$data['setup_year']}.";
+    if (app(ReonboardingService::class)->check($school)) {
+      $msg .= ' Next, re-onboard the school so the new term starts from a current class list.';
+    }
 
-    $validatedData['is_current'] = $isFirstTerm;
-
-    $term = Term::create($validatedData);
-
-    return redirect()->back()->with('success', 'Term created successfully!');
+    return redirect()->route('terms.index')->with('success', $msg);
   }
 
   public function destroy(Term $term)

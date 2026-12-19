@@ -57,7 +57,7 @@ class TrackSetupAssistantActivity
     $taskRoutes = [
       'students' => ['students.import', 'students.upload'],
       'classes' => ['classes.store', 'classes.create'],
-      'terms' => ['terms.store', 'terms.create'],
+      'terms' => ['terms.setup'],
       'fees' => ['fees.store', 'fees.structures'],
     ];
 

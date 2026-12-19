@@ -34,9 +34,15 @@
   $oldPanel = (string) old('_panel', '');
   $editOld = str_starts_with($oldPanel, 'edit:');
   $editOldId = $editOld ? (int) substr($oldPanel, 5) : null;
-  $reopen = $errors->any() && old('_token') ? ($editOld ? 'edit' : 'create') : null;
+  $reopen = $errors->any() && old('_token') && $editOld ? 'edit' : null;
 
   $updateUrlTemplate = route('terms.update', '__ID__');
+
+  // "Set up the year's terms"
+  $setupErrors = $errors->getBag('setup');
+  $setupReopen = $setupErrors->any();
+  $setupReady = fn ($rows) => collect($rows)->where('state', 'ready')->count();
+  $periodPlural = Str::plural($periodWord);
 @endphp
 
 @extends('layouts/contentNavbarLayout')
@@ -176,6 +182,49 @@
   @media (prefers-reduced-motion: reduce) {
     .trm-progress-fill { animation: none; }
   }
+  /* Add terms dialog */
+  .trm-setup { position: fixed; inset: 0; margin: auto; height: fit-content; border: 0; border-radius: 14px; padding: 0; width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); background: var(--tk-raised, var(--tk-surface)); color: var(--tk-ink); box-shadow: 0 16px 40px rgba(17,24,39,.22); }
+  .trm-setup::backdrop { background: rgba(17,24,39,.45); }
+  .trm-setup form { display: flex; flex-direction: column; max-height: calc(100vh - 2rem); }
+  .trm-setup header { display: flex; gap: 1rem; align-items: flex-start; padding: 1.1rem 1.4rem .75rem; }
+  .trm-setup header h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+  .trm-setup header p { margin: .25rem 0 0; font-size: .875rem; color: var(--tk-ink-2); line-height: 1.5; }
+  .trm-setup header .btn-close { margin-left: auto; flex-shrink: 0; }
+  .trm-setup .body { padding: .25rem 1.4rem 1rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; }
+  .trm-setup footer { padding: .85rem 1.4rem; border-top: 1px solid var(--tk-border); display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
+  .trm-setup footer .sum { margin-right: auto; font-size: .8125rem; color: var(--tk-ink-2); }
+  .trm-yr { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--tk-surface-2); border: 1px solid var(--tk-border); align-self: flex-start; }
+  .trm-yr input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .trm-yr label { display: inline-flex; align-items: center; gap: .4rem; height: 34px; padding: 0 .9rem; border-radius: 7px; font-weight: 600; font-size: .875rem; color: var(--tk-ink-2); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .trm-yr label small { font-weight: 500; font-size: .75rem; color: var(--tk-ink-3); }
+  .trm-yr input:checked + label { background: var(--tk-raised, var(--tk-surface)); color: var(--tk-ink); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+  .trm-yr input:focus-visible + label { outline: 2px solid var(--tk-primary); outline-offset: 2px; }
+  .trm-srows { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  .trm-srow { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) 9.5rem 9.5rem 3.5rem; gap: .35rem .75rem; align-items: center; padding: .7rem .85rem; border: 1px solid var(--tk-border); border-radius: 10px; }
+  .trm-srow.is-off { background: var(--tk-surface-2); }
+  .trm-srow.is-off .trm-sname, .trm-srow.is-off .trm-swk { color: var(--tk-ink-3); }
+  .trm-srow input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--tk-primary); }
+  .trm-sname { font-weight: 650; font-size: .9375rem; color: var(--tk-ink); }
+  .trm-ssrc { display: block; font-size: .75rem; font-weight: 400; color: var(--tk-ink-3); margin-top: .1rem; }
+  .trm-srow .sp-ctl { height: 36px; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+  .trm-swk { font-size: .8125rem; color: var(--tk-ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .trm-sfix { grid-column: 2 / -1; display: flex; align-items: center; gap: .5rem; font-size: .8125rem; color: var(--tk-ink-2); }
+  .trm-serr { grid-column: 2 / -1; margin: 0; font-size: .78rem; color: var(--tk-bad); }
+  .trm-shead { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) 9.5rem 9.5rem 3.5rem; gap: .75rem; padding: 0 .85rem; font-size: .75rem; font-weight: 600; color: var(--tk-ink-3); }
+  .trm-shead span:last-child { text-align: right; }
+  .trm-snote { display: flex; gap: .55rem; padding: .7rem .85rem; border-radius: 9px; background: var(--tk-surface-2); font-size: .8125rem; line-height: 1.5; color: var(--tk-ink-2); }
+  .trm-snote i { font-size: 1.05rem; flex-shrink: 0; margin-top: .1rem; color: var(--tk-ink-3); }
+  .trm-snote.is-warn { background: var(--tk-warn-soft); }
+  .trm-snote.is-warn i { color: var(--tk-warn); }
+  body[data-theme="dark"] .trm-setup .btn-close { filter: invert(1) grayscale(1); }
+  @media (max-width: 640px) {
+    .trm-shead { display: none; }
+    .trm-srow { grid-template-columns: 1.5rem 1fr 1fr; }
+    .trm-srow .trm-sname { grid-column: 2 / -1; }
+    .trm-srow .sp-ctl:first-of-type { grid-column: 2; }
+    .trm-swk { display: none; }
+  }
+
   .trm-prov { background:#fdecea; color:#b42318; border:1px solid #f5c2bd; display:inline-flex; align-items:center; gap:3px; }
 </style>
 @endsection
@@ -187,7 +236,7 @@
     lede="Plan the school calendar and control which {{ $periodWord }} is current. Fees, attendance and reports all follow the current {{ $periodWord }}.">
     @can('create terms')
       <x-slot:actions>
-        <button type="button" class="sp-button sp-go" data-trm-open="create"><i class="bx bx-plus" aria-hidden="true"></i> New {{ $periodWord }}</button>
+        <button type="button" class="sp-button sp-go" data-trm-setup><i class="bx bx-plus" aria-hidden="true"></i> Add {{ $periodPlural }}</button>
       </x-slot:actions>
     @endcan
   </x-sp.page-header>
@@ -201,6 +250,19 @@
           <p>No term has been used since {{ $reonboardSince }}, and {{ $reonboardCheck['missed_count'] }} {{ \Illuminate\Support\Str::plural('term', $reonboardCheck['missed_count']) }} went by. Moving on would bill students in last year's classes, so term updates are paused until you bring the school back from a current class list.</p>
         </div>
         <a href="{{ route('terms.reonboarding.show') }}" class="sp-button sp-go"><i class="bx bx-list-check" aria-hidden="true"></i> Re-onboard school</a>
+      </section>
+    @endcan
+  @endif
+
+  @if ($setupNeeded)
+    @can('create terms')
+      <section class="trm-hero is-empty trm-setup-nudge" aria-label="No {{ $periodPlural }} ahead">
+        <div class="trm-hero-ico"><i class="bx bx-calendar-plus" aria-hidden="true"></i></div>
+        <div>
+          <h2>No {{ $periodPlural }} ahead</h2>
+          <p>Every {{ $periodWord }} on record has ended. Set up {{ $setupDefault }} in one go: we suggest the dates, you check and change them before anything is saved.</p>
+        </div>
+        <button type="button" class="sp-button sp-go" data-trm-setup><i class="bx bx-plus" aria-hidden="true"></i> Add {{ $setupDefault }} {{ $periodPlural }}</button>
       </section>
     @endcan
   @endif
@@ -354,10 +416,10 @@
           <div class="trm-pager">{{ $terms->links('vendor.pagination.bootstrap-5') }}</div>
         @endif
       @else
-        <x-sp.empty icon="bx-calendar" title="Add your first {{ $periodWord }}"
-          text="The first {{ $periodWord }} you add becomes the current one.">
+        <x-sp.empty icon="bx-calendar" title="Add your first {{ Str::plural($periodWord) }}"
+          text="Set up a year's {{ Str::plural($periodWord) }} in one go. The first {{ $periodWord }} becomes the current one.">
           @can('create terms')
-            <button type="button" class="sp-button sp-go" data-trm-open="create"><i class="bx bx-plus" aria-hidden="true"></i> New {{ $periodWord }}</button>
+            <button type="button" class="sp-button sp-go" data-trm-setup><i class="bx bx-plus" aria-hidden="true"></i> Add {{ Str::plural($periodWord) }}</button>
           @endcan
         </x-sp.empty>
       @endif
@@ -431,13 +493,111 @@
 </div>
 </div>
 
-{{-- Create / edit panel --}}
-@canany(['create terms', 'edit terms'])
+{{-- Add terms dialog --}}
+@can('create terms')
+<dialog class="trm-setup sp-dialog" id="trmSetup" aria-labelledby="trmSetupH">
+  <form method="POST" action="{{ route('terms.setup') }}" novalidate>
+    @csrf
+    <header>
+      <div>
+        <h2 id="trmSetupH">Add {{ $periodPlural }}</h2>
+        <p>Check the suggested dates against your school calendar and change any that differ. Nothing is saved until you add them.</p>
+      </div>
+      <button type="button" class="btn-close" data-trm-setup-close aria-label="Close"></button>
+    </header>
+
+    <div class="body">
+      <div class="trm-yr" role="radiogroup" aria-label="Academic year">
+        @foreach ($setupYears as $y => $rows)
+          @php $n = $setupReady($rows); @endphp
+          <input type="radio" name="setup_year" id="trmYr{{ $y }}" value="{{ $y }}" @checked($y === $setupDefault)>
+          <label for="trmYr{{ $y }}">{{ $y }} <small>{{ $n ? $n . ' to add' : 'nothing to add' }}</small></label>
+        @endforeach
+      </div>
+
+      @if ($setupErrors->has('setup'))
+        <div class="trm-formerr" role="alert"><i class="bx bx-error-circle" aria-hidden="true"></i> {{ $setupErrors->first('setup') }}</div>
+      @endif
+
+      @foreach ($setupYears as $y => $rows)
+        @php
+          $isOpen = $y === $setupDefault;
+          $useOld = $setupReopen && (int) old('setup_year') === $y;
+        @endphp
+        <div class="trm-syear" data-year="{{ $y }}" @unless($isOpen) hidden @endunless>
+          @if ($setupReady($rows))
+            <div class="trm-shead" aria-hidden="true"><span></span><span>{{ ucfirst($periodWord) }}</span><span>Starts</span><span>Ends</span><span>Length</span></div>
+          @endif
+          <ul class="trm-srows">
+            @foreach ($rows as $r)
+              @php
+                $key = $r['type'];
+                $err = $setupErrors->first('rows.' . $key);
+                $on = $r['state'] === 'ready' && ($useOld ? (bool) old('rows.' . $key . '.include') : true);
+                $start = $useOld ? old('rows.' . $key . '.start', $r['start']) : $r['start'];
+                $end = $useOld ? old('rows.' . $key . '.end', $r['end']) : $r['end'];
+                $fid = 'trmS' . $y . preg_replace('/\W/', '', $key);
+              @endphp
+              <li class="trm-srow {{ $on ? '' : 'is-off' }}" data-srow data-type="{{ $key }}" @if($r['state'] === 'exists') data-fixed-start="{{ $r['start'] }}" data-fixed-end="{{ $r['end'] }}" @endif>
+                @if ($r['state'] === 'ready')
+                  <input type="hidden" name="rows[{{ $key }}][include]" value="0" @disabled(!$isOpen)>
+                  <input type="checkbox" name="rows[{{ $key }}][include]" value="1" id="{{ $fid }}" @checked($on) @disabled(!$isOpen) data-sinc>
+                  <label for="{{ $fid }}" class="trm-sname">{{ $key }} <span class="trm-ssrc">{{ $r['source_label'] }}</span></label>
+                  <input type="date" class="sp-ctl" name="rows[{{ $key }}][start]" value="{{ $start }}" min="{{ $today->toDateString() }}" aria-label="{{ $key }} starts" @disabled(!$isOpen) data-sstart>
+                  <input type="date" class="sp-ctl" name="rows[{{ $key }}][end]" value="{{ $end }}" aria-label="{{ $key }} ends" @disabled(!$isOpen) data-send>
+                  <span class="trm-swk" data-swk></span>
+                @else
+                  <i class="bx {{ $r['state'] === 'exists' ? 'bx-check-circle' : 'bx-minus-circle' }}" aria-hidden="true" style="font-size:1.15rem;color:var(--tk-ink-3)"></i>
+                  <span class="trm-sname">{{ $key }}
+                    <span class="trm-ssrc">
+                      @if ($r['state'] === 'exists')
+                        {{ $r['source_label'] }} · {{ Carbon::parse($r['start'])->format('j M') }} – {{ Carbon::parse($r['end'])->format('j M Y') }}
+                      @else
+                        {{ $r['note'] }}
+                      @endif
+                    </span>
+                  </span>
+                @endif
+                @if ($err)<p class="trm-serr" role="alert">{{ $err }}</p>@endif
+                <p class="trm-serr" data-swarn hidden></p>
+              </li>
+            @endforeach
+          </ul>
+          @unless ($setupReady($rows))
+            <div class="trm-snote" style="margin-top:.75rem"><i class="bx bx-info-circle" aria-hidden="true"></i>
+              <span>Every {{ $periodWord }} of {{ $y }} is already set up or has started. Change dates with Edit on the timeline.</span>
+            </div>
+          @endunless
+        </div>
+      @endforeach
+
+      @if (collect($setupYears)->flatten(1)->contains(fn ($r) => $r['source'] === 'typical'))
+        <div class="trm-snote"><i class="bx bx-info-circle" aria-hidden="true"></i>
+          <span>Where there are no dates of yours to copy, the suggestion uses typical dates. Check them against the Ministry of Education calendar.</span>
+        </div>
+      @endif
+      @if (!empty($reonboardCheck))
+        <div class="trm-snote is-warn"><i class="bx bx-time-five" aria-hidden="true"></i>
+          <span>This school needs re-onboarding. Adding {{ $periodPlural }} doesn't bill anyone. Re-onboard afterwards so the new {{ $periodWord }} starts from a current class list.</span>
+        </div>
+      @endif
+    </div>
+
+    <footer>
+      <span class="sum" data-ssum aria-live="polite"></span>
+      <button type="button" class="sp-button sp-quiet" data-trm-setup-close>Cancel</button>
+      <button type="submit" class="sp-button sp-go" data-ssubmit><i class="bx bx-plus" aria-hidden="true"></i> Add {{ $periodPlural }}</button>
+    </footer>
+  </form>
+</dialog>
+@endcan
+
+{{-- Edit panel --}}
+@can('edit terms')
 <div class="offcanvas offcanvas-end sp-dialog trm-panel" tabindex="-1" id="trmPanel" aria-labelledby="trmPanelTitle">
   <div class="offcanvas-header">
     <div>
-      <h2 class="offcanvas-title" id="trmPanelTitle" data-trm-mode="create" @if($reopen === 'edit') hidden @endif>New {{ $periodWord }}</h2>
-      <h2 class="offcanvas-title" data-trm-mode="edit" @if($reopen !== 'edit') hidden @endif>Edit <span id="trmEditLabel">{{ $periodWord }}</span></h2>
+      <h2 class="offcanvas-title" id="trmPanelTitle">Edit <span id="trmEditLabel">{{ $periodWord }}</span></h2>
       <p class="trm-panel-sub">Dates can't overlap another {{ $periodWord }}.</p>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -447,49 +607,9 @@
       <div class="trm-formerr" role="alert"><i class="bx bx-error-circle" aria-hidden="true"></i> {{ $errors->first('error') }}</div>
     @endif
 
-    @can('create terms')
-      <form action="{{ route('terms.store') }}" method="POST" id="createTermForm" data-trm-mode="create" @if($reopen === 'edit') hidden @endif novalidate>
-        @csrf
-        <input type="hidden" name="_panel" value="create">
-        <div class="trm-two">
-          <div class="sp-fld">
-            <label for="type">{{ ucfirst($periodWord) }}<span class="req">*</span></label>
-            <select id="type" name="type" class="sp-ctl" required>
-              <option value="">Choose…</option>
-              @foreach ($typeOptions as $opt)
-                <option value="{{ $opt }}" @selected(!$editOld && old('type') === $opt)>{{ $opt }}</option>
-              @endforeach
-            </select>
-            @if ($reopen === 'create') @error('type')<p class="sp-err">{{ $message }}</p>@enderror @endif
-          </div>
-          <div class="sp-fld">
-            <label for="academic_year">Academic year<span class="req">*</span></label>
-            <input type="text" id="academic_year" name="academic_year" class="sp-ctl" inputmode="numeric" maxlength="4" placeholder="e.g. {{ $today->year }}" value="{{ !$editOld ? old('academic_year') : '' }}" required>
-            @if ($reopen === 'create') @error('academic_year')<p class="sp-err">{{ $message }}</p>@enderror @endif
-          </div>
-        </div>
-        <div class="trm-two">
-          <div class="sp-fld">
-            <label for="start_date">Starts<span class="req">*</span></label>
-            <input type="date" id="start_date" name="start_date" class="sp-ctl" value="{{ !$editOld ? old('start_date') : '' }}" required>
-            @if ($reopen === 'create') @error('start_date')<p class="sp-err">{{ $message }}</p>@enderror @endif
-          </div>
-          <div class="sp-fld">
-            <label for="end_date">Ends<span class="req">*</span></label>
-            <input type="date" id="end_date" name="end_date" class="sp-ctl" value="{{ !$editOld ? old('end_date') : '' }}" required>
-            @if ($reopen === 'create') @error('end_date')<p class="sp-err">{{ $message }}</p>@enderror @endif
-          </div>
-        </div>
-        <p class="sp-hint">The year fills in from the start date. New {{ Str::plural($periodWord) }} must start today or later.</p>
-        <div class="trm-actions">
-          <button type="button" class="sp-button sp-quiet" data-bs-dismiss="offcanvas">Cancel</button>
-          <button type="submit" class="sp-button sp-go"><i class="bx bx-plus" aria-hidden="true"></i> Create {{ $periodWord }}</button>
-        </div>
-      </form>
-    @endcan
 
     @can('edit terms')
-      <form action="{{ $editOld ? route('terms.update', $editOldId) : '#' }}" method="POST" id="editTermForm" data-trm-mode="edit" data-action-template="{{ $updateUrlTemplate }}" @if($reopen !== 'edit') hidden @endif novalidate>
+      <form action="{{ $editOld ? route('terms.update', $editOldId) : '#' }}" method="POST" id="editTermForm" data-action-template="{{ $updateUrlTemplate }}" novalidate>
         @csrf
         @method('PUT')
         <input type="hidden" name="_panel" id="editPanelField" value="{{ $editOld ? $oldPanel : '' }}">
@@ -542,7 +662,7 @@
     </details>
   </div>
 </div>
-@endcanany
+@endcan
 @endsection
 
 @section('page-script')
@@ -555,13 +675,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const editLabel = document.getElementById('trmEditLabel');
 
   function notify(type, message) { window.spToast && window.spToast({ danger: 'error', fail: 'error', warn: 'warning' }[type] || type, message); }
-
-  function setMode(mode) {
-    if (!panelEl) return;
-    panelEl.querySelectorAll('[data-trm-mode]').forEach(function (el) {
-      el.hidden = el.getAttribute('data-trm-mode') !== mode;
-    });
-  }
 
   function fillEdit(btn) {
     if (!editForm) return;
@@ -580,9 +693,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.querySelectorAll('[data-trm-open]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      const mode = btn.getAttribute('data-trm-open');
-      if (mode === 'edit') fillEdit(btn);
-      setMode(mode);
+      fillEdit(btn);
       if (panel) panel.show();
     });
   });
@@ -598,20 +709,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // Deep link (?panel=create) and reopen after a failed save.
+  // Reopen after a failed save. The old ?panel=create link opens "Add terms".
   const reopen = @json($reopen);
   const params = new URLSearchParams(window.location.search);
   if (reopen && panel) {
-    setMode(reopen);
     if (reopen === 'edit' && editLabel) {
       const id = @json($editOldId);
       const src = document.querySelector('[data-trm-open="edit"][data-id="' + id + '"]');
       if (src) editLabel.textContent = src.dataset.label || '';
     }
     panel.show();
-  } else if (params.get('panel') === 'create' && panel && document.getElementById('createTermForm')) {
-    setMode('create');
-    panel.show();
+  } else if (params.get('panel') === 'create') {
+    const add = document.querySelector('[data-trm-setup]');
+    if (add) add.click();
   }
 
   // Date rules.
@@ -625,31 +735,8 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
   }
-  const cStart = document.getElementById('start_date');
-  const cEnd = document.getElementById('end_date');
-  if (cStart) {
-    cStart.min = today;
-    cStart.addEventListener('change', function () {
-      const y = document.getElementById('academic_year');
-      if (y && !y.value && cStart.value) y.value = String(new Date(cStart.value).getFullYear());
-    });
-  }
-  linkDates(cStart, cEnd);
   linkDates(document.getElementById('edit_start_date'), document.getElementById('edit_end_date'));
 
-  const createForm = document.getElementById('createTermForm');
-  if (createForm) {
-    createForm.addEventListener('submit', function (e) {
-      const year = document.getElementById('academic_year').value.trim();
-      const type = document.getElementById('type').value;
-      const s = cStart.value, en = cEnd.value;
-      let msg = '';
-      if (!year || !type || !s || !en) msg = 'Please fill in all required fields.';
-      else if (s >= en) msg = 'End date must be after start date.';
-      else if (!/^\d{4}$/.test(year)) msg = 'Academic year must be a 4-digit year (e.g. 2025).';
-      if (msg) { e.preventDefault(); notify('error', msg); }
-    });
-  }
   if (editForm) {
     editForm.addEventListener('submit', function (e) {
       const s = document.getElementById('edit_start_date').value;
@@ -732,5 +819,75 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 });
+
+// Add terms dialog
+(function () {
+  const dlg = document.getElementById('trmSetup');
+  if (!dlg) return;
+  const word = @json($periodWord), plural = @json($periodPlural);
+  const sum = dlg.querySelector('[data-ssum]');
+  const submit = dlg.querySelector('[data-ssubmit]');
+
+  function weeks(a, b) {
+    if (!a || !b) return '';
+    const d = (new Date(b) - new Date(a)) / 86400000 + 1;
+    return d > 0 ? Math.ceil(d / 7) + ' wks' : '';
+  }
+  function openYear() { return dlg.querySelector('.trm-syear:not([hidden])'); }
+  function refresh() {
+    dlg.querySelectorAll('[data-srow]').forEach(function (row) {
+      const inc = row.querySelector('[data-sinc]');
+      if (!inc) return;
+      const s = row.querySelector('[data-sstart]'), e = row.querySelector('[data-send]');
+      row.classList.toggle('is-off', !inc.checked);
+      s.disabled = e.disabled = !inc.checked || inc.disabled;
+      e.min = s.value || '';
+      row.querySelector('[data-swk]').textContent = inc.checked ? weeks(s.value, e.value) : '';
+    });
+    const yr = openYear();
+    // Each term must start after the one before it ends.
+    let prev = null, clash = false;
+    if (yr) yr.querySelectorAll('[data-srow]').forEach(function (row) {
+      const warn = row.querySelector('[data-swarn]');
+      const inc = row.querySelector('[data-sinc]');
+      let s = null, e = null;
+      if (row.dataset.fixedStart) { s = row.dataset.fixedStart; e = row.dataset.fixedEnd; }
+      else if (inc && inc.checked) { s = row.querySelector('[data-sstart]').value; e = row.querySelector('[data-send]').value; }
+      let msg = '';
+      if (inc && inc.checked && s && e && e <= s) msg = 'It must end after it starts.';
+      else if (inc && inc.checked && s && prev && s <= prev.end) msg = 'It starts before ' + prev.type + ' ends.';
+      if (warn) { warn.textContent = msg; warn.hidden = !msg; }
+      if (msg) clash = true;
+      if (s && e) prev = { type: row.dataset.type, end: e };
+    });
+    const n = yr ? yr.querySelectorAll('[data-sinc]:checked').length : 0;
+    sum.textContent = n ? n + ' ' + (n === 1 ? word : plural) + ' will be added to ' + yr.dataset.year + '.' : 'Nothing ticked.';
+    submit.disabled = n === 0 || clash;
+  }
+  function showYear(y) {
+    dlg.querySelectorAll('.trm-syear').forEach(function (p) {
+      const on = p.dataset.year === String(y);
+      p.hidden = !on;
+      p.querySelectorAll('input').forEach(function (i) { i.disabled = !on; });
+    });
+    refresh();
+  }
+
+  dlg.querySelectorAll('input[name=setup_year]').forEach(function (r) {
+    r.addEventListener('change', function () { showYear(r.value); });
+  });
+  dlg.addEventListener('input', refresh);
+  dlg.addEventListener('change', refresh);
+  dlg.querySelectorAll('[data-trm-setup-close]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  document.querySelectorAll('[data-trm-setup]').forEach(function (b) {
+    b.addEventListener('click', function () { dlg.showModal(); refresh(); });
+  });
+  dlg.querySelector('form').addEventListener('submit', function () { submit.classList.add('is-busy'); });
+
+  const checked = dlg.querySelector('input[name=setup_year]:checked');
+  if (checked) showYear(checked.value);
+  if (@json($setupReopen) || new URLSearchParams(window.location.search).has('setup')) dlg.showModal();
+})();
 </script>
 @endsection
